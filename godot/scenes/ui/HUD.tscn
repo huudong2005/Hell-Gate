@@ -1,0 +1,292 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/DeathScreen.tscn" id="2_death"]
+[ext_resource type="PackedScene" path="res://scenes/ui/VictoryScreen.tscn" id="3_victory"]
+
+[node name="HUD" type="CanvasLayer"]
+process_mode = 3
+layer = 20
+script = ExtResource("1_hud")
+
+[node name="RootControl" type="Control" parent="."]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopLeftMargin" type="MarginContainer" parent="RootControl"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 200.0
+offset_bottom = 60.0
+mouse_filter = 2
+
+[node name="TopLeftVBox" type="VBoxContainer" parent="RootControl/TopLeftMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="HpRow" type="HBoxContainer" parent="RootControl/TopLeftMargin/TopLeftVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 0
+
+[node name="HpFrame" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/HpRow"]
+custom_minimum_size = Vector2(104, 8)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.270588, 0.337255, 0.470588, 1)
+
+[node name="HpBg" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/HpRow/HpFrame"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 103.0
+offset_bottom = 7.0
+mouse_filter = 2
+color = Color(0.054902, 0.0705882, 0.109804, 1)
+
+[node name="HpFill" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/HpRow/HpFrame"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 103.0
+offset_bottom = 7.0
+mouse_filter = 2
+color = Color(0.619608, 0.105882, 0.141176, 1)
+
+[node name="HpHighlight" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/HpRow/HpFrame/HpFill"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 1.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.878431, 0.235294, 0.235294, 1)
+
+[node name="HpLabel" type="Label" parent="RootControl/TopLeftMargin/TopLeftVBox/HpRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "100/100"
+
+[node name="TorchRow" type="HBoxContainer" parent="RootControl/TopLeftMargin/TopLeftVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 0
+
+[node name="TorchFrame" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/TorchRow"]
+custom_minimum_size = Vector2(96, 6)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.270588, 0.337255, 0.470588, 1)
+
+[node name="TorchBg" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/TorchRow/TorchFrame"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 95.0
+offset_bottom = 5.0
+mouse_filter = 2
+color = Color(0.054902, 0.0705882, 0.109804, 1)
+
+[node name="TorchFill" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/TorchRow/TorchFrame"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 95.0
+offset_bottom = 5.0
+mouse_filter = 2
+color = Color(1, 0.760784, 0.239216, 1)
+
+[node name="TorchLabel" type="Label" parent="RootControl/TopLeftMargin/TopLeftVBox/TorchRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "100%"
+
+[node name="EliteStatusRow" type="HBoxContainer" parent="RootControl/TopLeftMargin/TopLeftVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="EliteDot" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/EliteStatusRow"]
+custom_minimum_size = Vector2(5, 5)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(1, 0.541176, 0.164706, 1)
+
+[node name="EliteStatusLabel" type="Label" parent="RootControl/TopLeftMargin/TopLeftVBox/EliteStatusRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Cai Ngục Vô Diện: Chờ trong ngục"
+
+[node name="BottomLeftMargin" type="MarginContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = -44.0
+offset_right = 160.0
+offset_bottom = -8.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="WeaponVBox" type="VBoxContainer" parent="RootControl/BottomLeftMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 2
+
+[node name="WeaponNameLabel" type="Label" parent="RootControl/BottomLeftMargin/WeaponVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Kiếm Gác Ngục"
+
+[node name="WeaponSlotsRow" type="HBoxContainer" parent="RootControl/BottomLeftMargin/WeaponVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="BannerAnchor" type="CenterContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 48.0
+offset_right = 150.0
+offset_bottom = 114.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="BannerPanel" type="PanelContainer" parent="RootControl/BannerAnchor"]
+visible = false
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="RootControl/BannerAnchor/BannerPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="RootControl/BannerAnchor/BannerPanel/MarginContainer"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="BannerTitle" type="Label" parent="RootControl/BannerAnchor/BannerPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "NGỤC TỐI"
+horizontal_alignment = 1
+
+[node name="BannerBody" type="Label" parent="RootControl/BannerAnchor/BannerPanel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="PromptPanel" type="PanelContainer" parent="RootControl"]
+visible = false
+layout_mode = 0
+offset_left = 180.0
+offset_top = 228.0
+offset_right = 300.0
+offset_bottom = 248.0
+mouse_filter = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="RootControl/PromptPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 1
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 1
+
+[node name="PromptLabel" type="Label" parent="RootControl/PromptPanel/MarginContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "[E] Châm lại đuốc"
+horizontal_alignment = 1
+
+[node name="EliteBarBox" type="VBoxContainer" parent="RootControl"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -110.0
+offset_top = -36.0
+offset_right = 110.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="EliteNameLabel" type="Label" parent="RootControl/EliteBarBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "CAI NGỤC VÔ DIỆN"
+horizontal_alignment = 1
+
+[node name="EliteBarFrame" type="ColorRect" parent="RootControl/EliteBarBox"]
+custom_minimum_size = Vector2(220, 8)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.270588, 0.337255, 0.470588, 1)
+
+[node name="EliteBarBg" type="ColorRect" parent="RootControl/EliteBarBox/EliteBarFrame"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 219.0
+offset_bottom = 7.0
+mouse_filter = 2
+color = Color(0.054902, 0.0705882, 0.109804, 1)
+
+[node name="EliteBarFill" type="ColorRect" parent="RootControl/EliteBarBox/EliteBarFrame"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 219.0
+offset_bottom = 7.0
+mouse_filter = 2
+color = Color(0.619608, 0.105882, 0.141176, 1)
+
+[node name="EliteBarHighlight" type="ColorRect" parent="RootControl/EliteBarBox/EliteBarFrame/EliteBarFill"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 1.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.878431, 0.235294, 0.235294, 1)
+
+[node name="DeathScreen" parent="RootControl" instance=ExtResource("2_death")]
+visible = false
+layout_mode = 1
+
+[node name="VictoryScreen" parent="RootControl" instance=ExtResource("3_victory")]
+visible = false
+layout_mode = 1

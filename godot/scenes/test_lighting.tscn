@@ -1,0 +1,223 @@
+[gd_scene load_steps=20 format=3]
+
+[ext_resource type="Texture2D" path="res://art/bg_parallax_far.png" id="1_far"]
+[ext_resource type="Texture2D" path="res://art/bg_parallax_mid.png" id="2_mid"]
+[ext_resource type="Texture2D" path="res://art/prison_tileset.png" id="3_tiles"]
+[ext_resource type="Texture2D" path="res://art/barred_window.png" id="4_window"]
+[ext_resource type="Texture2D" path="res://art/light_radial.png" id="5_light"]
+[ext_resource type="Texture2D" path="res://art/god_ray.png" id="6_ray"]
+[ext_resource type="Texture2D" path="res://fx/torch.png" id="7_torch_tex"]
+[ext_resource type="Script" path="res://scripts/torch_flicker.gd" id="8_flicker"]
+[ext_resource type="Texture2D" path="res://art/light_godray_cone.png" id="9_cone"]
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_bar1"]
+polygon = PackedVector2Array(15, 10, 17, 10, 17, 55, 15, 55)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_bar2"]
+polygon = PackedVector2Array(23, 10, 25, 10, 25, 55, 23, 55)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_bar3"]
+polygon = PackedVector2Array(31, 10, 33, 10, 33, 55, 31, 55)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_frame_left"]
+polygon = PackedVector2Array(2, 0, 10, 0, 10, 64, 2, 64)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_frame_right"]
+polygon = PackedVector2Array(38, 0, 46, 0, 46, 64, 38, 64)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_frame_top"]
+polygon = PackedVector2Array(2, 0, 46, 0, 46, 22, 38, 22, 24, 8, 10, 22, 2, 22)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ray"]
+blend_mode = 1
+light_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[sub_resource type="Animation" id="Animation_torch_burn"]
+resource_name = "burn"
+length = 2.0
+loop_mode = 1
+step = 0.0333333
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.96667),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0, 59]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_torch"]
+_data = {
+&"burn": SubResource("Animation_torch_burn")
+}
+
+[node name="TestLighting" type="Node2D"]
+
+[node name="BackdropFar" type="Sprite2D" parent="."]
+z_index = -10
+texture = ExtResource("1_far")
+centered = false
+
+[node name="BackdropMid" type="Sprite2D" parent="."]
+z_index = -5
+texture = ExtResource("2_mid")
+centered = false
+
+[node name="FloorBase" type="ColorRect" parent="."]
+z_index = -2
+offset_top = 224.0
+offset_right = 480.0
+offset_bottom = 270.0
+color = Color(0.0862745, 0.109804, 0.164706, 1)
+
+[node name="FloorHighlight" type="ColorRect" parent="."]
+z_index = -1
+offset_top = 224.0
+offset_right = 480.0
+offset_bottom = 225.0
+color = Color(0.270588, 0.337255, 0.470588, 1)
+
+[node name="ShowcaseTiles" type="Node2D" parent="."]
+z_index = -1
+
+[node name="FloorTile1" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(144, 224)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(16, 0, 16, 16)
+
+[node name="FloorTile2" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(160, 224)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(32, 0, 16, 16)
+
+[node name="FloorTile3" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(176, 224)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(64, 0, 16, 16)
+
+[node name="FloorTile4" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(320, 224)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(16, 0, 16, 16)
+
+[node name="FloorTile5" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(336, 224)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(32, 0, 16, 16)
+
+[node name="PillarCap" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(248, 160)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 48, 16, 16)
+
+[node name="PillarShaft1" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(248, 176)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(16, 48, 16, 16)
+
+[node name="PillarShaft2" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(248, 192)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(16, 48, 16, 16)
+
+[node name="PillarBase" type="Sprite2D" parent="ShowcaseTiles"]
+position = Vector2(248, 208)
+texture = ExtResource("3_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(32, 48, 16, 16)
+
+[node name="BarredWindow" type="Sprite2D" parent="."]
+position = Vector2(140, 56)
+texture = ExtResource("4_window")
+centered = false
+
+[node name="OccluderBar1" type="LightOccluder2D" parent="BarredWindow"]
+occluder = SubResource("OccluderPolygon2D_bar1")
+
+[node name="OccluderBar2" type="LightOccluder2D" parent="BarredWindow"]
+occluder = SubResource("OccluderPolygon2D_bar2")
+
+[node name="OccluderBar3" type="LightOccluder2D" parent="BarredWindow"]
+occluder = SubResource("OccluderPolygon2D_bar3")
+
+[node name="OccluderFrameLeft" type="LightOccluder2D" parent="BarredWindow"]
+occluder = SubResource("OccluderPolygon2D_frame_left")
+
+[node name="OccluderFrameRight" type="LightOccluder2D" parent="BarredWindow"]
+occluder = SubResource("OccluderPolygon2D_frame_right")
+
+[node name="OccluderFrameTop" type="LightOccluder2D" parent="BarredWindow"]
+occluder = SubResource("OccluderPolygon2D_frame_top")
+occluder_light_mask = 2
+
+[node name="WallTorch" type="Sprite2D" parent="."]
+material = SubResource("CanvasItemMaterial_unshaded")
+position = Vector2(336, 172)
+texture = ExtResource("7_torch_tex")
+offset = Vector2(0, -34)
+hframes = 10
+vframes = 6
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="WallTorch"]
+libraries = {
+&"": SubResource("AnimationLibrary_torch")
+}
+autoplay = "burn"
+
+[node name="Lighting" type="Node2D" parent="."]
+
+[node name="CanvasModulate" type="CanvasModulate" parent="Lighting"]
+color = Color(0.227451, 0.27451, 0.388235, 1)
+
+[node name="GodRayLight" type="PointLight2D" parent="Lighting"]
+position = Vector2(124, 34)
+color = Color(0.611765, 0.737255, 1, 1)
+energy = 1.6
+shadow_enabled = true
+shadow_color = Color(0.02, 0.03, 0.06, 0.85)
+shadow_filter = 1
+shadow_filter_smooth = 0.8
+shadow_item_cull_mask = 3
+texture = ExtResource("9_cone")
+texture_scale = 2.0
+
+[node name="GodRayHaze" type="Sprite2D" parent="Lighting"]
+z_index = 2
+material = SubResource("CanvasItemMaterial_ray")
+position = Vector2(190, 156)
+modulate = Color(0.611765, 0.737255, 1, 0.28)
+texture = ExtResource("6_ray")
+
+[node name="TorchLight" type="PointLight2D" parent="Lighting"]
+position = Vector2(336, 134)
+color = Color(1, 0.588235, 0.258824, 1)
+energy = 1.35
+shadow_enabled = true
+shadow_color = Color(0.02, 0.025, 0.05, 0.75)
+texture = ExtResource("5_light")
+texture_scale = 1.65
+script = ExtResource("8_flicker")

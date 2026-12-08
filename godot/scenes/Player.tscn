@@ -1,0 +1,126 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_player_gd"]
+[ext_resource type="Texture2D" path="res://art/soft_shadow.png" id="2_shadow_tex"]
+[ext_resource type="Texture2D" path="res://art/light_radial.png" id="3_light_tex"]
+[ext_resource type="Script" path="res://scripts/torch_flicker.gd" id="4_flicker_gd"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(14, 30)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_melee"]
+size = Vector2(44, 32)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurtbox"]
+size = Vector2(14, 34)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_slash"]
+light_mode = 1
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
+bg_color = Color(0.054902, 0.0705882, 0.109804, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.270588, 0.337255, 0.470588, 0.85)
+
+[node name="Player" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_player_gd")
+
+[node name="SoftShadow" type="Sprite2D" parent="."]
+z_index = 0
+position = Vector2(0, -1)
+texture = ExtResource("2_shadow_tex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -15)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+z_index = 1
+centered = true
+offset = Vector2(0, -23)
+
+[node name="SlashFxSprite" type="AnimatedSprite2D" parent="."]
+visible = false
+z_index = 2
+material = SubResource("CanvasItemMaterial_slash")
+centered = true
+
+[node name="MeleeHitbox" type="Area2D" parent="."]
+position = Vector2(24, -18)
+collision_layer = 32
+collision_mask = 12
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="MeleeHitbox"]
+shape = SubResource("RectangleShape2D_melee")
+
+[node name="PlayerHurtbox" type="Area2D" parent="."]
+collision_layer = 16
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlayerHurtbox"]
+position = Vector2(0, -17)
+shape = SubResource("RectangleShape2D_hurtbox")
+
+[node name="TorchLight" type="PointLight2D" parent="."]
+position = Vector2(0, -22)
+color = Color(1, 0.588235, 0.258824, 1)
+energy = 1.35
+texture = ExtResource("3_light_tex")
+texture_scale = 1.75
+script = ExtResource("4_flicker_gd")
+use_resource_thresholds = true
+base_energy = 1.35
+energy_variation = 0.14
+base_scale = 1.75
+scale_variation = 0.06
+eye_glow_light_path = NodePath("../EyeGlowLight")
+
+[node name="EyeGlowLight" type="PointLight2D" parent="."]
+position = Vector2(0, -24)
+enabled = false
+color = Color(0.368627, 0.94902, 0.839216, 1)
+energy = 0.0
+texture = ExtResource("3_light_tex")
+texture_scale = 0.28
+
+[node name="FloorRayCast" type="RayCast2D" parent="."]
+position = Vector2(0, -2)
+target_position = Vector2(0, 160)
+collision_mask = 1
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(0, -24)
+position_smoothing_enabled = true
+position_smoothing_speed = 9.0
+
+[node name="DebugHud" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="PanelContainer" type="PanelContainer" parent="DebugHud"]
+offset_left = 6.0
+offset_top = 6.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="MarginContainer" type="MarginContainer" parent="DebugHud/PanelContainer"]
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
+
+[node name="VBoxContainer" type="VBoxContainer" parent="DebugHud/PanelContainer/MarginContainer"]
+theme_override_constants/separation = 1
+
+[node name="ControlsLabel" type="Label" parent="DebugHud/PanelContainer/MarginContainer/VBoxContainer"]
+theme_override_colors/font_color = Color(0.603922, 0.690196, 0.768627, 1)
+theme_override_font_sizes/font_size = 8
+text = "A/D: Run | Space/W: Jump (x2) | Shift/K: Dodge | J/Z/LMB: Attack | 1-4/Q: Weapon | E: Interact"
+
+[node name="StateLabel" type="Label" parent="DebugHud/PanelContainer/MarginContainer/VBoxContainer"]
+theme_override_colors/font_color = Color(1, 0.760784, 0.239216, 1)
+theme_override_font_sizes/font_size = 9
+text = "State: IDLE | Facing: R"

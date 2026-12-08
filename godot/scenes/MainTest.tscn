@@ -1,0 +1,207 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_test_level.gd" id="1_level"]
+[ext_resource type="Texture2D" path="res://art/bg_parallax_far.png" id="2_far"]
+[ext_resource type="Texture2D" path="res://art/bg_parallax_mid.png" id="3_mid"]
+[ext_resource type="Texture2D" path="res://art/barred_window.png" id="4_window"]
+[ext_resource type="Texture2D" path="res://art/light_radial.png" id="5_light"]
+[ext_resource type="Texture2D" path="res://art/god_ray.png" id="6_ray"]
+[ext_resource type="Script" path="res://scripts/wall_torch.gd" id="7_wall_torch"]
+[ext_resource type="Script" path="res://scripts/torch_flicker.gd" id="8_flicker"]
+[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="9_player"]
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_bar1"]
+polygon = PackedVector2Array(15, 10, 17, 10, 17, 55, 15, 55)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_bar2"]
+polygon = PackedVector2Array(23, 10, 25, 10, 25, 55, 23, 55)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_bar3"]
+polygon = PackedVector2Array(31, 10, 33, 10, 33, 55, 31, 55)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_frame_left"]
+polygon = PackedVector2Array(2, 0, 10, 0, 10, 64, 2, 64)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_frame_right"]
+polygon = PackedVector2Array(38, 0, 46, 0, 46, 64, 38, 64)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_aperture_top"]
+polygon = PackedVector2Array(-50, -50, 80, -50, 80, 8, 10, 8, 10, -28, -50, -28)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_aperture_left"]
+polygon = PackedVector2Array(-50, -50, -24, -50, -24, 55, 10, 55, 10, 120, -50, 120)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ray"]
+blend_mode = 1
+light_mode = 1
+
+[node name="MainTest" type="Node2D"]
+script = ExtResource("1_level")
+
+[node name="ParallaxBackground" type="ParallaxBackground" parent="."]
+
+[node name="ParallaxLayer_Far" type="ParallaxLayer" parent="ParallaxBackground"]
+motion_scale = Vector2(0.2, 0.1)
+motion_mirroring = Vector2(480, 0)
+
+[node name="Sprite2D" type="Sprite2D" parent="ParallaxBackground/ParallaxLayer_Far"]
+texture = ExtResource("2_far")
+centered = false
+
+[node name="ParallaxLayer_Mid" type="ParallaxLayer" parent="ParallaxBackground"]
+motion_scale = Vector2(0.5, 0.2)
+motion_mirroring = Vector2(480, 0)
+
+[node name="Sprite2D" type="Sprite2D" parent="ParallaxBackground/ParallaxLayer_Mid"]
+texture = ExtResource("3_mid")
+centered = false
+
+[node name="PrisonBgLayer" type="TileMapLayer" parent="."]
+z_index = -3
+
+[node name="PrisonTerrainLayer" type="TileMapLayer" parent="."]
+z_index = 0
+
+[node name="BarredWindow1" type="Sprite2D" parent="."]
+z_index = -2
+position = Vector2(112, 56)
+texture = ExtResource("4_window")
+centered = false
+
+[node name="OccluderBar1" type="LightOccluder2D" parent="BarredWindow1"]
+occluder = SubResource("OccluderPolygon2D_bar1")
+
+[node name="OccluderBar2" type="LightOccluder2D" parent="BarredWindow1"]
+occluder = SubResource("OccluderPolygon2D_bar2")
+
+[node name="OccluderBar3" type="LightOccluder2D" parent="BarredWindow1"]
+occluder = SubResource("OccluderPolygon2D_bar3")
+
+[node name="OccluderFrameLeft" type="LightOccluder2D" parent="BarredWindow1"]
+occluder = SubResource("OccluderPolygon2D_frame_left")
+
+[node name="OccluderFrameRight" type="LightOccluder2D" parent="BarredWindow1"]
+occluder = SubResource("OccluderPolygon2D_frame_right")
+
+[node name="OccluderApertureTop" type="LightOccluder2D" parent="BarredWindow1"]
+occluder = SubResource("OccluderPolygon2D_aperture_top")
+occluder_light_mask = 2
+
+[node name="OccluderApertureLeft" type="LightOccluder2D" parent="BarredWindow1"]
+occluder = SubResource("OccluderPolygon2D_aperture_left")
+occluder_light_mask = 2
+
+[node name="BarredWindow2" type="Sprite2D" parent="."]
+z_index = -2
+position = Vector2(464, 56)
+texture = ExtResource("4_window")
+centered = false
+
+[node name="OccluderBar1" type="LightOccluder2D" parent="BarredWindow2"]
+occluder = SubResource("OccluderPolygon2D_bar1")
+
+[node name="OccluderBar2" type="LightOccluder2D" parent="BarredWindow2"]
+occluder = SubResource("OccluderPolygon2D_bar2")
+
+[node name="OccluderBar3" type="LightOccluder2D" parent="BarredWindow2"]
+occluder = SubResource("OccluderPolygon2D_bar3")
+
+[node name="OccluderFrameLeft" type="LightOccluder2D" parent="BarredWindow2"]
+occluder = SubResource("OccluderPolygon2D_frame_left")
+
+[node name="OccluderFrameRight" type="LightOccluder2D" parent="BarredWindow2"]
+occluder = SubResource("OccluderPolygon2D_frame_right")
+
+[node name="OccluderApertureTop" type="LightOccluder2D" parent="BarredWindow2"]
+occluder = SubResource("OccluderPolygon2D_aperture_top")
+occluder_light_mask = 2
+
+[node name="OccluderApertureLeft" type="LightOccluder2D" parent="BarredWindow2"]
+occluder = SubResource("OccluderPolygon2D_aperture_left")
+occluder_light_mask = 2
+
+[node name="WallTorch1" type="AnimatedSprite2D" parent="."]
+z_index = -1
+material = SubResource("CanvasItemMaterial_unshaded")
+position = Vector2(248, 172)
+script = ExtResource("7_wall_torch")
+
+[node name="WallTorch2" type="AnimatedSprite2D" parent="."]
+z_index = -1
+material = SubResource("CanvasItemMaterial_unshaded")
+position = Vector2(568, 172)
+script = ExtResource("7_wall_torch")
+
+[node name="Lighting" type="Node2D" parent="."]
+
+[node name="CanvasModulate" type="CanvasModulate" parent="Lighting"]
+color = Color(0.227451, 0.27451, 0.388235, 1)
+
+[node name="GodRayLight1" type="PointLight2D" parent="Lighting"]
+position = Vector2(96, 34)
+color = Color(0.611765, 0.737255, 1, 1)
+energy = 1.55
+shadow_enabled = true
+shadow_color = Color(0.02, 0.03, 0.06, 0.85)
+shadow_filter = 1
+shadow_filter_smooth = 0.8
+shadow_item_cull_mask = 3
+texture = ExtResource("5_light")
+texture_scale = 3.5
+
+[node name="GodRayHaze1" type="Sprite2D" parent="Lighting"]
+z_index = 2
+material = SubResource("CanvasItemMaterial_ray")
+position = Vector2(162, 156)
+modulate = Color(0.611765, 0.737255, 1, 0.28)
+texture = ExtResource("6_ray")
+
+[node name="GodRayLight2" type="PointLight2D" parent="Lighting"]
+position = Vector2(448, 34)
+color = Color(0.611765, 0.737255, 1, 1)
+energy = 1.55
+shadow_enabled = true
+shadow_color = Color(0.02, 0.03, 0.06, 0.85)
+shadow_filter = 1
+shadow_filter_smooth = 0.8
+shadow_item_cull_mask = 3
+texture = ExtResource("5_light")
+texture_scale = 3.5
+
+[node name="GodRayHaze2" type="Sprite2D" parent="Lighting"]
+z_index = 2
+material = SubResource("CanvasItemMaterial_ray")
+position = Vector2(514, 156)
+modulate = Color(0.611765, 0.737255, 1, 0.28)
+texture = ExtResource("6_ray")
+
+[node name="TorchLight1" type="PointLight2D" parent="Lighting"]
+position = Vector2(248, 134)
+color = Color(1, 0.588235, 0.258824, 1)
+energy = 1.35
+shadow_enabled = true
+shadow_color = Color(0.02, 0.025, 0.05, 0.75)
+texture = ExtResource("5_light")
+texture_scale = 1.65
+script = ExtResource("8_flicker")
+
+[node name="TorchLight2" type="PointLight2D" parent="Lighting"]
+position = Vector2(568, 134)
+color = Color(1, 0.588235, 0.258824, 1)
+energy = 1.35
+shadow_enabled = true
+shadow_color = Color(0.02, 0.025, 0.05, 0.75)
+texture = ExtResource("5_light")
+texture_scale = 1.65
+script = ExtResource("8_flicker")
+
+[node name="Player" parent="." instance=ExtResource("9_player")]
+z_index = 1
+position = Vector2(180, 224)
+camera_limit_left = 0
+camera_limit_right = 768
+camera_limit_top = 0
+camera_limit_bottom = 270

@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/damage_number.gd" id="1_dmg"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[node name="DamageNumber" type="Node2D"]
+z_index = 25
+material = SubResource("CanvasItemMaterial_unshaded")
+script = ExtResource("1_dmg")
+
+[node name="Label" type="Label" parent="."]
+use_parent_material = true
+offset_left = -24.0
+offset_top = -8.0
+offset_right = 24.0
+offset_bottom = 8.0
+theme_override_colors/font_color = Color(0.94902, 0.964706, 0.980392, 1)
+theme_override_colors/font_outline_color = Color(0.0352941, 0.0470588, 0.0784314, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 8
+text = "14"
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -1,0 +1,27 @@
+# Godot 4+ cache & local import artifacts
+godot/.godot/
+godot/android/
+*.translation
+
+# PixelFX tool dependencies & local output records
+tools/pixelfx/node_modules/
+tools/pixelfx/records/
+
+# Windows / Release builds
+builds/
+godot/builds/
+*.exe
+*.pck
+
+# Secrets & environment variables (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Temp, logs & OS junk
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+*.swp
+*~

@@ -1,0 +1,124 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
+[ext_resource type="Texture2D" path="res://art/bg_parallax_far.png" id="2_far"]
+[ext_resource type="Texture2D" path="res://art/bg_parallax_mid.png" id="3_mid"]
+[ext_resource type="Script" path="res://scripts/wall_torch.gd" id="4_torch"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="BgFar" type="TextureRect" parent="."]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_far")
+stretch_mode = 4
+
+[node name="BgMid" type="TextureRect" parent="."]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("3_mid")
+stretch_mode = 4
+
+[node name="Overlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.027451, 0.0352941, 0.0627451, 0.8)
+
+[node name="DecorTorches" type="Node2D" parent="."]
+
+[node name="WallTorchLeft" type="AnimatedSprite2D" parent="DecorTorches"]
+material = SubResource("CanvasItemMaterial_unshaded")
+position = Vector2(56, 152)
+modulate = Color(1, 1, 1, 0.85)
+script = ExtResource("4_torch")
+
+[node name="WallTorchRight" type="AnimatedSprite2D" parent="DecorTorches"]
+material = SubResource("CanvasItemMaterial_unshaded")
+position = Vector2(424, 152)
+modulate = Color(1, 1, 1, 0.85)
+script = ExtResource("4_torch")
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "HELL GATE"
+horizontal_alignment = 1
+
+[node name="TaglineLabel" type="Label" parent="CenterContainer/VBoxContainer"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Giữ ngọn lửa. Phá lời nguyền. Thoát khỏi cổng địa ngục."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Spacer" type="Control" parent="CenterContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+
+[node name="ButtonsRow" type="HBoxContainer" parent="CenterContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="StartButton" type="Button" parent="CenterContainer/VBoxContainer/ButtonsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "BƯỚC VÀO NGỤC"
+
+[node name="QuitButton" type="Button" parent="CenterContainer/VBoxContainer/ButtonsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "THOÁT"
+
+[node name="ControlsHint" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -18.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 7
+text = "A/D: Di chuyển  |  Space: Nhảy (x2)  |  Shift: Né  |  J/LMB: Đánh  |  1-4, Q/Tab: Đổi vũ khí  |  E: Tương tác"
+horizontal_alignment = 1

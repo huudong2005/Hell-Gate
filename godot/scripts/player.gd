@@ -1,0 +1,707 @@
+extends CharacterBody2D
+
+## CharacterBody2D adapter for PlayerStateMachine (Seam 1), PixelfxLoader (Seam 2/3),
+## GD1 4-weapon combat, i-frames, player torch thresholds, and combat feedback.
+
+const _PlayerStateMachine := preload("res://scripts/player_state_machine.gd")
+const _PixelfxLoader := preload("res://scripts/pixelfx_loader.gd")
+const _CombatTimingData := preload("res://scripts/combat_timing_data.gd")
+const _GameData := preload("res://scripts/run/game_data.gd")
+const _PlayerBoltScene := preload("res://scenes/combat/PlayerBolt.tscn")
+const _DamageNumberScene := preload("res://scenes/combat/DamageNumber.tscn")
+const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
+
+const PLAYER_SHEET_PATH := "res://art/player_sheet.png"
+const SLASH_JSON_PATH := "res://fx/sword-slash.json"
+const SLASH_PNG_PATH := "res://fx/sword-slash.png"
+const DAGGER_FX_PATH := "res://art/fx_dagger_slash.png"
+const AXE_FX_PATH := "res://art/fx_axe_cleave.png"
+
+@export var camera_limit_left: int = 0
+@export var camera_limit_right: int = 768
+@export var camera_limit_top: int = 0
+@export var camera_limit_bottom: int = 270
+@export var show_debug_hud: bool = true
+
+@onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var soft_shadow: Sprite2D = $SoftShadow
+@onready var floor_ray: RayCast2D = $FloorRayCast
+@onready var slash_fx_sprite: AnimatedSprite2D = $SlashFxSprite
+@onready var melee_hitbox: Area2D = $MeleeHitbox
+@onready var melee_hitbox_shape: CollisionShape2D = $MeleeHitbox/CollisionShape2D
+@onready var player_hurtbox: Area2D = $PlayerHurtbox
+@onready var torch_light: PointLight2D = $TorchLight
+@onready var eye_glow_light: PointLight2D = $EyeGlowLight
+@onready var camera: Camera2D = $Camera2D
+@onready var debug_hud: CanvasLayer = $DebugHud
+@onready var state_label: Label = $DebugHud/PanelContainer/MarginContainer/VBoxContainer/StateLabel
+
+var _config: _PlayerStateMachine.Config = _PlayerStateMachine.Config.new()
+var _state: _PlayerStateMachine.StateSnapshot = _PlayerStateMachine.StateSnapshot.new()
+var _weapon_data: Dictionary = {}
+var _slash_spec: Dictionary = {}
+var _slash_anim_name: String = "sword-slash"
+var _was_frozen: bool = false
+var _is_dead: bool = false
+
+var _hit_targets_this_swing: Array[Node] = []
+var _swing_triggered_feedback: bool = false
+var _combo_had_hit: bool = false
+var _active_step_cfg: Dictionary = {}
+var _hurt_flash_timer: float = 0.0
+
+var _shake_time_left: float = 0.0
+var _shake_duration: float = 0.18
+var _shake_amp: float = 2.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	add_to_group("player")
+	_setup_player_animations()
+	_setup_weapon_fx()
+	_setup_hurtbox()
+	_apply_camera_limits()
+	_bind_torch_light()
+	_sync_debug_hud_visibility()
+
+	_apply_weapon(RunManager.get_current_weapon())
+	_on_torch_changed(RunManager.torch_fuel, RunManager.max_torch_fuel, RunManager.get_torch_tier())
+
+	if not RunManager.weapon_changed.is_connected(_on_weapon_changed):
+		RunManager.weapon_changed.connect(_on_weapon_changed)
+	if not RunManager.torch_changed.is_connected(_on_torch_changed):
+		RunManager.torch_changed.connect(_on_torch_changed)
+	if not RunManager.run_state_changed.is_connected(_on_run_state_changed):
+		RunManager.run_state_changed.connect(_on_run_state_changed)
+
+	_update_visuals(_PlayerStateMachine.StepResult.new())
+	_update_debug_hud(_PlayerStateMachine.StepResult.new())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# In MainTest (RunState.TITLE), RunManager._unhandled_input skips weapon hotkeys;
+	# allow switching weapons in MainTest too for standalone playtesting.
+	if RunManager.run_state != RunManager.RunState.TITLE:
+		return
+	var weapon_actions := ["weapon_1", "weapon_2", "weapon_3", "weapon_4"]
+	for i in range(weapon_actions.size()):
+		if InputMap.has_action(weapon_actions[i]) and event.is_action_pressed(weapon_actions[i]):
+			RunManager.select_weapon(i)
+			get_viewport().set_input_as_handled()
+			return
+	if InputMap.has_action("weapon_next") and event.is_action_pressed("weapon_next"):
+		RunManager.cycle_weapon_next()
+		get_viewport().set_input_as_handled()
+
+
+func _physics_process(delta: float) -> void:
+	if _is_dead or RunManager.run_state == RunManager.RunState.GAME_OVER or RunManager.run_state == RunManager.RunState.VICTORY:
+		velocity = Vector2(0.0, velocity.y)
+		if not is_on_floor():
+			velocity.y = minf(_config.max_fall_speed, velocity.y + _config.gravity_fall * delta)
+			move_and_slide()
+		_update_soft_shadow()
+		_update_camera_shake(delta)
+		return
+
+	var move_x := Input.get_axis("move_left", "move_right")
+	var input := _PlayerStateMachine.InputSnapshot.create(
+		move_x,
+		Input.is_action_just_pressed("jump"),
+		Input.is_action_pressed("jump"),
+		Input.is_action_just_pressed("dodge"),
+		Input.is_action_just_pressed("attack")
+	)
+	var sensors := _PlayerStateMachine.PhysicsSensors.create(is_on_floor(), velocity)
+
+	var res := _PlayerStateMachine.step(input, sensors, _state, delta, _config)
+	_state = res.next_snapshot
+
+	velocity = res.next_velocity
+	if not res.is_frozen:
+		move_and_slide()
+		if is_on_floor() and velocity.y > 0.0:
+			velocity.y = 0.0
+
+	_handle_events(res)
+	_process_melee_hitbox(res)
+	_update_visuals(res)
+	_update_soft_shadow()
+	_update_camera_shake(delta)
+	_update_hurt_and_invuln_visuals(delta)
+	_update_debug_hud(res)
+
+
+func is_invulnerable() -> bool:
+	return _is_dead or _state.invuln_timer > 0.0
+
+
+func get_facing() -> int:
+	return _state.facing
+
+
+func receive_hit(damage: int, source_pos: Vector2, knockback_speed: float = -1.0) -> bool:
+	if is_invulnerable():
+		return false
+	if RunManager.run_state == RunManager.RunState.GAME_OVER or RunManager.run_state == RunManager.RunState.VICTORY:
+		return false
+	if damage <= 0:
+		return false
+
+	var kb_dir := -1 if global_position.x < source_pos.x else 1
+	if knockback_speed > 0.0:
+		_config.hurt_knockback_speed = knockback_speed
+	else:
+		_config.hurt_knockback_speed = _GameData.PLAYER_HURT_KNOCKBACK_SPEED
+
+	_hide_slash_fx()
+	_PlayerStateMachine.enter_hurt(_state, kb_dir, _config)
+	_hurt_flash_timer = 0.16
+	_trigger_camera_shake(2.2, 0.15)
+	_spawn_damage_number(damage, false, true, false)
+	_spawn_sparks("blood", float(kb_dir))
+
+	if RunManager.run_state == RunManager.RunState.PLAYING:
+		RunManager.apply_damage(damage)
+		if RunManager.player_hp <= 0:
+			_enter_dead_state()
+
+	return true
+
+
+func _enter_dead_state() -> void:
+	_is_dead = true
+	_hide_slash_fx()
+	if animated_sprite != null:
+		animated_sprite.modulate = Color(0.85, 0.35, 0.35, 0.85)
+		animated_sprite.animation = "dodge"
+		animated_sprite.frame = 0
+		animated_sprite.pause()
+
+
+func _setup_player_animations() -> void:
+	var sheet := load(PLAYER_SHEET_PATH) as Texture2D
+	if sheet == null:
+		push_warning("Player sheet texture not found: %s" % PLAYER_SHEET_PATH)
+		return
+
+	var frames := SpriteFrames.new()
+	if frames.has_animation("default"):
+		frames.remove_animation("default")
+
+	var defs := [
+		{"name": "idle", "row": 0, "cols": 4, "fps": 8.0, "loop": true},
+		{"name": "run", "row": 1, "cols": 6, "fps": 12.0, "loop": true},
+		{"name": "jump", "row": 2, "cols": 2, "fps": 10.0, "loop": false},
+		{"name": "fall", "row": 3, "cols": 2, "fps": 10.0, "loop": true},
+		{"name": "dodge", "row": 4, "cols": 4, "fps": 16.0, "loop": false},
+		{"name": "attack", "row": 5, "cols": 4, "fps": 0.0, "loop": false},
+	]
+
+	for def in defs:
+		var anim_name: String = def["name"]
+		var row: int = def["row"]
+		var cols: int = def["cols"]
+		frames.add_animation(anim_name)
+		frames.set_animation_speed(anim_name, def["fps"])
+		frames.set_animation_loop(anim_name, def["loop"])
+		for col in range(cols):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = sheet
+			atlas.region = Rect2(col * 48, row * 48, 48, 48)
+			frames.add_frame(anim_name, atlas)
+
+	animated_sprite.sprite_frames = frames
+	animated_sprite.centered = true
+	animated_sprite.offset = Vector2(0, -23)
+	animated_sprite.play("idle")
+
+
+func _setup_weapon_fx() -> void:
+	_slash_spec = _PixelfxLoader.load_into_animated_sprite(
+		slash_fx_sprite,
+		SLASH_JSON_PATH,
+		SLASH_PNG_PATH
+	)
+	var frames := slash_fx_sprite.sprite_frames
+	if frames == null:
+		frames = SpriteFrames.new()
+		slash_fx_sprite.sprite_frames = frames
+
+	if bool(_slash_spec.get("ok", false)):
+		_slash_anim_name = str(_slash_spec.get("anim_name", "sword-slash"))
+		_config.combat_timing = _CombatTimingData.from_pixelfx_spec(_slash_spec)
+	else:
+		push_warning("Failed to load sword-slash pixelfx: %s" % str(_slash_spec.get("error", "")))
+
+	# Add Twin Shadowfangs FX (192x48, 4x1 of 48x48)
+	var dagger_tex := load(DAGGER_FX_PATH) as Texture2D
+	if dagger_tex != null:
+		frames.add_animation("dagger_slash")
+		frames.set_animation_speed("dagger_slash", 22.0)
+		frames.set_animation_loop("dagger_slash", false)
+		for col in range(4):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = dagger_tex
+			atlas.region = Rect2(col * 48, 0, 48, 48)
+			frames.add_frame("dagger_slash", atlas)
+
+	# Add Executioner's Cleaver FX (320x64, 5x1 of 64x64)
+	var axe_tex := load(AXE_FX_PATH) as Texture2D
+	if axe_tex != null:
+		frames.add_animation("axe_cleave")
+		frames.set_animation_speed("axe_cleave", 15.0)
+		frames.set_animation_loop("axe_cleave", false)
+		for col in range(5):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = axe_tex
+			atlas.region = Rect2(col * 64, 0, 64, 64)
+			frames.add_frame("axe_cleave", atlas)
+
+	slash_fx_sprite.visible = false
+	if not slash_fx_sprite.animation_finished.is_connected(_on_slash_fx_finished):
+		slash_fx_sprite.animation_finished.connect(_on_slash_fx_finished)
+
+
+func _setup_hurtbox() -> void:
+	if player_hurtbox != null:
+		player_hurtbox.add_to_group("player_hurtbox")
+
+
+func _bind_torch_light() -> void:
+	if torch_light == null:
+		return
+	torch_light.use_resource_thresholds = true
+	var cm := _find_canvas_modulate()
+	if cm != null:
+		torch_light.canvas_modulate_path = torch_light.get_path_to(cm)
+		torch_light.set("_canvas_modulate", cm)
+	if eye_glow_light != null:
+		torch_light.eye_glow_light_path = torch_light.get_path_to(eye_glow_light)
+		torch_light.set("_eye_glow_light", eye_glow_light)
+
+
+func _find_canvas_modulate() -> CanvasModulate:
+	var root := get_tree().current_scene
+	if root == null:
+		root = get_parent()
+	if root == null:
+		return null
+	var found := root.find_children("", "CanvasModulate", true, false)
+	if not found.is_empty():
+		return found[0] as CanvasModulate
+	return null
+
+
+func _sync_debug_hud_visibility() -> void:
+	if debug_hud == null:
+		return
+	if not show_debug_hud:
+		debug_hud.visible = false
+		return
+	var root := get_tree().current_scene
+	if root != null and (root.find_child("HUD", true, false) != null or not get_tree().get_nodes_in_group("hud").is_empty()):
+		debug_hud.visible = false
+
+
+func _apply_camera_limits() -> void:
+	if camera == null:
+		return
+	camera.limit_left = camera_limit_left
+	camera.limit_right = camera_limit_right
+	camera.limit_top = camera_limit_top
+	camera.limit_bottom = camera_limit_bottom
+
+
+func _on_weapon_changed(_idx: int, weapon_data: Dictionary) -> void:
+	_apply_weapon(weapon_data)
+
+
+func _apply_weapon(weapon_data: Dictionary) -> void:
+	if weapon_data.is_empty():
+		return
+	_weapon_data = weapon_data.duplicate(true)
+	_config.apply_weapon(_weapon_data)
+	_state.combo_step = 0
+	_state.combo_reset_timer = 0.0
+	_state.combo_queued = false
+	_combo_had_hit = false
+
+
+func _on_torch_changed(fuel: float, max_fuel: float, _tier: int) -> void:
+	if torch_light == null:
+		return
+	var pct := (fuel / maxf(1.0, max_fuel)) * 100.0
+	if torch_light.has_method("set_torch_percent"):
+		torch_light.call("set_torch_percent", pct)
+
+
+func _on_run_state_changed(new_state: int, _prev_state: int) -> void:
+	if new_state == RunManager.RunState.PLAYING:
+		_is_dead = false
+		if animated_sprite != null:
+			animated_sprite.modulate = Color.WHITE
+		_apply_weapon(RunManager.get_current_weapon())
+		_on_torch_changed(RunManager.torch_fuel, RunManager.max_torch_fuel, RunManager.get_torch_tier())
+	elif new_state == RunManager.RunState.GAME_OVER:
+		_enter_dead_state()
+
+
+func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
+	for ev in res.events:
+		match ev:
+			"dodged":
+				_spawn_sparks("dust", float(res.next_facing))
+			"double_jumped":
+				_spawn_sparks("dust", 0.0)
+			"attack_started":
+				_hit_targets_this_swing.clear()
+				_swing_triggered_feedback = false
+				var step_idx := res.attack_step_index
+				if step_idx == 0:
+					_combo_had_hit = false
+				if step_idx >= 0 and step_idx < _config.weapon_steps.size():
+					_active_step_cfg = _config.weapon_steps[step_idx]
+				else:
+					_active_step_cfg = {}
+				animated_sprite.animation = "attack"
+				animated_sprite.frame = 0
+				animated_sprite.pause()
+			"attack_fx_started":
+				if _config.weapon_type != "ranged":
+					_trigger_weapon_slash_fx(res.next_facing, res.attack_step_index)
+			"ranged_fire":
+				_fire_crossbow_bolt(res.next_facing)
+			"attack_hit":
+				# GĐ0 fallback if weapon_steps empty
+				if _config.weapon_steps.is_empty():
+					_trigger_camera_shake(
+						_config.combat_timing.shake_amp,
+						_config.combat_timing.shake_duration
+					)
+			"attack_finished":
+				_hide_slash_fx()
+
+
+func _process_melee_hitbox(res: _PlayerStateMachine.StepResult) -> void:
+	if melee_hitbox == null or melee_hitbox_shape == null:
+		return
+	if _state.state != _PlayerStateMachine.State.ATTACK or res.attack_phase != "active" or _config.weapon_type == "ranged":
+		return
+	if res.is_frozen:
+		return
+
+	var box_size: Vector2 = _active_step_cfg.get("hitbox_size", _weapon_data.get("hitbox_size", Vector2(44.0, 32.0)))
+	var rect_shape := melee_hitbox_shape.shape as RectangleShape2D
+	if rect_shape != null:
+		rect_shape.size = box_size
+	melee_hitbox.position = Vector2(float(_state.facing) * (box_size.x * 0.5 + 4.0), -18.0)
+
+	var candidates: Array[Node] = []
+	for area in melee_hitbox.get_overlapping_areas():
+		var enemy := _resolve_enemy_from_node(area)
+		if enemy != null and not (enemy in candidates):
+			candidates.append(enemy)
+	for body in melee_hitbox.get_overlapping_bodies():
+		var enemy := _resolve_enemy_from_node(body)
+		if enemy != null and not (enemy in candidates):
+			candidates.append(enemy)
+
+	for enemy in candidates:
+		if enemy in _hit_targets_this_swing:
+			continue
+		_hit_targets_this_swing.append(enemy)
+		_apply_melee_hit_to_enemy(enemy)
+
+
+func _apply_melee_hit_to_enemy(enemy: Node) -> void:
+	var base_dmg := int(_active_step_cfg.get("damage", 14))
+	var step_idx := _state.combo_step
+	var is_finisher := _config.weapon_steps.size() > 1 and step_idx == _config.weapon_steps.size() - 1
+	var is_crit := false
+
+	# Song Đao Bóng Tối (index 2): Crit x1.75 on backstab, within 0.6s after dodge, or finisher after combo hit
+	if _config.weapon_index == 2:
+		var enemy_2d := enemy as Node2D
+		var is_backstab := false
+		if enemy_2d != null and "facing" in enemy:
+			var e_facing := int(enemy.get("facing"))
+			is_backstab = ((enemy_2d.global_position.x - global_position.x) * float(e_facing) > 0.0) and (_state.facing == e_facing)
+		var is_post_dodge := _state.post_dodge_crit_timer > 0.0
+		var is_combo_crit := bool(_active_step_cfg.get("auto_crit_on_combo_hit", false)) and _combo_had_hit
+		if is_backstab or is_post_dodge or is_combo_crit:
+			is_crit = true
+			base_dmg = roundi(float(base_dmg) * float(_weapon_data.get("crit_multiplier", 1.75)))
+			if is_post_dodge:
+				_state.post_dodge_crit_timer = 0.0
+
+	var knockback_px := float(_active_step_cfg.get("knockback_px", float(_active_step_cfg.get("push", 1.2)) * 10.0))
+	var pop_up_vy := float(_active_step_cfg.get("pop_up_vy", 0.0))
+	var hit_stop := float(_active_step_cfg.get("hit_stop", 0.05))
+	var interrupts_windup := bool(_weapon_data.get("interrupts_windup", false)) or is_finisher
+	var poise_dmg := 1 if (_config.weapon_index == 3 or is_finisher) else 0
+
+	enemy.call("take_hit", {
+		"damage": base_dmg,
+		"source_pos": global_position,
+		"knockback_px": knockback_px,
+		"pop_up_vy": pop_up_vy,
+		"hit_stop": hit_stop,
+		"is_crit": is_crit,
+		"interrupts_windup": interrupts_windup,
+		"poise_damage": poise_dmg,
+	})
+
+	_combo_had_hit = true
+
+	if not _swing_triggered_feedback:
+		_swing_triggered_feedback = true
+		var target_only := bool(_active_step_cfg.get("hit_stop_target_only", false))
+		if hit_stop > 0.0 and not target_only:
+			_state.hit_stop_timer = hit_stop
+		var shake_amp := float(_active_step_cfg.get("shake_amp", 1.5))
+		var shake_dur := float(_active_step_cfg.get("shake_duration", 0.12))
+		if is_crit:
+			shake_amp = maxf(shake_amp, 2.2)
+		_trigger_camera_shake(shake_amp, shake_dur)
+
+
+func _fire_crossbow_bolt(facing: int) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var bolt := _PlayerBoltScene.instantiate()
+	bolt.global_position = global_position + Vector2(float(facing) * 12.0, -20.0)
+	parent.add_child(bolt)
+	var dmg := int(_active_step_cfg.get("damage", 22))
+	var spd := float(_weapon_data.get("projectile_speed", 380.0))
+	var rng := float(_weapon_data.get("projectile_range", 360.0))
+	var hstop := float(_active_step_cfg.get("hit_stop", 0.04))
+	if bolt.has_method("configure"):
+		bolt.call("configure", facing, dmg, spd, rng, hstop)
+	_trigger_camera_shake(
+		float(_active_step_cfg.get("shake_amp", 1.0)),
+		float(_active_step_cfg.get("shake_duration", 0.08))
+	)
+
+
+func _resolve_enemy_from_node(node: Node) -> Node:
+	if node == null:
+		return null
+	if node.is_in_group("enemies") and node.has_method("take_hit"):
+		return node
+	var p := node.get_parent()
+	if p != null and p.is_in_group("enemies") and p.has_method("take_hit"):
+		return p
+	return null
+
+
+func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
+	slash_fx_sprite.flip_h = facing < 0
+	slash_fx_sprite.flip_v = false
+	slash_fx_sprite.modulate = Color.WHITE
+	slash_fx_sprite.scale = Vector2.ONE
+	slash_fx_sprite.speed_scale = 1.0
+
+	match _config.weapon_index:
+		2:
+			# Song Đao Bóng Tối: fx_dagger_slash.png (48x48, pivot 12,24)
+			if slash_fx_sprite.sprite_frames != null and slash_fx_sprite.sprite_frames.has_animation("dagger_slash"):
+				slash_fx_sprite.offset = _PixelfxLoader.compute_offset_for_pivot(Vector2i(48, 48), Vector2(12, 24), facing, true)
+				slash_fx_sprite.position = Vector2(0, -18)
+				slash_fx_sprite.flip_v = (step_idx == 1)
+				if step_idx == 3:
+					slash_fx_sprite.scale = Vector2(1.25, 1.25)
+					slash_fx_sprite.speed_scale = 0.85
+				else:
+					slash_fx_sprite.scale = Vector2(0.95, 0.95)
+					slash_fx_sprite.speed_scale = 1.25
+				slash_fx_sprite.visible = true
+				slash_fx_sprite.frame = 0
+				slash_fx_sprite.play("dagger_slash")
+				return
+		3:
+			# Rìu Phán Xử: fx_axe_cleave.png (64x64, pivot 16,48)
+			if slash_fx_sprite.sprite_frames != null and slash_fx_sprite.sprite_frames.has_animation("axe_cleave"):
+				slash_fx_sprite.offset = _PixelfxLoader.compute_offset_for_pivot(Vector2i(64, 64), Vector2(16, 48), facing, true)
+				slash_fx_sprite.position = Vector2.ZERO
+				slash_fx_sprite.scale = Vector2(1.15, 1.15) if step_idx == 1 else Vector2(0.95, 0.95)
+				slash_fx_sprite.speed_scale = 0.95 if step_idx == 1 else 1.15
+				slash_fx_sprite.visible = true
+				slash_fx_sprite.frame = 0
+				slash_fx_sprite.play("axe_cleave")
+				return
+
+	# Default / Kiếm Gác Ngục (0): sword-slash pixelfx
+	if not bool(_slash_spec.get("ok", false)):
+		return
+	slash_fx_sprite.position = Vector2.ZERO
+	slash_fx_sprite.offset = _PixelfxLoader.compute_offset_for_pivot(
+		_slash_spec["frame_size"],
+		_slash_spec["pivot"],
+		facing,
+		true
+	)
+	if not _config.weapon_steps.is_empty():
+		if step_idx == 0:
+			slash_fx_sprite.scale = Vector2(0.82, 0.82)
+			slash_fx_sprite.speed_scale = 2.4
+		elif step_idx == 1:
+			slash_fx_sprite.scale = Vector2(0.85, 0.85)
+			slash_fx_sprite.flip_v = true
+			slash_fx_sprite.speed_scale = 2.4
+		else:
+			slash_fx_sprite.scale = Vector2(1.0, 1.0)
+			slash_fx_sprite.speed_scale = 1.0
+	slash_fx_sprite.visible = true
+	slash_fx_sprite.frame = 0
+	slash_fx_sprite.play(_slash_anim_name)
+
+
+func _hide_slash_fx() -> void:
+	if slash_fx_sprite == null:
+		return
+	slash_fx_sprite.stop()
+	slash_fx_sprite.visible = false
+
+
+func _on_slash_fx_finished() -> void:
+	slash_fx_sprite.visible = false
+
+
+func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
+	animated_sprite.flip_h = _state.facing < 0
+
+	if res.is_frozen:
+		animated_sprite.pause()
+		if slash_fx_sprite.visible:
+			slash_fx_sprite.pause()
+		_was_frozen = true
+	elif _was_frozen:
+		_was_frozen = false
+		if slash_fx_sprite.visible:
+			slash_fx_sprite.play()
+
+	match _state.state:
+		_PlayerStateMachine.State.IDLE:
+			if animated_sprite.animation != "idle" or not animated_sprite.is_playing():
+				animated_sprite.play("idle")
+		_PlayerStateMachine.State.RUN:
+			if animated_sprite.animation != "run" or not animated_sprite.is_playing():
+				animated_sprite.play("run")
+		_PlayerStateMachine.State.JUMP:
+			if animated_sprite.animation != "jump":
+				animated_sprite.play("jump")
+		_PlayerStateMachine.State.FALL:
+			if animated_sprite.animation != "fall" or not animated_sprite.is_playing():
+				animated_sprite.play("fall")
+		_PlayerStateMachine.State.DODGE:
+			if animated_sprite.animation != "dodge":
+				animated_sprite.play("dodge")
+		_PlayerStateMachine.State.HURT:
+			if animated_sprite.animation != "dodge":
+				animated_sprite.animation = "dodge"
+			animated_sprite.pause()
+			animated_sprite.frame = 0
+		_PlayerStateMachine.State.ATTACK:
+			if animated_sprite.animation != "attack":
+				animated_sprite.animation = "attack"
+			animated_sprite.pause()
+			animated_sprite.frame = res.attack_frame
+
+
+func _update_hurt_and_invuln_visuals(delta: float) -> void:
+	if _hurt_flash_timer > 0.0:
+		_hurt_flash_timer = maxf(0.0, _hurt_flash_timer - delta)
+		animated_sprite.modulate = Color(1.0, 0.35, 0.35, 1.0)
+	elif _state.invuln_timer > 0.0:
+		if _state.state == _PlayerStateMachine.State.DODGE:
+			animated_sprite.modulate = Color(0.55, 0.95, 0.90, 0.72)
+		else:
+			var blink := 0.38 if int(_state.invuln_timer * 20.0) % 2 == 0 else 1.0
+			animated_sprite.modulate = Color(1.0, 1.0, 1.0, blink)
+	else:
+		animated_sprite.modulate = Color.WHITE
+
+
+func _update_soft_shadow() -> void:
+	if soft_shadow == null or floor_ray == null:
+		return
+	floor_ray.force_raycast_update()
+	if not floor_ray.is_colliding():
+		soft_shadow.visible = false
+		return
+
+	var hit_point := floor_ray.get_collision_point()
+	var height := maxf(0.0, hit_point.y - global_position.y)
+	var t := clampf(height / 96.0, 0.0, 1.0)
+	var shadow_scale := lerpf(1.0, 0.45, t)
+	var shadow_alpha := lerpf(0.9, 0.22, t)
+
+	soft_shadow.visible = true
+	soft_shadow.global_position = Vector2(global_position.x, hit_point.y - 1.0)
+	soft_shadow.scale = Vector2(shadow_scale, shadow_scale)
+	soft_shadow.modulate = Color(1.0, 1.0, 1.0, shadow_alpha)
+
+
+func _trigger_camera_shake(amp: float, duration: float) -> void:
+	_shake_amp = maxf(_shake_amp if _shake_time_left > 0.0 else 0.0, amp)
+	_shake_duration = maxf(0.01, duration)
+	_shake_time_left = _shake_duration
+
+
+func _update_camera_shake(delta: float) -> void:
+	if camera == null:
+		return
+	if _shake_time_left <= 0.0:
+		camera.offset = Vector2.ZERO
+		return
+	_shake_time_left = maxf(0.0, _shake_time_left - delta)
+	var decay := _shake_time_left / _shake_duration
+	var cur_amp := _shake_amp * decay
+	camera.offset = Vector2(
+		_rng.randf_range(-cur_amp, cur_amp),
+		_rng.randf_range(-cur_amp, cur_amp)
+	)
+
+
+func _spawn_damage_number(amount: int, is_crit: bool, is_player_dmg: bool, is_light: bool) -> void:
+	var root := get_parent()
+	if root == null:
+		return
+	var num := _DamageNumberScene.instantiate()
+	num.global_position = global_position + Vector2(0, -34)
+	root.add_child(num)
+	if num.has_method("setup"):
+		num.call("setup", amount, is_crit, is_player_dmg, is_light)
+
+
+func _spawn_sparks(preset: String, dir_x: float) -> void:
+	var root := get_parent()
+	if root == null:
+		return
+	var fx := _HitSparksScene.instantiate()
+	fx.global_position = global_position + Vector2(0, -14)
+	root.add_child(fx)
+	if fx.has_method("burst"):
+		fx.call("burst", preset, dir_x)
+
+
+func _update_debug_hud(res: _PlayerStateMachine.StepResult) -> void:
+	if state_label == null or (debug_hud != null and not debug_hud.visible):
+		return
+	var st_name := _PlayerStateMachine.state_name(_state.state)
+	var dir_str := "R" if _state.facing >= 0 else "L"
+	var phase_str := res.attack_phase if not res.attack_phase.is_empty() else "-"
+	var freeze_tag := " [HIT-STOP]" if res.is_frozen else ""
+	var w_name := str(_weapon_data.get("name_vi", "Kiếm Gác Ngục"))
+	state_label.text = "%s | %s%s | Dir:%s | Step:%d | Phase:%s" % [
+		w_name,
+		st_name,
+		freeze_tag,
+		dir_str,
+		_state.combo_step + 1,
+		phase_str,
+	]
