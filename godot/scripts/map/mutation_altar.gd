@@ -25,6 +25,18 @@ func _ready() -> void:
 		prompt_label.text = "[E] Lò Luyện Hồn (Biến Dị)"
 	if prompt_panel != null:
 		prompt_panel.visible = false
+	if is_instance_valid(RunManager) and RunManager.has_signal("pause_changed") and not RunManager.pause_changed.is_connected(_on_pause_changed):
+		RunManager.pause_changed.connect(_on_pause_changed)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(RunManager) and RunManager.has_signal("pause_changed") and RunManager.pause_changed.is_connected(_on_pause_changed):
+		RunManager.pause_changed.disconnect(_on_pause_changed)
+
+
+func _on_pause_changed(paused: bool) -> void:
+	if paused and prompt_panel != null:
+		prompt_panel.visible = false
 
 
 func _ensure_temp_texture() -> void:
@@ -51,7 +63,7 @@ func _process(_delta: float) -> void:
 		return
 	_player_near = global_position.distance_to(player.global_position) <= interact_radius
 	if prompt_panel != null:
-		prompt_panel.visible = _player_near and RunManager.run_state == RunManager.RunState.PLAYING
+		prompt_panel.visible = _player_near and RunManager.run_state == RunManager.RunState.PLAYING and not RunManager.is_paused
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -65,6 +77,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func interact() -> void:
+	if prompt_panel != null:
+		prompt_panel.visible = false
 	mutation_altar_requested.emit(self)
 	if not is_inside_tree():
 		return

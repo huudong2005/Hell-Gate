@@ -343,9 +343,22 @@ func _sync_debug_hud_visibility() -> void:
 		debug_hud.visible = false
 
 
+func set_camera_limits(left: int, right: int, top: int, bottom: int) -> void:
+	camera_limit_left = left
+	camera_limit_right = right
+	camera_limit_top = top
+	camera_limit_bottom = bottom
+	_apply_camera_limits()
+
+
 func _apply_camera_limits() -> void:
 	if camera == null:
+		camera = get_node_or_null("Camera2D") as Camera2D
+	if camera == null:
 		return
+	camera.enabled = true
+	if camera.is_inside_tree():
+		camera.make_current()
 	camera.limit_left = camera_limit_left
 	camera.limit_right = camera_limit_right
 	camera.limit_top = camera_limit_top

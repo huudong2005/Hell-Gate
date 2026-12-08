@@ -79,12 +79,18 @@ static func build_from_layout(
 	if player != null:
 		var p_pos: Vector2 = spawns.get("player_spawn", Vector2(80.0, 256.0))
 		player.global_position = p_pos
-		player.set("camera_limit_left", 0)
-		player.set("camera_limit_right", total_cols * 16)
-		player.set("camera_limit_top", 0)
-		player.set("camera_limit_bottom", total_rows * 16)
-		if player.has_method("_apply_camera_limits"):
-			player.call("_apply_camera_limits")
+		if player.has_method("set_camera_limits"):
+			player.call("set_camera_limits", 0, total_cols * 16, 0, total_rows * 16)
+		else:
+			player.set("camera_limit_left", 0)
+			player.set("camera_limit_right", total_cols * 16)
+			player.set("camera_limit_top", 0)
+			player.set("camera_limit_bottom", total_rows * 16)
+			if player.has_method("_apply_camera_limits"):
+				player.call("_apply_camera_limits")
+		var cam := player.get_node_or_null("Camera2D") as Camera2D
+		if cam != null:
+			cam.reset_smoothing()
 
 	var runtime_ctrl := _RoomRuntimeController.new()
 	runtime_ctrl.name = "RoomRuntimeController"

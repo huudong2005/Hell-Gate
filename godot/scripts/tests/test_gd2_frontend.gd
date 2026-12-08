@@ -38,6 +38,7 @@ func _run() -> void:
 	await _test_shop_overlay(logs)
 	await _test_mutation_overlay(logs)
 	await _test_hud_gd2_and_biome_transition(logs)
+	await _test_overlay_guards_focus_and_altar_prompts(logs)
 	_cleanup_test_save()
 
 	AudioServer.set_bus_volume_db(master_idx, orig_master_db)
@@ -410,21 +411,24 @@ func _test_hud_gd2_and_biome_transition(logs: Array[String]) -> void:
 	var mark30 := hud.get_node("RootControl/BossBarBox/BossBarFrame/PhaseMark30") as ColorRect
 
 	_assert_eq(boss_box.visible, false, "BossBarBox initially hidden", logs)
+	var elite_status_lbl := hud.get_node("RootControl/TopLeftMargin/TopLeftVBox/EliteStatusRow/EliteStatusLabel") as Label
 	hud.call("set_boss_engaged", true, "ĐẠI CAI NGỤC MALAKOR", 650, 650, 1)
 	_assert_eq(boss_box.visible, true, "BossBarBox visible when boss engaged", logs)
 	_assert_eq(boss_name_lbl.text, "ĐẠI CAI NGỤC MALAKOR", "BossBarBox shows ĐẠI CAI NGỤC MALAKOR", logs)
 	_assert_eq(boss_phase_lbl.text, "PHA I", "BossBarBox starts at PHA I", logs)
-	_assert_true(boss_quote_lbl.visible and not boss_quote_lbl.text.is_empty(), "BossBarBox shows Phase 1 quote", logs)
+	_assert_eq(boss_quote_lbl.text, "Ánh lửa nhỏ nhoi... cũng dám bước vào ngục giam của ta sao?", "BossBarBox Phase 1 quote matches COPY-GD2.md", logs)
+	_assert_eq(elite_status_lbl.text, "Đại Cai Ngục Malakor: Đấu trường", "TopLeft EliteStatusLabel shows Đại Cai Ngục Malakor during boss fight", logs)
 	_assert_true(mark65.offset_left > mark30.offset_left and mark30.offset_left > 1.0, "BossBarFrame has 65% & 30% phase markers", logs)
 
 	hud.call("update_boss_hp", 400, 650) # 61.5% <= 65% -> Pha II
 	_assert_eq(boss_phase_lbl.text, "PHA II", "BossBarBox transitions to PHA II at <= 65% HP", logs)
-	_assert_true(boss_quote_lbl.text.contains("Xiềng xích"), "BossBarBox updates quote on Pha II", logs)
+	_assert_eq(boss_quote_lbl.text, "Xiềng xích đã nứt — hãy nếm lửa tro của kẻ bất tử!", "BossBarBox Phase 2 quote matches COPY-GD2.md", logs)
 	_assert_true(boss_fill.size.x < 228.0, "BossBarFill shrinks on damage", logs)
 
 	hud.call("update_boss_hp", 150, 650) # 23% < 30% -> Pha III
 	_assert_eq(boss_phase_lbl.text, "PHA III", "BossBarBox transitions to PHA III at < 30% HP", logs)
-	_assert_true(boss_quote_lbl.text.contains("Ngọn đuốc"), "BossBarBox updates quote on Pha III", logs)
+	_assert_eq(boss_quote_lbl.text, "Ngọn đuốc chưa tắt... thì tro tàn này sẽ nuốt chửng ngươi!", "BossBarBox Phase 3 quote matches COPY-GD2.md", logs)
+	_assert_eq(elite_status_lbl.text, "Đại Cai Ngục Malakor: Cuồng Bạo!", "TopLeft EliteStatusLabel shows Cuồng Bạo! in Pha III", logs)
 
 	# 4. weapon_prev (R key) before & after Blueprint #1 unlock
 	var weapon_name_lbl := hud.get_node("RootControl/BottomLeftMargin/WeaponVBox/WeaponNameLabel") as Label
@@ -476,6 +480,7 @@ func _test_hud_gd2_and_biome_transition(logs: Array[String]) -> void:
 	# 6. Defeat Malakor & advance Biome 1 -> Biome 2 triggers BiomeTransition ("HẦM MỘ TRO TÀN")
 	rm.register_enemy_killed("malakor", true)
 	_assert_eq(boss_box.visible, false, "BossBarBox hides when Malakor defeated", logs)
+	_assert_eq(elite_status_lbl.text, "Đại Cai Ngục Malakor: Đã hạ gục", "TopLeft EliteStatusLabel shows Đại Cai Ngục Malakor: Đã hạ gục", logs)
 	_assert_eq(rm.reach_exit_gate("NEXT_BIOME"), true, "Advance Biome 1 -> Biome 2 succeeds", logs)
 
 	var trans := hud.get_node("RootControl/BiomeTransition") as Control
@@ -488,7 +493,6 @@ func _test_hud_gd2_and_biome_transition(logs: Array[String]) -> void:
 	hud.call("set_elite_engaged", true, 200, 320, "THẨM PHÁN TRO TÀN")
 	var elite_box := hud.get_node("RootControl/EliteBarBox") as VBoxContainer
 	var elite_name_lbl := hud.get_node("RootControl/EliteBarBox/EliteNameLabel") as Label
-	var elite_status_lbl := hud.get_node("RootControl/TopLeftMargin/TopLeftVBox/EliteStatusRow/EliteStatusLabel") as Label
 	_assert_eq(elite_box.visible, true, "EliteBarBox visible for Biome 2 Elite", logs)
 	_assert_eq(elite_name_lbl.text, "THẨM PHÁN TRO TÀN", "EliteNameLabel shows THẨM PHÁN TRO TÀN", logs)
 	_assert_true(elite_status_lbl.text.contains("Thẩm Phán Tro Tàn"), "EliteStatusLabel shows Thẩm Phán Tro Tàn in Biome 2", logs)
@@ -501,10 +505,20 @@ func _test_hud_gd2_and_biome_transition(logs: Array[String]) -> void:
 	sm.free()
 	await process_frame
 
-	# 8. Mounting Biome2.tscn with RunManager.current_biome == 2 auto-triggers BiomeTransition
+	# 8. Mounting procedural Biome1.tscn shows Malakor (not Cai Ngục Vô Diện), and Biome2.tscn auto-triggers BiomeTransition
 	var rm_global := root.get_node_or_null("RunManager")
 	if rm_global != null:
 		rm_global.call("start_run", 505)
+		var b1_packed := load("res://scenes/Biome1.tscn") as PackedScene
+		_assert_true(b1_packed != null, "Procedural Biome1.tscn loads", logs)
+		var b1 := b1_packed.instantiate()
+		root.add_child(b1)
+		await process_frame
+		var b1_elite_status := b1.get_node("HUD/RootControl/TopLeftMargin/TopLeftVBox/EliteStatusRow/EliteStatusLabel") as Label
+		_assert_eq(b1_elite_status.text, "Đại Cai Ngục Malakor: Chờ trong ngục", "Procedural Biome1 HUD shows Đại Cai Ngục Malakor: Chờ trong ngục", logs)
+		b1.queue_free()
+		await process_frame
+
 		rm_global.call("register_enemy_killed", "malakor", true)
 		rm_global.call("reach_exit_gate", "NEXT_BIOME")
 		var b2_packed := load("res://scenes/Biome2.tscn") as PackedScene
@@ -524,3 +538,137 @@ func _test_hud_gd2_and_biome_transition(logs: Array[String]) -> void:
 		await process_frame
 
 	logs.append("[PASS] HUD GĐ2 (BossBar 65%/30%, Cells, Biome/Room, Mutations, R weapon_prev, Slot 5, BiomeTransition)")
+
+
+func _test_overlay_guards_focus_and_altar_prompts(logs: Array[String]) -> void:
+	var sm := _make_test_save_manager()
+	var rm := _RunManager.new()
+	rm.set_save_manager(sm)
+	root.add_child(rm)
+	rm.start_run(606)
+	rm.add_run_cells(100)
+
+	var hud_packed := load("res://scenes/ui/HUD.tscn") as PackedScene
+	var hud := hud_packed.instantiate()
+	root.add_child(hud)
+	hud.call("set_run_manager", rm)
+	hud.call("set_save_manager", sm)
+	await process_frame
+
+	var shop := hud.get_node("RootControl/ShopOverlay") as Control
+	var mut_ui := hud.get_node("RootControl/MutationOverlay") as Control
+	var pause_menu := hud.get_node("RootControl/PauseMenu") as Control
+	var settings_menu := hud.get_node("RootControl/SettingsMenu") as Control
+
+	# 1. ShopOverlay open -> blocks MutationOverlay & PauseMenu; buy & close restores unpaused + releases focus
+	hud.call("open_shop", null)
+	await process_frame
+	_assert_eq(shop.visible, true, "Guard test: ShopOverlay opens cleanly", logs)
+	_assert_eq(paused, true, "Guard test: ShopOverlay sets SceneTree.paused = true", logs)
+	_assert_eq(rm.is_paused, true, "Guard test: ShopOverlay sets RunManager.is_paused = true", logs)
+
+	hud.call("open_mutations", null)
+	_assert_eq(mut_ui.visible, false, "Guard test: MutationOverlay cannot open over ShopOverlay", logs)
+	hud.call("open_pause_menu")
+	_assert_eq(pause_menu.visible, false, "Guard test: PauseMenu cannot open over ShopOverlay", logs)
+
+	var buy_res: Dictionary = shop.call("buy_item", "crimson_vial")
+	_assert_eq(buy_res.get("ok", false), true, "Guard test: buying in ShopOverlay succeeds", logs)
+	var focus_before_close := root.gui_get_focus_owner()
+	_assert_true(focus_before_close != null and shop.is_ancestor_of(focus_before_close), "Guard test: ShopOverlay holds focus while open", logs)
+
+	hud.call("close_shop")
+	_assert_eq(shop.visible, false, "Guard test: ShopOverlay closes", logs)
+	_assert_eq(paused, false, "Guard test: SceneTree.paused == false after ShopOverlay close", logs)
+	_assert_eq(rm.is_paused, false, "Guard test: RunManager.is_paused == false after ShopOverlay close", logs)
+	var focus_after_shop := root.gui_get_focus_owner()
+	_assert_true(focus_after_shop == null or not shop.is_ancestor_of(focus_after_shop), "Guard test: ShopOverlay releases focus on close", logs)
+
+	# 2. MutationOverlay open -> blocks ShopOverlay & PauseMenu; equip & close restores unpaused + releases focus
+	hud.call("open_mutations", null)
+	await process_frame
+	_assert_eq(mut_ui.visible, true, "Guard test: MutationOverlay opens cleanly", logs)
+	_assert_eq(paused, true, "Guard test: MutationOverlay sets SceneTree.paused = true", logs)
+
+	hud.call("open_shop", null)
+	_assert_eq(shop.visible, false, "Guard test: ShopOverlay cannot open over MutationOverlay", logs)
+	hud.call("open_pause_menu")
+	_assert_eq(pause_menu.visible, false, "Guard test: PauseMenu cannot open over MutationOverlay", logs)
+
+	var mut_u: Dictionary = mut_ui.call("activate_or_unlock_mutation", "ember_heart")
+	_assert_eq(mut_u.get("ok", false), true, "Guard test: unlocking mutation succeeds", logs)
+	var mut_e: Dictionary = mut_ui.call("activate_or_unlock_mutation", "ember_heart")
+	_assert_eq(mut_e.get("ok", false), true, "Guard test: equipping mutation succeeds", logs)
+
+	var esc_ev := InputEventKey.new()
+	esc_ev.physical_keycode = KEY_ESCAPE
+	esc_ev.pressed = true
+	hud._unhandled_input(esc_ev)
+	_assert_eq(mut_ui.visible, false, "Guard test: Esc closes MutationOverlay", logs)
+	_assert_eq(paused, false, "Guard test: SceneTree.paused == false after MutationOverlay close", logs)
+	_assert_eq(rm.is_paused, false, "Guard test: RunManager.is_paused == false after MutationOverlay close", logs)
+	var focus_after_mut := root.gui_get_focus_owner()
+	_assert_true(focus_after_mut == null or not mut_ui.is_ancestor_of(focus_after_mut), "Guard test: MutationOverlay releases focus on close", logs)
+
+	# 3. PauseMenu / SettingsMenu open -> blocks ShopOverlay & MutationOverlay
+	hud.call("open_pause_menu")
+	_assert_eq(pause_menu.visible, true, "Guard test: PauseMenu opens when unpaused", logs)
+	hud.call("open_shop", null)
+	_assert_eq(shop.visible, false, "Guard test: ShopOverlay blocked while PauseMenu open", logs)
+	hud.call("open_mutations", null)
+	_assert_eq(mut_ui.visible, false, "Guard test: MutationOverlay blocked while PauseMenu open", logs)
+	hud.call("close_pause_menu")
+	_assert_eq(paused, false, "Guard test: PauseMenu close unpauses", logs)
+
+	hud.call("open_settings_menu")
+	_assert_eq(settings_menu.visible, true, "Guard test: SettingsMenu opens", logs)
+	hud.call("open_shop", null)
+	_assert_eq(shop.visible, false, "Guard test: ShopOverlay blocked while SettingsMenu open", logs)
+	hud.call("open_mutations", null)
+	_assert_eq(mut_ui.visible, false, "Guard test: MutationOverlay blocked while SettingsMenu open", logs)
+	hud.call("close_settings_menu")
+
+	# 4. ShopAltar & MutationAltar prompt_panel hides when RunManager.is_paused == true
+	var rm_global := root.get_node_or_null("RunManager")
+	if rm_global != null:
+		rm_global.call("start_run", 707)
+		var dummy_player := Node2D.new()
+		dummy_player.add_to_group("player")
+		dummy_player.position = Vector2(100, 100)
+		root.add_child(dummy_player)
+
+		var shop_altar := (load("res://scenes/props/ShopAltar.tscn") as PackedScene).instantiate() as Node2D
+		shop_altar.position = Vector2(110, 100)
+		root.add_child(shop_altar)
+
+		var mut_altar := (load("res://scenes/props/MutationAltar.tscn") as PackedScene).instantiate() as Node2D
+		mut_altar.position = Vector2(110, 100)
+		root.add_child(mut_altar)
+		await process_frame
+
+		var shop_prompt := shop_altar.get_node("PromptPanel") as Control
+		var mut_prompt := mut_altar.get_node("PromptPanel") as Control
+		_assert_eq(shop_prompt.visible, true, "Altar test: ShopAltar prompt visible near player while unpaused", logs)
+		_assert_eq(mut_prompt.visible, true, "Altar test: MutationAltar prompt visible near player while unpaused", logs)
+
+		rm_global.call("set_paused", true)
+		await process_frame
+		_assert_eq(shop_prompt.visible, false, "Altar test: ShopAltar prompt hides when RunManager.is_paused == true", logs)
+		_assert_eq(mut_prompt.visible, false, "Altar test: MutationAltar prompt hides when RunManager.is_paused == true", logs)
+
+		rm_global.call("set_paused", false)
+		await process_frame
+		_assert_eq(shop_prompt.visible, true, "Altar test: ShopAltar prompt restores after unpause", logs)
+		_assert_eq(mut_prompt.visible, true, "Altar test: MutationAltar prompt restores after unpause", logs)
+
+		shop_altar.queue_free()
+		mut_altar.queue_free()
+		dummy_player.queue_free()
+		rm_global.call("reset_run", false)
+		await process_frame
+
+	hud.queue_free()
+	rm.queue_free()
+	sm.free()
+	await process_frame
+	logs.append("[PASS] Overlay Guards, Focus Release & Altar Prompt Pause Hide")

@@ -202,6 +202,8 @@ func _test_biome1(logs: Array[String]) -> void:
 	# Check spawns & entities
 	_assert_true(biome.get_node_or_null("Player") != null, "Biome1 instances Player", logs)
 	_assert_true(biome.get_node_or_null("HUD") != null, "Biome1 instances HUD", logs)
+	var b1_elite_status := biome.get_node("HUD/RootControl/TopLeftMargin/TopLeftVBox/EliteStatusRow/EliteStatusLabel") as Label
+	_assert_eq(b1_elite_status.text, "Cai Ngục Vô Diện: Chờ trong ngục", "Static Biome1 HUD shows Cai Ngục Vô Diện: Chờ trong ngục", logs)
 	_assert_eq(biome.get_node("Spawns/Braziers").get_child_count(), 3, "Biome1 has 3 Brazier markers", logs)
 	_assert_eq(biome.get_node("Spawns/Enemies").get_child_count(), 13, "Biome1 has 13 Enemy markers (1+5+6+1)", logs)
 	_assert_true(get_nodes_in_group("braziers").size() >= 3, "Biome1 spawned 3 Brazier.tscn instances", logs)

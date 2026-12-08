@@ -92,12 +92,13 @@ func open_shop() -> void:
 	if is_inside_tree() and get_tree() != null:
 		get_tree().paused = true
 	if is_inside_tree():
-		close_button.call_deferred("grab_focus")
+		call_deferred("_focus_close_if_visible")
 
 
 func close_shop() -> void:
 	if not visible:
 		return
+	_release_owned_focus()
 	visible = false
 	var rm := _get_run_manager()
 	if rm != null and rm.has_method("set_paused"):
@@ -105,6 +106,19 @@ func close_shop() -> void:
 	if is_inside_tree() and get_tree() != null:
 		get_tree().paused = false
 	closed.emit()
+
+
+func _focus_close_if_visible() -> void:
+	if visible and is_inside_tree() and close_button != null and close_button.is_visible_in_tree():
+		close_button.grab_focus()
+
+
+func _release_owned_focus() -> void:
+	if not is_inside_tree() or get_viewport() == null:
+		return
+	var focus_owner := get_viewport().gui_get_focus_owner()
+	if focus_owner != null and (focus_owner == self or is_ancestor_of(focus_owner)):
+		focus_owner.release_focus()
 
 
 func _build_item_rows() -> void:
@@ -388,8 +402,12 @@ func _set_status(msg: String, col: Color) -> void:
 
 
 func _on_visibility_changed() -> void:
-	if visible and is_inside_tree():
+	if not is_inside_tree():
+		return
+	if visible:
 		refresh_ui()
+	else:
+		_release_owned_focus()
 
 
 func _apply_styles_and_copy() -> void:

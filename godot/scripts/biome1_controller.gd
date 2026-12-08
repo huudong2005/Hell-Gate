@@ -43,6 +43,7 @@ var _arena_locked: bool = false
 var _elite_node: Node = null
 var _fallback_portal_sprite: Sprite2D = null
 var _run_manager: Node = null
+var _generated_layout: Dictionary = {}
 
 
 func _ready() -> void:
@@ -50,7 +51,7 @@ func _ready() -> void:
 	var use_procedural := (not Engine.is_editor_hint()) and rm != null and int(rm.get("run_state")) == 1
 	if use_procedural:
 		_build_procedural_level(rm)
-		_configure_player_camera_and_torch()
+		_configure_player_camera_and_torch(false)
 		_connect_run_manager()
 		_set_arena_gates_state(false, false)
 		var ag := get_node_or_null("ArenaGates") as Node2D
@@ -77,15 +78,19 @@ func _build_procedural_level(rm: Node) -> void:
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm != null and sm.has_method("get_last_layout_signature"):
 		prev_sig = str(sm.call("get_last_layout_signature"))
-	var layout := _MapGenerator.generate_biome_layout(1, seed_val, prev_sig)
+	_generated_layout = _MapGenerator.generate_biome_layout(1, seed_val, prev_sig)
 	if rm.has_method("set_layout_signature"):
-		rm.call("set_layout_signature", str(layout.get("layout_signature", "")))
+		rm.call("set_layout_signature", str(_generated_layout.get("layout_signature", "")))
 
 	var windows_parent := get_node_or_null("BarredWindows") as Node2D
 	var lighting_parent := get_node_or_null("Lighting") as Node2D
-	_BiomeLevelBuilder.build_from_layout(self, layout, bg_layer, props_layer, terrain_layer, player, hud, windows_parent, lighting_parent)
+	_BiomeLevelBuilder.build_from_layout(self, _generated_layout, bg_layer, props_layer, terrain_layer, player, hud, windows_parent, lighting_parent)
 	# Procedural mode manages its own room doors & boss arena bounds; disable static GD1 Zone 4 trigger
 	set_meta("procedural_active", true)
+
+
+func get_generated_layout() -> Dictionary:
+	return _generated_layout
 
 
 func _exit_tree() -> void:
@@ -382,7 +387,7 @@ func _ensure_run_started_if_direct() -> void:
 		rm.start_run()
 
 
-func _configure_player_camera_and_torch() -> void:
+func _configure_player_camera_and_torch(apply_static_camera_limits: bool = true) -> void:
 	if player == null:
 		return
 
@@ -393,12 +398,16 @@ func _configure_player_camera_and_torch() -> void:
 	if debug_hud != null:
 		debug_hud.visible = false
 
-	player.set("camera_limit_left", 0)
-	player.set("camera_limit_right", LEVEL_COLS * 16)
-	player.set("camera_limit_top", 0)
-	player.set("camera_limit_bottom", LEVEL_ROWS * 16)
-	if player.has_method("_apply_camera_limits"):
-		player.call("_apply_camera_limits")
+	if apply_static_camera_limits and not has_meta("procedural_active"):
+		if player.has_method("set_camera_limits"):
+			player.call("set_camera_limits", 0, LEVEL_COLS * 16, 0, LEVEL_ROWS * 16)
+		else:
+			player.set("camera_limit_left", 0)
+			player.set("camera_limit_right", LEVEL_COLS * 16)
+			player.set("camera_limit_top", 0)
+			player.set("camera_limit_bottom", LEVEL_ROWS * 16)
+			if player.has_method("_apply_camera_limits"):
+				player.call("_apply_camera_limits")
 
 	# Check if gameplay has already added TorchLight to Player.tscn; otherwise attach a runtime PointLight2D.
 	var existing_torch := player.get_node_or_null("TorchLight") as PointLight2D

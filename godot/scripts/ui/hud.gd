@@ -27,8 +27,8 @@ const MUTATION_ICON_PATHS := {
 }
 
 const BOSS_PHASE_QUOTES := {
-	1: "Ánh lửa nhỏ nhoi... cũng dám bước vào tòa án bóng tối sao?",
-	2: "Xiềng xích đã nứt — hãy nếm máu của kẻ bị đày!",
+	1: "Ánh lửa nhỏ nhoi... cũng dám bước vào ngục giam của ta sao?",
+	2: "Xiềng xích đã nứt — hãy nếm lửa tro của kẻ bất tử!",
 	3: "Ngọn đuốc chưa tắt... thì tro tàn này sẽ nuốt chửng ngươi!",
 }
 
@@ -559,7 +559,7 @@ func _sync_from_run_manager() -> void:
 		_elite_name_override = ""
 	_refresh_biome_room_label(biome_id)
 
-	_refresh_elite_status(bool(rm.get("elite_defeated")))
+	_refresh_elite_status(_is_elite_defeated())
 
 	var run_c := int(rm.get("run_cells"))
 	var meta_c := int(rm.call("get_meta_cells")) if rm.has_method("get_meta_cells") else 0
@@ -680,6 +680,8 @@ func _on_biome_changed(biome_id: int) -> void:
 		return
 	_current_biome_id = biome_id
 	_elite_name_override = ""
+	_elite_engaged = false
+	_boss_engaged = false
 	_room_suffix = ""
 	_refresh_biome_room_label(biome_id)
 	_refresh_elite_status(_is_elite_defeated())
@@ -701,7 +703,7 @@ func _check_biome2_entry_transition() -> void:
 	if biome_id != _current_biome_id:
 		_current_biome_id = biome_id
 		_refresh_biome_room_label(biome_id)
-		_refresh_elite_status(_is_elite_defeated())
+	_refresh_elite_status(_is_elite_defeated())
 	if state == 1 and biome_id == 2 and not _played_biome2_entry_transition:
 		_played_biome2_entry_transition = true
 		play_biome_transition(2)
@@ -768,12 +770,34 @@ func _on_boss_defeated_changed(defeated: bool) -> void:
 		return
 	if defeated:
 		set_boss_engaged(false)
+	else:
+		_refresh_elite_status(_is_elite_defeated())
+
+
+func _is_procedural_biome1_boss() -> bool:
+	if _current_biome_id != 1:
+		return false
+	if _boss_engaged:
+		return true
+	var rm := _get_run_manager()
+	if rm != null and bool(rm.get("boss_defeated")):
+		return true
+	var parent := get_parent()
+	if parent != null and (parent.has_meta("procedural_active") or parent.get_node_or_null("RoomRuntimeController") != null):
+		return true
+	if is_inside_tree() and get_tree() != null and not get_tree().get_nodes_in_group("bosses").is_empty():
+		return true
+	return false
 
 
 func _get_elite_upper_name() -> String:
 	if not _elite_name_override.is_empty():
 		return _elite_name_override.to_upper()
-	return "THẨM PHÁN TRO TÀN" if _current_biome_id == 2 else "CAI NGỤC VÔ DIỆN"
+	if _current_biome_id == 2:
+		return "THẨM PHÁN TRO TÀN"
+	if _is_procedural_biome1_boss():
+		return "ĐẠI CAI NGỤC MALAKOR"
+	return "CAI NGỤC VÔ DIỆN"
 
 
 func _get_elite_display_name() -> String:
@@ -782,6 +806,8 @@ func _get_elite_display_name() -> String:
 		return "Cai Ngục Vô Diện"
 	if upper == "THẨM PHÁN TRO TÀN":
 		return "Thẩm Phán Tro Tàn"
+	if upper == "ĐẠI CAI NGỤC MALAKOR":
+		return "Đại Cai Ngục Malakor"
 	return _elite_name_override if not _elite_name_override.is_empty() else upper
 
 
@@ -795,6 +821,14 @@ func _refresh_elite_status(defeated: bool) -> void:
 		elite_status_dot.color = _Theme.COL_JADE_BRIGHT
 		elite_status_label.text = "%s: Đã hạ gục" % elite_display
 		elite_status_label.add_theme_color_override("font_color", _Theme.COL_JADE_BRIGHT)
+		elite_bar_box.visible = false
+		return
+
+	if _boss_engaged:
+		var boss_frenzy := (_boss_phase >= 3) or (_torch_percent <= 0.0)
+		elite_status_dot.color = _Theme.COL_BLOOD_BRIGHT
+		elite_status_label.text = "%s: Cuồng Bạo!" % elite_display if boss_frenzy else "%s: Đấu trường" % elite_display
+		elite_status_label.add_theme_color_override("font_color", _Theme.COL_BLOOD_BRIGHT if boss_frenzy else _Theme.COL_TORCH_CORE)
 		elite_bar_box.visible = false
 		return
 
@@ -870,6 +904,7 @@ func set_boss_engaged(
 	boss_bar_box.visible = true
 	_render_boss_bar()
 	set_boss_phase(_boss_phase, str(BOSS_PHASE_QUOTES.get(_boss_phase, "")))
+	_refresh_elite_status(_is_elite_defeated())
 
 
 func update_boss_hp(current_hp: int, max_hp: int, phase: int = -1) -> void:
@@ -908,6 +943,7 @@ func set_boss_phase(phase: int, quote: String = "") -> void:
 		boss_quote_label.text = display_quote
 		boss_quote_label.visible = true
 		_boss_quote_timer = 3.2
+	_refresh_elite_status(_is_elite_defeated())
 
 
 func _render_boss_bar() -> void:
@@ -924,9 +960,35 @@ func _update_boss_quote_timer(delta: float) -> void:
 		boss_quote_label.visible = false
 
 
+func _has_conflicting_overlay_open(target_overlay: Control = null) -> bool:
+	if death_screen != null and death_screen != target_overlay and death_screen.visible:
+		return true
+	if victory_screen != null and victory_screen != target_overlay and victory_screen.visible:
+		return true
+	if settings_menu != null and settings_menu != target_overlay and settings_menu.visible:
+		return true
+	if pause_menu != null and pause_menu != target_overlay and pause_menu.visible:
+		return true
+	if pause_menu != null and target_overlay != pause_menu:
+		var pm_settings := pause_menu.get_node_or_null("SettingsMenu") as Control
+		if pm_settings != null and pm_settings != target_overlay and pm_settings.visible:
+			return true
+	if shop_overlay != null and shop_overlay != target_overlay and shop_overlay.visible:
+		return true
+	if mutation_overlay != null and mutation_overlay != target_overlay and mutation_overlay.visible:
+		return true
+	if (target_overlay == shop_overlay or target_overlay == mutation_overlay) and biome_transition != null and biome_transition.visible:
+		return true
+	return false
+
+
 func open_pause_menu() -> void:
-	if pause_menu == null:
+	if pause_menu == null or pause_menu.visible:
 		return
+	if _has_conflicting_overlay_open(pause_menu):
+		return
+	if prompt_panel != null:
+		prompt_panel.visible = false
 	if pause_menu.has_method("open_pause"):
 		pause_menu.call("open_pause")
 	else:
@@ -970,8 +1032,15 @@ func close_settings_menu() -> void:
 
 
 func open_shop_overlay() -> void:
-	if shop_overlay == null:
+	if shop_overlay == null or shop_overlay.visible:
 		return
+	var rm := _get_run_manager()
+	if rm != null and int(rm.get("run_state")) != 1:
+		return
+	if _has_conflicting_overlay_open(shop_overlay):
+		return
+	if prompt_panel != null:
+		prompt_panel.visible = false
 	if shop_overlay.has_method("open_shop"):
 		shop_overlay.call("open_shop")
 	else:
@@ -997,8 +1066,15 @@ func close_shop() -> void:
 
 
 func open_mutation_overlay() -> void:
-	if mutation_overlay == null:
+	if mutation_overlay == null or mutation_overlay.visible:
 		return
+	var rm := _get_run_manager()
+	if rm != null and int(rm.get("run_state")) != 1:
+		return
+	if _has_conflicting_overlay_open(mutation_overlay):
+		return
+	if prompt_panel != null:
+		prompt_panel.visible = false
 	if mutation_overlay.has_method("open_overlay"):
 		mutation_overlay.call("open_overlay")
 	else:
@@ -1052,10 +1128,11 @@ func _update_prompt_display() -> void:
 		return
 	var rm := _get_run_manager()
 	var playing := rm == null or int(rm.get("run_state")) == 1
+	var is_paused := rm != null and bool(rm.get("is_paused"))
 
 	# Brazier.tscn and ExitGate.tscn render their own world-space prompts above the props.
 	# HUD only displays a prompt when explicitly requested via show_interact_prompt().
-	if not playing or not _custom_prompt_active or _custom_prompt_text.is_empty():
+	if not playing or is_paused or _has_conflicting_overlay_open(null) or not _custom_prompt_active or _custom_prompt_text.is_empty():
 		prompt_panel.visible = false
 		return
 
@@ -1160,4 +1237,8 @@ func _apply_run_state_overlays(state: int) -> void:
 
 func _is_elite_defeated() -> bool:
 	var rm := _get_run_manager()
-	return rm != null and bool(rm.get("elite_defeated"))
+	if rm == null:
+		return false
+	if _is_procedural_biome1_boss() and bool(rm.get("boss_defeated")):
+		return true
+	return bool(rm.get("elite_defeated"))

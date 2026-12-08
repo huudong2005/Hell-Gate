@@ -443,6 +443,34 @@ func _test_biome1_procedural_and_biome2_flow(logs: Array[String]) -> void:
 	root.add_child(b1)
 	await process_frame
 	_assert_eq(bool(b1.get_meta("procedural_active", false)), true, "Biome1 enters procedural mode when RunState.PLAYING", logs)
+	var b1_layout: Dictionary = b1.call("get_generated_layout")
+	var b1_expected_right := int(b1_layout.get("total_width_tiles", 0)) * 16
+	var b1_player := b1.get_node("Player")
+	var b1_cam := b1_player.get_node("Camera2D") as Camera2D
+	_assert_true(int(b1_player.get("camera_limit_right")) > 2560, "Procedural Biome1 player.camera_limit_right > 2560", logs)
+	_assert_eq(int(b1_player.get("camera_limit_right")), b1_expected_right, "Procedural Biome1 camera_limit_right matches total_width_tiles * 16", logs)
+	_assert_eq(b1_cam.limit_right, int(b1_player.get("camera_limit_right")), "Procedural Biome1 Camera2D.limit_right matches player.camera_limit_right", logs)
+	_assert_eq(b1_cam.enabled, true, "Procedural Biome1 Camera2D is enabled", logs)
+
+	# Simulate opening & closing ShopOverlay and MutationOverlay, then moving player past x > 2560
+	var b1_hud := b1.get_node("HUD")
+	b1_hud.call("open_shop")
+	_assert_eq(paused, true, "Biome1 ShopOverlay pauses SceneTree while open", logs)
+	b1_hud.call("close_shop")
+	_assert_eq(paused, false, "Biome1 ShopOverlay unpauses SceneTree on close", logs)
+	b1_hud.call("open_mutations")
+	_assert_eq(paused, true, "Biome1 MutationOverlay pauses SceneTree while open", logs)
+	b1_hud.call("close_mutations")
+	_assert_eq(paused, false, "Biome1 MutationOverlay unpauses SceneTree on close", logs)
+	_assert_eq(bool(rm.get("is_paused")), false, "RunManager.is_paused == false after closing Shop/Mutation overlays", logs)
+
+	var target_x_b1 := maxf(2800.0, float(b1_expected_right) - 320.0)
+	_assert_true(b1_cam.get_screen_center_position().x < 2560.0, "Procedural Biome1 Camera2D starts near player spawn (< 2560)", logs)
+	(b1_player as Node2D).global_position = Vector2(target_x_b1, 256.0)
+	for _cf in range(30):
+		await process_frame
+	_assert_eq(b1_cam.limit_right, b1_expected_right, "Procedural Biome1 Camera2D.limit_right stays total_width_tiles * 16 after overlays", logs)
+	_assert_true(b1_cam.get_screen_center_position().x > 2560.0, "Procedural Biome1 Camera2D follows player past x > 2560 after closing Shop/Mutation", logs)
 	_assert_true(get_nodes_in_group("bosses").size() >= 1, "Procedural Biome1 spawns MalakorBoss", logs)
 	_assert_true(get_nodes_in_group("shop_altars").size() >= 1, "Procedural Biome1 spawns ShopAltar", logs)
 	_assert_true(get_nodes_in_group("secret_walls").size() >= 1, "Procedural Biome1 spawns SecretWall", logs)
@@ -457,6 +485,26 @@ func _test_biome1_procedural_and_biome2_flow(logs: Array[String]) -> void:
 	root.add_child(b2)
 	await process_frame
 	_assert_eq(int(rm.get("current_biome")), 2, "Biome2 sets current_biome == 2", logs)
+	var b2_layout: Dictionary = b2.call("get_generated_layout")
+	var b2_expected_right := int(b2_layout.get("total_width_tiles", 0)) * 16
+	var b2_player := b2.get_node("Player")
+	var b2_cam := b2_player.get_node("Camera2D") as Camera2D
+	_assert_true(int(b2_player.get("camera_limit_right")) > 2560, "Biome2 player.camera_limit_right > 2560", logs)
+	_assert_eq(int(b2_player.get("camera_limit_right")), b2_expected_right, "Biome2 camera_limit_right matches total_width_tiles * 16", logs)
+	_assert_eq(b2_cam.limit_right, int(b2_player.get("camera_limit_right")), "Biome2 Camera2D.limit_right matches player.camera_limit_right", logs)
+	_assert_eq(b2_cam.enabled, true, "Biome2 Camera2D is enabled", logs)
+
+	var b2_hud := b2.get_node("HUD")
+	b2_hud.call("open_shop")
+	b2_hud.call("close_shop")
+	b2_hud.call("open_mutations")
+	b2_hud.call("close_mutations")
+	_assert_eq(paused, false, "Biome2 SceneTree unpaused after closing Shop/Mutation overlays", logs)
+	var target_x_b2 := maxf(2800.0, float(b2_expected_right) - 320.0)
+	(b2_player as Node2D).global_position = Vector2(target_x_b2, 256.0)
+	for _cf in range(30):
+		await process_frame
+	_assert_true(b2_cam.get_screen_center_position().x > 2560.0, "Biome2 Camera2D follows player past x > 2560 after closing Shop/Mutation", logs)
 	_assert_true(get_nodes_in_group("elite").size() >= 1, "Biome2 spawns AshenJudge Elite", logs)
 	_assert_true(get_nodes_in_group("exit_gates").size() >= 1, "Biome2 spawns ExitGate", logs)
 	b2.free()
@@ -527,7 +575,12 @@ func _test_gd2_integration_fixes(logs: Array[String]) -> void:
 		root.add_child(b2)
 		await process_frame
 
-	# 3. Biome2 HUD plays BiomeTransition, torch_flicker preserves #38314d -> #1c1218, SecretWall uses catacombs_tileset
+	# 3. Biome2 HUD plays BiomeTransition, camera limits match Biome2 layout, torch_flicker preserves #38314d -> #1c1218, SecretWall uses catacombs_tileset
+	var b2_player := b2.get_node("Player")
+	var b2_cam := b2_player.get_node("Camera2D") as Camera2D
+	var b2_layout: Dictionary = b2.call("get_generated_layout")
+	_assert_true(int(b2_player.get("camera_limit_right")) > 2560, "Biome2 after transition preserves player.camera_limit_right > 2560", logs)
+	_assert_eq(b2_cam.limit_right, int(b2_layout.get("total_width_tiles", 0)) * 16, "Biome2 after transition Camera2D.limit_right matches total_width_tiles * 16", logs)
 	var b2_hud := b2.get_node("HUD")
 	var b2_trans := b2_hud.get_node("RootControl/BiomeTransition") as Control
 	_assert_eq(b2_trans.visible, true, "Biome2 HUD plays BiomeTransition after ExitGate", logs)
