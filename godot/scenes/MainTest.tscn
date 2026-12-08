@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/wall_torch.gd" id="7_wall_torch"]
 [ext_resource type="Script" path="res://scripts/torch_flicker.gd" id="8_flicker"]
 [ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="9_player"]
+[ext_resource type="Texture2D" path="res://art/light_godray_cone.png" id="10_cone"]
 
 [sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_bar1"]
 polygon = PackedVector2Array(15, 10, 17, 10, 17, 55, 15, 55)
@@ -25,11 +26,8 @@ polygon = PackedVector2Array(2, 0, 10, 0, 10, 64, 2, 64)
 [sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_frame_right"]
 polygon = PackedVector2Array(38, 0, 46, 0, 46, 64, 38, 64)
 
-[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_aperture_top"]
-polygon = PackedVector2Array(-50, -50, 80, -50, 80, 8, 10, 8, 10, -28, -50, -28)
-
-[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_aperture_left"]
-polygon = PackedVector2Array(-50, -50, -24, -50, -24, 55, 10, 55, 10, 120, -50, 120)
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_frame_top"]
+polygon = PackedVector2Array(2, 0, 46, 0, 46, 22, 38, 22, 24, 8, 10, 22, 2, 22)
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
 light_mode = 1
@@ -86,12 +84,8 @@ occluder = SubResource("OccluderPolygon2D_frame_left")
 [node name="OccluderFrameRight" type="LightOccluder2D" parent="BarredWindow1"]
 occluder = SubResource("OccluderPolygon2D_frame_right")
 
-[node name="OccluderApertureTop" type="LightOccluder2D" parent="BarredWindow1"]
-occluder = SubResource("OccluderPolygon2D_aperture_top")
-occluder_light_mask = 2
-
-[node name="OccluderApertureLeft" type="LightOccluder2D" parent="BarredWindow1"]
-occluder = SubResource("OccluderPolygon2D_aperture_left")
+[node name="OccluderFrameTop" type="LightOccluder2D" parent="BarredWindow1"]
+occluder = SubResource("OccluderPolygon2D_frame_top")
 occluder_light_mask = 2
 
 [node name="BarredWindow2" type="Sprite2D" parent="."]
@@ -115,12 +109,8 @@ occluder = SubResource("OccluderPolygon2D_frame_left")
 [node name="OccluderFrameRight" type="LightOccluder2D" parent="BarredWindow2"]
 occluder = SubResource("OccluderPolygon2D_frame_right")
 
-[node name="OccluderApertureTop" type="LightOccluder2D" parent="BarredWindow2"]
-occluder = SubResource("OccluderPolygon2D_aperture_top")
-occluder_light_mask = 2
-
-[node name="OccluderApertureLeft" type="LightOccluder2D" parent="BarredWindow2"]
-occluder = SubResource("OccluderPolygon2D_aperture_left")
+[node name="OccluderFrameTop" type="LightOccluder2D" parent="BarredWindow2"]
+occluder = SubResource("OccluderPolygon2D_frame_top")
 occluder_light_mask = 2
 
 [node name="WallTorch1" type="AnimatedSprite2D" parent="."]
@@ -149,8 +139,8 @@ shadow_color = Color(0.02, 0.03, 0.06, 0.85)
 shadow_filter = 1
 shadow_filter_smooth = 0.8
 shadow_item_cull_mask = 3
-texture = ExtResource("5_light")
-texture_scale = 3.5
+texture = ExtResource("10_cone")
+texture_scale = 2.0
 
 [node name="GodRayHaze1" type="Sprite2D" parent="Lighting"]
 z_index = 2
@@ -168,8 +158,8 @@ shadow_color = Color(0.02, 0.03, 0.06, 0.85)
 shadow_filter = 1
 shadow_filter_smooth = 0.8
 shadow_item_cull_mask = 3
-texture = ExtResource("5_light")
-texture_scale = 3.5
+texture = ExtResource("10_cone")
+texture_scale = 2.0
 
 [node name="GodRayHaze2" type="Sprite2D" parent="Lighting"]
 z_index = 2

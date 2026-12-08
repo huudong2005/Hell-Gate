@@ -1,17 +1,42 @@
 extends CanvasLayer
 
-## GD1 In-Game HUD (480x270 pixel-art crisp layout per docs/DESIGN.md §9 & COPY-GD1.md).
-## Connects to RunManager signals for HP, Torch (3 tiers), 4 Weapon slots, Banners,
-## Brazier/Gate interaction prompts, Elite status/HP bar, and Death/Victory overlays.
+## GD1 + GD2 In-Game HUD (480x270 pixel-art crisp layout per docs/DESIGN.md §9 & §10).
+## Connects to RunManager & SaveManager signals for HP, Torch (3 tiers), 4-5 Weapon slots
+## (incl. weapon_prev R and slot 5 Đại Kiếm Lửa Ngục), Cells, Biome/Room, Active Mutations,
+## Boss Health Bar (65% & 30% phase marks + quotes), Pause/Settings/Shop/Mutation overlays,
+## BiomeTransition, DeathScreen & VictoryScreen.
+
+signal pause_opened
+signal pause_closed
+signal shop_opened
+signal shop_closed
+signal mutation_opened
+signal mutation_closed
 
 const _GameData := preload("res://scripts/run/game_data.gd")
 const _Theme := preload("res://scripts/ui/gothic_ui_theme.gd")
 
 const WEAPONS_ICONS_PATH := "res://art/weapons_icons.png"
+const GREATSWORD_ICON_PATH := "res://art/icon_greatsword.png"
+const CELL_ORB_PATH := "res://art/cell_orb.png"
+
+const MUTATION_ICON_PATHS := {
+	"ember_heart": "res://art/icon_mut_flame.png",
+	"blood_ignite": "res://art/icon_mut_blood.png",
+	"shadow_step": "res://art/icon_mut_ash.png",
+}
+
+const BOSS_PHASE_QUOTES := {
+	1: "Ánh lửa nhỏ nhoi... cũng dám bước vào tòa án bóng tối sao?",
+	2: "Xiềng xích đã nứt — hãy nếm máu của kẻ bị đày!",
+	3: "Ngọn đuốc chưa tắt... thì tro tàn này sẽ nuốt chửng ngươi!",
+}
 
 const HP_BAR_INNER_W := 102.0
 const TORCH_BAR_INNER_W := 94.0
 const ELITE_BAR_INNER_W := 218.0
+const BOSS_BAR_INNER_W := 228.0
+const BANNER_FADE_DURATION := 0.45
 
 @onready var root_control: Control = $RootControl
 
@@ -27,10 +52,17 @@ const ELITE_BAR_INNER_W := 218.0
 
 @onready var elite_status_dot: ColorRect = $RootControl/TopLeftMargin/TopLeftVBox/EliteStatusRow/EliteDot
 @onready var elite_status_label: Label = $RootControl/TopLeftMargin/TopLeftVBox/EliteStatusRow/EliteStatusLabel
+@onready var active_mutations_row: HBoxContainer = $RootControl/TopLeftMargin/TopLeftVBox/ActiveMutationsRow
+
+# Top-right Cells & Biome/Room
+@onready var biome_room_label: Label = $RootControl/TopRightMargin/TopRightVBox/BiomeRoomLabel
+@onready var cell_icon: TextureRect = $RootControl/TopRightMargin/TopRightVBox/CellsRow/CellIcon
+@onready var cells_label: Label = $RootControl/TopRightMargin/TopRightVBox/CellsRow/CellsLabel
 
 # Bottom-left weapon slots
 @onready var weapon_name_label: Label = $RootControl/BottomLeftMargin/WeaponVBox/WeaponNameLabel
 @onready var weapon_slots_row: HBoxContainer = $RootControl/BottomLeftMargin/WeaponVBox/WeaponSlotsRow
+@onready var weapon_slot5_holder: Control = $RootControl/WeaponSlot5Holder
 
 # Top-center banner
 @onready var banner_anchor: Control = $RootControl/BannerAnchor
@@ -42,14 +74,30 @@ const ELITE_BAR_INNER_W := 218.0
 @onready var prompt_panel: PanelContainer = $RootControl/PromptPanel
 @onready var prompt_label: Label = $RootControl/PromptPanel/MarginContainer/PromptLabel
 
-# Bottom-center Elite bar
+# Bottom-center Elite bar (GD1 / Biome 2 Elite)
 @onready var elite_bar_box: VBoxContainer = $RootControl/EliteBarBox
 @onready var elite_name_label: Label = $RootControl/EliteBarBox/EliteNameLabel
 @onready var elite_bar_frame: ColorRect = $RootControl/EliteBarBox/EliteBarFrame
 @onready var elite_bar_fill: ColorRect = $RootControl/EliteBarBox/EliteBarFrame/EliteBarFill
 @onready var elite_bar_highlight: ColorRect = $RootControl/EliteBarBox/EliteBarFrame/EliteBarFill/EliteBarHighlight
 
+# Bottom-center Boss bar (GD2 Boss Malakor)
+@onready var boss_bar_box: VBoxContainer = $RootControl/BossBarBox
+@onready var boss_quote_label: Label = $RootControl/BossBarBox/BossQuoteLabel
+@onready var boss_name_label: Label = $RootControl/BossBarBox/BossHeaderRow/BossNameLabel
+@onready var boss_phase_label: Label = $RootControl/BossBarBox/BossHeaderRow/BossPhaseLabel
+@onready var boss_bar_frame: ColorRect = $RootControl/BossBarBox/BossBarFrame
+@onready var boss_bar_fill: ColorRect = $RootControl/BossBarBox/BossBarFrame/BossBarFill
+@onready var boss_bar_highlight: ColorRect = $RootControl/BossBarBox/BossBarFrame/BossBarFill/BossBarHighlight
+@onready var boss_phase_mark_65: ColorRect = $RootControl/BossBarBox/BossBarFrame/PhaseMark65
+@onready var boss_phase_mark_30: ColorRect = $RootControl/BossBarBox/BossBarFrame/PhaseMark30
+
 # Overlays
+@onready var biome_transition: Control = $RootControl/BiomeTransition
+@onready var shop_overlay: Control = $RootControl/ShopOverlay
+@onready var mutation_overlay: Control = $RootControl/MutationOverlay
+@onready var pause_menu: Control = $RootControl/PauseMenu
+@onready var settings_menu: Control = $RootControl/SettingsMenu
 @onready var death_screen: Control = $RootControl/DeathScreen
 @onready var victory_screen: Control = $RootControl/VictoryScreen
 
@@ -57,6 +105,7 @@ var _slot_panels: Array[Panel] = []
 var _slot_key_labels: Array[Label] = []
 var _slot_active_styles: Array[StyleBoxFlat] = []
 var _slot_inactive_styles: Array[StyleBoxFlat] = []
+var _slots_include_greatsword: bool = false
 
 var _torch_percent: float = 100.0
 var _torch_tier: int = 2
@@ -64,7 +113,6 @@ var _flash_elapsed: float = 0.0
 
 var _banner_hold_left: float = 0.0
 var _banner_fade_left: float = 0.0
-const BANNER_FADE_DURATION := 0.45
 
 var _custom_prompt_active: bool = false
 var _custom_prompt_text: String = ""
@@ -75,25 +123,110 @@ var _elite_engaged: bool = false
 var _elite_hp: int = 260
 var _elite_max_hp: int = 260
 var _elite_frenzy: bool = false
+var _elite_name_override: String = ""
+
+var _boss_engaged: bool = false
+var _boss_hp: int = 650
+var _boss_max_hp: int = 650
+var _boss_phase: int = 1
+var _boss_quote_timer: float = 0.0
+
+var _current_biome_id: int = 1
+var _room_suffix: String = ""
+var _played_biome2_entry_transition: bool = false
 var _run_manager: Node = null
+var _save_manager: Node = null
 
 
 func _ready() -> void:
+	add_to_group("hud")
 	_setup_static_styles()
-	_build_weapon_slots()
+	_connect_overlay_signals()
 	_connect_run_manager()
+	_connect_save_manager()
+	_build_weapon_slots()
 	_sync_from_run_manager()
+	call_deferred("_check_biome2_entry_transition")
 
 
 func _exit_tree() -> void:
 	_disconnect_run_manager()
+	_disconnect_save_manager()
 
 
 func _process(delta: float) -> void:
 	_flash_elapsed += delta
 	_update_torch_warning_flash()
 	_update_banner_timer(delta)
+	_update_boss_quote_timer(delta)
 	_update_prompt_display()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not InputMap.has_action("pause") or not event.is_action_pressed("pause"):
+		return
+	if death_screen.visible or victory_screen.visible:
+		return
+
+	if settings_menu != null and settings_menu.visible:
+		close_settings_menu()
+		get_viewport().set_input_as_handled()
+		return
+	if shop_overlay != null and shop_overlay.visible:
+		close_shop_overlay()
+		get_viewport().set_input_as_handled()
+		return
+	if mutation_overlay != null and mutation_overlay.visible:
+		close_mutation_overlay()
+		get_viewport().set_input_as_handled()
+		return
+	if pause_menu != null and pause_menu.visible:
+		var pm_settings := pause_menu.get_node_or_null("SettingsMenu") as Control
+		if pm_settings != null and pm_settings.visible:
+			if pm_settings.has_method("close_menu"):
+				pm_settings.call("close_menu")
+			get_viewport().set_input_as_handled()
+			return
+		close_pause_menu()
+		get_viewport().set_input_as_handled()
+		return
+
+	var rm := _get_run_manager()
+	if rm != null and int(rm.get("run_state")) == 1:
+		open_pause_menu()
+		get_viewport().set_input_as_handled()
+
+
+func set_run_manager(rm: Node) -> void:
+	_disconnect_run_manager()
+	_run_manager = rm
+	if shop_overlay != null and shop_overlay.has_method("set_run_manager"):
+		shop_overlay.call("set_run_manager", rm)
+	if mutation_overlay != null and mutation_overlay.has_method("set_run_manager"):
+		mutation_overlay.call("set_run_manager", rm)
+	if pause_menu != null and pause_menu.has_method("set_run_manager"):
+		pause_menu.call("set_run_manager", rm)
+	if is_inside_tree():
+		_connect_run_manager()
+		_build_weapon_slots()
+		_sync_from_run_manager()
+
+
+func set_save_manager(sm: Node) -> void:
+	_disconnect_save_manager()
+	_save_manager = sm
+	if shop_overlay != null and shop_overlay.has_method("set_save_manager"):
+		shop_overlay.call("set_save_manager", sm)
+	if mutation_overlay != null and mutation_overlay.has_method("set_save_manager"):
+		mutation_overlay.call("set_save_manager", sm)
+	if pause_menu != null and pause_menu.has_method("set_save_manager"):
+		pause_menu.call("set_save_manager", sm)
+	if settings_menu != null and settings_menu.has_method("set_save_manager"):
+		settings_menu.call("set_save_manager", sm)
+	if is_inside_tree():
+		_connect_save_manager()
+		_build_weapon_slots()
+		_sync_from_run_manager()
 
 
 func _setup_static_styles() -> void:
@@ -114,6 +247,20 @@ func _setup_static_styles() -> void:
 
 	elite_status_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
 	elite_status_label.add_theme_constant_override("outline_size", 1)
+
+	biome_room_label.add_theme_color_override("font_color", _Theme.COL_STEEL_EDGE)
+	biome_room_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	biome_room_label.add_theme_constant_override("outline_size", 1)
+
+	cells_label.add_theme_color_override("font_color", _Theme.COL_JADE_BRIGHT)
+	cells_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	cells_label.add_theme_constant_override("outline_size", 1)
+	var orb_tex := load(CELL_ORB_PATH) as Texture2D
+	if orb_tex != null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = orb_tex
+		atlas.region = Rect2(0, 0, 16, 16)
+		cell_icon.texture = atlas
 
 	weapon_name_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
 	weapon_name_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
@@ -146,22 +293,90 @@ func _setup_static_styles() -> void:
 	elite_bar_fill.color = _Theme.COL_BLOOD_MID
 	elite_bar_highlight.color = _Theme.COL_BLOOD_BRIGHT
 
+	boss_bar_box.visible = false
+	boss_quote_label.visible = false
+	boss_quote_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
+	boss_quote_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	boss_quote_label.add_theme_constant_override("outline_size", 1)
+	boss_name_label.text = _GameData.get_copy("boss_malakor_title", "ĐẠI CAI NGỤC MALAKOR")
+	boss_name_label.add_theme_color_override("font_color", _Theme.COL_SLASH_PEAK)
+	boss_name_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	boss_name_label.add_theme_constant_override("outline_size", 1)
+	boss_phase_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
+	boss_phase_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	boss_phase_label.add_theme_constant_override("outline_size", 1)
+	boss_bar_frame.color = _Theme.COL_STONE_RIM
+	boss_bar_frame.get_node("BossBarBg").color = _Theme.COL_STONE_VOID
+	boss_bar_fill.color = _Theme.COL_BLOOD_MID
+	boss_bar_highlight.color = _Theme.COL_BLOOD_BRIGHT
+	boss_phase_mark_65.color = _Theme.COL_TORCH_CORE
+	boss_phase_mark_30.color = _Theme.COL_TORCH_CORE
+	boss_phase_mark_65.offset_left = 1.0 + roundf(BOSS_BAR_INNER_W * 0.65)
+	boss_phase_mark_65.offset_right = boss_phase_mark_65.offset_left + 1.0
+	boss_phase_mark_30.offset_left = 1.0 + roundf(BOSS_BAR_INNER_W * 0.30)
+	boss_phase_mark_30.offset_right = boss_phase_mark_30.offset_left + 1.0
+
+	biome_transition.visible = false
+	shop_overlay.visible = false
+	mutation_overlay.visible = false
+	pause_menu.visible = false
+	settings_menu.visible = false
 	death_screen.visible = false
 	victory_screen.visible = false
 
 
+func _connect_overlay_signals() -> void:
+	if pause_menu != null and pause_menu.has_signal("resumed"):
+		pause_menu.connect("resumed", func() -> void: pause_closed.emit())
+	if shop_overlay != null:
+		if shop_overlay.has_signal("closed"):
+			shop_overlay.connect("closed", func() -> void: shop_closed.emit())
+		if shop_overlay.has_signal("blueprint_unlocked"):
+			shop_overlay.connect("blueprint_unlocked", func(_bp_id: String) -> void:
+				_build_weapon_slots()
+				var rm := _get_run_manager()
+				if rm != null:
+					_on_weapon_changed(int(rm.get("current_weapon_index")), rm.call("get_current_weapon"))
+			)
+	if mutation_overlay != null and mutation_overlay.has_signal("closed"):
+		mutation_overlay.connect("closed", func() -> void: mutation_closed.emit())
+
+
+func _is_hellfire_unlocked() -> bool:
+	var sm := _get_save_manager()
+	if sm != null:
+		if sm.has_method("is_blueprint_unlocked") and bool(sm.call("is_blueprint_unlocked", "hellfire_greatsword")):
+			return true
+		if sm.has_method("has_blueprint") and bool(sm.call("has_blueprint", "hellfire_greatsword")):
+			return true
+	var rm := _get_run_manager()
+	if rm != null and rm.has_method("is_blueprint_unlocked") and bool(rm.call("is_blueprint_unlocked", "hellfire_greatsword")):
+		return true
+	return false
+
+
 func _build_weapon_slots() -> void:
 	for child in weapon_slots_row.get_children():
+		weapon_slots_row.remove_child(child)
 		child.queue_free()
+	if weapon_slot5_holder != null:
+		for child in weapon_slot5_holder.get_children():
+			weapon_slot5_holder.remove_child(child)
+			child.queue_free()
 	_slot_panels.clear()
 	_slot_key_labels.clear()
 	_slot_active_styles.clear()
 	_slot_inactive_styles.clear()
 
 	var sheet := load(WEAPONS_ICONS_PATH) as Texture2D
+	var greatsword_tex := load(GREATSWORD_ICON_PATH) as Texture2D
 	var weapons := _GameData.get_all_weapons()
+	_slots_include_greatsword = _is_hellfire_unlocked()
+	var total_slots := _GameData.WEAPON_COUNT + (1 if _slots_include_greatsword else 0)
+	if weapon_slot5_holder != null:
+		weapon_slot5_holder.visible = _slots_include_greatsword
 
-	for i in range(_GameData.WEAPON_COUNT):
+	for i in range(total_slots):
 		var slot_holder := Control.new()
 		slot_holder.custom_minimum_size = Vector2(20, 22)
 		slot_holder.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -170,7 +385,10 @@ func _build_weapon_slots() -> void:
 		panel.position = Vector2(0, 2)
 		panel.size = Vector2(20, 20)
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
-		panel.tooltip_text = str(weapons[i].get("name_vi", "")) if i < weapons.size() else ""
+		if i < weapons.size():
+			panel.tooltip_text = str(weapons[i].get("name_vi", ""))
+		else:
+			panel.tooltip_text = str(_GameData.get_blueprint("hellfire_greatsword").get("name_vi", "Đại Kiếm Lửa Ngục"))
 
 		var active_sb := _Theme.make_panel_style(_Theme.COL_STONE_MID, _Theme.COL_TORCH_CORE, 1, 0, 0)
 		var inactive_sb := _Theme.make_panel_style(_Theme.COL_STONE_VOID, _Theme.COL_STONE_RIM, 1, 0, 0)
@@ -178,19 +396,20 @@ func _build_weapon_slots() -> void:
 		_slot_inactive_styles.append(inactive_sb)
 		panel.add_theme_stylebox_override("panel", inactive_sb)
 
-		if sheet != null:
+		var icon := TextureRect.new()
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.stretch_mode = TextureRect.STRETCH_KEEP
+		icon.position = Vector2(2, 2)
+		icon.size = Vector2(16, 16)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if i < _GameData.WEAPON_COUNT and sheet != null:
 			var atlas := AtlasTexture.new()
 			atlas.atlas = sheet
 			atlas.region = Rect2(i * 16, 0, 16, 16)
-
-			var icon := TextureRect.new()
 			icon.texture = atlas
-			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			icon.stretch_mode = TextureRect.STRETCH_KEEP
-			icon.position = Vector2(2, 2)
-			icon.size = Vector2(16, 16)
-			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			panel.add_child(icon)
+		elif i == 4 and greatsword_tex != null:
+			icon.texture = greatsword_tex
+		panel.add_child(icon)
 
 		var key_lbl := Label.new()
 		key_lbl.text = str(i + 1)
@@ -205,15 +424,22 @@ func _build_weapon_slots() -> void:
 		var slot_idx := i
 		panel.gui_input.connect(func(ev: InputEvent) -> void:
 			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-				var rm := get_node_or_null("/root/RunManager")
+				var rm := _get_run_manager()
 				if rm != null and rm.has_method("select_weapon"):
 					rm.select_weapon(slot_idx)
 		)
 
 		slot_holder.add_child(panel)
-		weapon_slots_row.add_child(slot_holder)
+		if i < _GameData.WEAPON_COUNT:
+			weapon_slots_row.add_child(slot_holder)
+		elif weapon_slot5_holder != null:
+			weapon_slot5_holder.add_child(slot_holder)
 		_slot_panels.append(panel)
 		_slot_key_labels.append(key_lbl)
+
+
+func get_visible_weapon_slot_count() -> int:
+	return _slot_panels.size()
 
 
 func _get_run_manager() -> Node:
@@ -223,6 +449,15 @@ func _get_run_manager() -> Node:
 		return null
 	_run_manager = get_node_or_null("/root/RunManager")
 	return _run_manager
+
+
+func _get_save_manager() -> Node:
+	if is_instance_valid(_save_manager):
+		return _save_manager
+	if not is_inside_tree():
+		return null
+	_save_manager = get_node_or_null("/root/SaveManager")
+	return _save_manager
 
 
 func _connect_run_manager() -> void:
@@ -237,10 +472,18 @@ func _connect_run_manager() -> void:
 		rm.weapon_changed.connect(_on_weapon_changed)
 	if not rm.elite_defeated_changed.is_connected(_on_elite_defeated_changed):
 		rm.elite_defeated_changed.connect(_on_elite_defeated_changed)
+	if rm.has_signal("boss_defeated_changed") and not rm.boss_defeated_changed.is_connected(_on_boss_defeated_changed):
+		rm.boss_defeated_changed.connect(_on_boss_defeated_changed)
 	if not rm.run_state_changed.is_connected(_on_run_state_changed):
 		rm.run_state_changed.connect(_on_run_state_changed)
 	if not rm.banner_requested.is_connected(_on_banner_requested):
 		rm.banner_requested.connect(_on_banner_requested)
+	if rm.has_signal("cells_changed") and not rm.cells_changed.is_connected(_on_cells_changed):
+		rm.cells_changed.connect(_on_cells_changed)
+	if rm.has_signal("biome_changed") and not rm.biome_changed.is_connected(_on_biome_changed):
+		rm.biome_changed.connect(_on_biome_changed)
+	if rm.has_signal("mutations_changed") and not rm.mutations_changed.is_connected(_on_mutations_changed):
+		rm.mutations_changed.connect(_on_mutations_changed)
 
 
 func _disconnect_run_manager() -> void:
@@ -255,11 +498,36 @@ func _disconnect_run_manager() -> void:
 		_run_manager.weapon_changed.disconnect(_on_weapon_changed)
 	if _run_manager.elite_defeated_changed.is_connected(_on_elite_defeated_changed):
 		_run_manager.elite_defeated_changed.disconnect(_on_elite_defeated_changed)
+	if _run_manager.has_signal("boss_defeated_changed") and _run_manager.boss_defeated_changed.is_connected(_on_boss_defeated_changed):
+		_run_manager.boss_defeated_changed.disconnect(_on_boss_defeated_changed)
 	if _run_manager.run_state_changed.is_connected(_on_run_state_changed):
 		_run_manager.run_state_changed.disconnect(_on_run_state_changed)
 	if _run_manager.banner_requested.is_connected(_on_banner_requested):
 		_run_manager.banner_requested.disconnect(_on_banner_requested)
+	if _run_manager.has_signal("cells_changed") and _run_manager.cells_changed.is_connected(_on_cells_changed):
+		_run_manager.cells_changed.disconnect(_on_cells_changed)
+	if _run_manager.has_signal("biome_changed") and _run_manager.biome_changed.is_connected(_on_biome_changed):
+		_run_manager.biome_changed.disconnect(_on_biome_changed)
+	if _run_manager.has_signal("mutations_changed") and _run_manager.mutations_changed.is_connected(_on_mutations_changed):
+		_run_manager.mutations_changed.disconnect(_on_mutations_changed)
 	_run_manager = null
+
+
+func _connect_save_manager() -> void:
+	var sm := _get_save_manager()
+	if sm == null:
+		return
+	if sm.has_signal("meta_changed") and not sm.is_connected("meta_changed", _on_meta_changed):
+		sm.connect("meta_changed", _on_meta_changed)
+
+
+func _disconnect_save_manager() -> void:
+	if not is_instance_valid(_save_manager):
+		_save_manager = null
+		return
+	if _save_manager.has_signal("meta_changed") and _save_manager.is_connected("meta_changed", _on_meta_changed):
+		_save_manager.disconnect("meta_changed", _on_meta_changed)
+	_save_manager = null
 
 
 func _sync_from_run_manager() -> void:
@@ -269,28 +537,67 @@ func _sync_from_run_manager() -> void:
 		_on_torch_changed(_GameData.TORCH_MAX_FUEL, _GameData.TORCH_MAX_FUEL, 2)
 		_on_weapon_changed(0, _GameData.get_weapon(0))
 		_refresh_elite_status(false)
+		_on_cells_changed(0, 0)
+		_refresh_biome_room_label(1)
+		_on_mutations_changed([], {})
 		return
 
 	_on_hp_changed(int(rm.get("player_hp")), int(rm.get("max_hp")))
 	var tier := int(rm.call("get_torch_tier")) if rm.has_method("get_torch_tier") else 2
 	_on_torch_changed(float(rm.get("torch_fuel")), float(rm.get("max_torch_fuel")), tier)
+
+	if _slots_include_greatsword != _is_hellfire_unlocked():
+		_build_weapon_slots()
 	var cur_idx := int(rm.get("current_weapon_index"))
 	var cur_weapon: Dictionary = rm.call("get_current_weapon") if rm.has_method("get_current_weapon") else _GameData.get_weapon(cur_idx)
 	_on_weapon_changed(cur_idx, cur_weapon)
+
+	var biome_id := maxi(1, int(rm.get("current_biome")))
+	_current_biome_id = biome_id
+	if biome_id != 2:
+		_played_biome2_entry_transition = false
+		_elite_name_override = ""
+	_refresh_biome_room_label(biome_id)
+
 	_refresh_elite_status(bool(rm.get("elite_defeated")))
+
+	var run_c := int(rm.get("run_cells"))
+	var meta_c := int(rm.call("get_meta_cells")) if rm.has_method("get_meta_cells") else 0
+	_on_cells_changed(run_c, meta_c)
+
+	var muts: Array[String] = []
+	if rm.get("active_mutations") is Array:
+		for m in rm.get("active_mutations"):
+			muts.append(str(m))
+	_on_mutations_changed(muts, {})
 
 	var state := int(rm.get("run_state"))
 	_apply_run_state_overlays(state)
 
+	if state == 1 and biome_id == 2 and not _played_biome2_entry_transition:
+		_played_biome2_entry_transition = true
+		play_biome_transition(2)
 	# When MainMenu calls RunManager.start_run() before changing scene to Biome1,
 	# HUD mounts right after banner_requested fired. Show the intro banner cleanly.
-	if state == 1 and float(rm.get("run_time")) < 0.35:
+	elif state == 1 and biome_id == 1 and float(rm.get("run_time")) < 0.35:
 		show_banner(
 			_GameData.get_copy("biome1_title"),
 			_GameData.get_copy("biome1_intro"),
 			3.5,
 			"biome_intro"
 		)
+
+
+func _on_meta_changed(_data: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	if _slots_include_greatsword != _is_hellfire_unlocked():
+		_build_weapon_slots()
+		var rm := _get_run_manager()
+		if rm != null:
+			var idx := int(rm.get("current_weapon_index"))
+			var w: Dictionary = rm.call("get_current_weapon") if rm.has_method("get_current_weapon") else _GameData.get_weapon(idx)
+			_on_weapon_changed(idx, w)
 
 
 func _on_hp_changed(current_hp: int, max_hp: int) -> void:
@@ -342,9 +649,15 @@ func _update_torch_warning_flash() -> void:
 func _on_weapon_changed(weapon_index: int, weapon_data: Dictionary) -> void:
 	if not is_inside_tree():
 		return
+	if _slots_include_greatsword != _is_hellfire_unlocked() or (weapon_index == 4 and _slot_panels.size() < 5):
+		_build_weapon_slots()
+
 	var name_vi := str(weapon_data.get("name_vi", ""))
 	if name_vi.is_empty():
-		name_vi = str(_GameData.get_weapon(weapon_index).get("name_vi", ""))
+		if weapon_index == 4:
+			name_vi = str(_GameData.get_blueprint_weapon("hellfire_greatsword").get("name_vi", "Đại Kiếm Lửa Ngục"))
+		else:
+			name_vi = str(_GameData.get_weapon(weapon_index).get("name_vi", ""))
 	weapon_name_label.text = name_vi
 
 	for i in range(_slot_panels.size()):
@@ -356,6 +669,92 @@ func _on_weapon_changed(weapon_index: int, weapon_data: Dictionary) -> void:
 		key_lbl.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE if is_active else _Theme.COL_STEEL_EDGE)
 
 
+func _on_cells_changed(run_cells: int, _meta_cells: int) -> void:
+	if not is_inside_tree() or cells_label == null:
+		return
+	cells_label.text = "%d Cells" % maxi(0, run_cells)
+
+
+func _on_biome_changed(biome_id: int) -> void:
+	if not is_inside_tree():
+		return
+	_current_biome_id = biome_id
+	_elite_name_override = ""
+	_room_suffix = ""
+	_refresh_biome_room_label(biome_id)
+	_refresh_elite_status(_is_elite_defeated())
+	if biome_id == 2:
+		_played_biome2_entry_transition = true
+		play_biome_transition(2)
+	else:
+		_played_biome2_entry_transition = false
+
+
+func _check_biome2_entry_transition() -> void:
+	if not is_inside_tree():
+		return
+	var rm := _get_run_manager()
+	if rm == null:
+		return
+	var state := int(rm.get("run_state"))
+	var biome_id := maxi(1, int(rm.get("current_biome")))
+	if biome_id != _current_biome_id:
+		_current_biome_id = biome_id
+		_refresh_biome_room_label(biome_id)
+		_refresh_elite_status(_is_elite_defeated())
+	if state == 1 and biome_id == 2 and not _played_biome2_entry_transition:
+		_played_biome2_entry_transition = true
+		play_biome_transition(2)
+
+
+func set_room_info(room_label: String) -> void:
+	_room_suffix = room_label.strip_edges()
+	_refresh_biome_room_label(_current_biome_id)
+
+
+func _refresh_biome_room_label(biome_id: int) -> void:
+	if biome_room_label == null:
+		return
+	var info := _GameData.get_biome_info(biome_id)
+	var b_name := str(info.get("name_vi", "Ngục Tối" if biome_id == 1 else "Hầm Mộ Tro Tàn")).to_upper()
+	var base := "TẦNG %d: %s" % [biome_id, b_name]
+	biome_room_label.text = "%s · %s" % [base, _room_suffix] if not _room_suffix.is_empty() else base
+
+
+func _on_mutations_changed(active_mutations: Array, _modifiers: Dictionary) -> void:
+	if not is_inside_tree() or active_mutations_row == null:
+		return
+	for child in active_mutations_row.get_children():
+		active_mutations_row.remove_child(child)
+		child.queue_free()
+
+	if active_mutations.is_empty():
+		active_mutations_row.visible = false
+		return
+
+	active_mutations_row.visible = true
+	for mut_id_var in active_mutations:
+		var mut_id := str(mut_id_var)
+		var slot := Panel.new()
+		slot.custom_minimum_size = Vector2(16, 16)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_theme_stylebox_override(
+			"panel",
+			_Theme.make_panel_style(_Theme.COL_STONE_BG_DARK, _Theme.COL_JADE_BRIGHT, 1, 0, 0)
+		)
+		var icon := TextureRect.new()
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.stretch_mode = TextureRect.STRETCH_KEEP
+		icon.position = Vector2(1, 1)
+		icon.size = Vector2(14, 14)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon_path := str(MUTATION_ICON_PATHS.get(mut_id, ""))
+		if not icon_path.is_empty():
+			icon.texture = load(icon_path) as Texture2D
+		slot.add_child(icon)
+		active_mutations_row.add_child(slot)
+
+
 func _on_elite_defeated_changed(defeated: bool) -> void:
 	if not is_inside_tree():
 		return
@@ -364,10 +763,37 @@ func _on_elite_defeated_changed(defeated: bool) -> void:
 	_refresh_elite_status(defeated)
 
 
+func _on_boss_defeated_changed(defeated: bool) -> void:
+	if not is_inside_tree():
+		return
+	if defeated:
+		set_boss_engaged(false)
+
+
+func _get_elite_upper_name() -> String:
+	if not _elite_name_override.is_empty():
+		return _elite_name_override.to_upper()
+	return "THẨM PHÁN TRO TÀN" if _current_biome_id == 2 else "CAI NGỤC VÔ DIỆN"
+
+
+func _get_elite_display_name() -> String:
+	var upper := _get_elite_upper_name()
+	if upper == "CAI NGỤC VÔ DIỆN":
+		return "Cai Ngục Vô Diện"
+	if upper == "THẨM PHÁN TRO TÀN":
+		return "Thẩm Phán Tro Tàn"
+	return _elite_name_override if not _elite_name_override.is_empty() else upper
+
+
 func _refresh_elite_status(defeated: bool) -> void:
+	var elite_upper := _get_elite_upper_name()
+	var elite_display := _get_elite_display_name()
+	if elite_name_label != null:
+		elite_name_label.text = elite_upper
+
 	if defeated:
 		elite_status_dot.color = _Theme.COL_JADE_BRIGHT
-		elite_status_label.text = "Cai Ngục Vô Diện: Đã hạ gục"
+		elite_status_label.text = "%s: Đã hạ gục" % elite_display
 		elite_status_label.add_theme_color_override("font_color", _Theme.COL_JADE_BRIGHT)
 		elite_bar_box.visible = false
 		return
@@ -375,18 +801,29 @@ func _refresh_elite_status(defeated: bool) -> void:
 	if _elite_engaged:
 		var frenzy_active := _elite_frenzy or (_torch_percent <= 0.0)
 		elite_status_dot.color = _Theme.COL_BLOOD_BRIGHT
-		elite_status_label.text = "Cai Ngục Vô Diện: Cuồng Bạo!" if frenzy_active else "Cai Ngục Vô Diện: Đấu trường"
+		elite_status_label.text = "%s: Cuồng Bạo!" % elite_display if frenzy_active else "%s: Đấu trường" % elite_display
 		elite_status_label.add_theme_color_override("font_color", _Theme.COL_BLOOD_BRIGHT if frenzy_active else _Theme.COL_TORCH_CORE)
-		elite_bar_box.visible = true
+		elite_bar_box.visible = not _boss_engaged
 		return
 
 	elite_status_dot.color = _Theme.COL_TORCH_MID
-	elite_status_label.text = "Cai Ngục Vô Diện: Chờ trong ngục"
+	elite_status_label.text = "%s: Chờ trong ngục" % elite_display
 	elite_status_label.add_theme_color_override("font_color", _Theme.COL_STEEL_EDGE)
 	elite_bar_box.visible = false
 
 
-func set_elite_engaged(engaged: bool, current_hp: int = -1, max_hp: int = -1) -> void:
+func set_elite_engaged(
+	engaged: bool,
+	current_hp: int = -1,
+	max_hp: int = -1,
+	elite_name: String = ""
+) -> void:
+	var cleaned_name := elite_name.strip_edges()
+	if not cleaned_name.is_empty():
+		_elite_name_override = cleaned_name
+	elif engaged:
+		_elite_name_override = ""
+
 	if _is_elite_defeated():
 		_elite_engaged = false
 		_refresh_elite_status(true)
@@ -408,6 +845,191 @@ func update_elite_hp(current_hp: int, max_hp: int) -> void:
 	elite_bar_fill.visible = _elite_hp > 0
 	_elite_frenzy = (ratio < 0.40) or (_torch_percent <= 0.0)
 	_refresh_elite_status(_is_elite_defeated())
+
+
+func set_boss_engaged(
+	engaged: bool,
+	boss_name: String = "ĐẠI CAI NGỤC MALAKOR",
+	current_hp: int = 650,
+	max_hp: int = 650,
+	phase: int = 1
+) -> void:
+	_boss_engaged = engaged
+	if not engaged:
+		boss_bar_box.visible = false
+		boss_quote_label.visible = false
+		_boss_quote_timer = 0.0
+		_refresh_elite_status(_is_elite_defeated())
+		return
+
+	elite_bar_box.visible = false
+	boss_name_label.text = boss_name.to_upper()
+	_boss_max_hp = maxi(1, max_hp)
+	_boss_hp = clampi(current_hp, 0, _boss_max_hp)
+	_boss_phase = clampi(phase, 1, 3)
+	boss_bar_box.visible = true
+	_render_boss_bar()
+	set_boss_phase(_boss_phase, str(BOSS_PHASE_QUOTES.get(_boss_phase, "")))
+
+
+func update_boss_hp(current_hp: int, max_hp: int, phase: int = -1) -> void:
+	_boss_max_hp = maxi(1, max_hp)
+	_boss_hp = clampi(current_hp, 0, _boss_max_hp)
+	var ratio := float(_boss_hp) / float(_boss_max_hp)
+	var target_phase := phase
+	if target_phase < 1:
+		if ratio < 0.30 or _torch_percent <= 0.0:
+			target_phase = 3
+		elif ratio <= 0.65:
+			target_phase = 2
+		else:
+			target_phase = 1
+	target_phase = clampi(target_phase, 1, 3)
+	if target_phase != _boss_phase:
+		set_boss_phase(target_phase, str(BOSS_PHASE_QUOTES.get(target_phase, "")))
+	_render_boss_bar()
+
+
+func set_boss_phase(phase: int, quote: String = "") -> void:
+	_boss_phase = clampi(phase, 1, 3)
+	var roman := "PHA I"
+	var phase_col := _Theme.COL_TORCH_CORE
+	if _boss_phase == 2:
+		roman = "PHA II"
+		phase_col = _Theme.COL_TORCH_MID
+	elif _boss_phase >= 3:
+		roman = "PHA III"
+		phase_col = _Theme.COL_BLOOD_BRIGHT
+	boss_phase_label.text = roman
+	boss_phase_label.add_theme_color_override("font_color", phase_col)
+
+	var display_quote := quote if not quote.is_empty() else str(BOSS_PHASE_QUOTES.get(_boss_phase, ""))
+	if not display_quote.is_empty():
+		boss_quote_label.text = display_quote
+		boss_quote_label.visible = true
+		_boss_quote_timer = 3.2
+
+
+func _render_boss_bar() -> void:
+	var ratio := clampf(float(_boss_hp) / float(_boss_max_hp), 0.0, 1.0)
+	boss_bar_fill.size.x = roundf(BOSS_BAR_INNER_W * ratio)
+	boss_bar_fill.visible = _boss_hp > 0
+
+
+func _update_boss_quote_timer(delta: float) -> void:
+	if _boss_quote_timer <= 0.0:
+		return
+	_boss_quote_timer = maxf(0.0, _boss_quote_timer - delta)
+	if _boss_quote_timer <= 0.0 and boss_quote_label != null:
+		boss_quote_label.visible = false
+
+
+func open_pause_menu() -> void:
+	if pause_menu == null:
+		return
+	if pause_menu.has_method("open_pause"):
+		pause_menu.call("open_pause")
+	else:
+		pause_menu.visible = true
+	pause_opened.emit()
+
+
+func close_pause_menu() -> void:
+	if pause_menu == null:
+		return
+	if pause_menu.has_method("close_pause"):
+		pause_menu.call("close_pause")
+	else:
+		pause_menu.visible = false
+
+
+func toggle_pause_menu() -> bool:
+	if pause_menu != null and pause_menu.visible:
+		close_pause_menu()
+		return false
+	open_pause_menu()
+	return true
+
+
+func open_settings_menu() -> void:
+	if settings_menu == null:
+		return
+	if settings_menu.has_method("open_menu"):
+		settings_menu.call("open_menu")
+	else:
+		settings_menu.visible = true
+
+
+func close_settings_menu() -> void:
+	if settings_menu == null:
+		return
+	if settings_menu.has_method("close_menu"):
+		settings_menu.call("close_menu")
+	else:
+		settings_menu.visible = false
+
+
+func open_shop_overlay() -> void:
+	if shop_overlay == null:
+		return
+	if shop_overlay.has_method("open_shop"):
+		shop_overlay.call("open_shop")
+	else:
+		shop_overlay.visible = true
+	shop_opened.emit()
+
+
+func close_shop_overlay() -> void:
+	if shop_overlay == null:
+		return
+	if shop_overlay.has_method("close_shop"):
+		shop_overlay.call("close_shop")
+	else:
+		shop_overlay.visible = false
+
+
+func open_shop(_altar: Node = null) -> void:
+	open_shop_overlay()
+
+
+func close_shop() -> void:
+	close_shop_overlay()
+
+
+func open_mutation_overlay() -> void:
+	if mutation_overlay == null:
+		return
+	if mutation_overlay.has_method("open_overlay"):
+		mutation_overlay.call("open_overlay")
+	else:
+		mutation_overlay.visible = true
+	mutation_opened.emit()
+
+
+func close_mutation_overlay() -> void:
+	if mutation_overlay == null:
+		return
+	if mutation_overlay.has_method("close_overlay"):
+		mutation_overlay.call("close_overlay")
+	else:
+		mutation_overlay.visible = false
+
+
+func open_mutations(_altar: Node = null) -> void:
+	open_mutation_overlay()
+
+
+func close_mutations() -> void:
+	close_mutation_overlay()
+
+
+func play_biome_transition(biome_id: int = 2, duration: float = 2.4) -> void:
+	if biome_transition == null:
+		return
+	if biome_transition.has_method("play_intro"):
+		biome_transition.call("play_intro", biome_id, duration)
+	else:
+		biome_transition.visible = true
 
 
 func show_interact_prompt(text: String, world_pos: Vector2 = Vector2.ZERO, use_world_pos: bool = false) -> void:
@@ -449,7 +1071,7 @@ func _update_prompt_display() -> void:
 		var target_y := clampf(screen_pos.y - 42.0 - panel_size.y, 8.0, 224.0 - panel_size.y)
 		prompt_panel.position = Vector2(roundf(target_x), roundf(target_y))
 	else:
-		var default_y := 214.0 if elite_bar_box.visible else 234.0
+		var default_y := 204.0 if (elite_bar_box.visible or boss_bar_box.visible) else 234.0
 		prompt_panel.position = Vector2(roundf(240.0 - panel_size.x * 0.5), default_y)
 
 
@@ -525,6 +1147,13 @@ func _apply_run_state_overlays(state: int) -> void:
 	if state != 1:
 		prompt_panel.visible = false
 		banner_panel.visible = false
+		boss_bar_box.visible = false
+		elite_bar_box.visible = false
+		pause_menu.visible = false
+		settings_menu.visible = false
+		shop_overlay.visible = false
+		mutation_overlay.visible = false
+		biome_transition.visible = false
 		_banner_hold_left = 0.0
 		_banner_fade_left = 0.0
 

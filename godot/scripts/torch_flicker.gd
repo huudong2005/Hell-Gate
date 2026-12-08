@@ -17,10 +17,18 @@ const AMBIENT_DIM_HIGH := Color(0.196078, 0.235294, 0.337255, 1.0) # #323c56
 const AMBIENT_DIM_LOW := Color(0.14902, 0.180392, 0.258824, 1.0) # #262e42
 const AMBIENT_OUT := Color(0.0784314, 0.0980392, 0.14902, 1.0) # #141926
 
+const BIOME2_AMBIENT_STRONG := Color(0.219608, 0.192157, 0.301961, 1.0) # #38314d
+const BIOME2_AMBIENT_OUT := Color(0.109804, 0.0705882, 0.0941176, 1.0) # #1c1218
+
 const LIGHT_COLOR_STRONG := Color(1.0, 0.588235, 0.258824, 1.0) # #ff9642
 const LIGHT_COLOR_DIM_LOW := Color(1.0, 0.45, 0.20, 1.0)
 
 @export var use_resource_thresholds: bool = false
+@export var use_scene_ambient: bool = true
+@export var ambient_strong: Color = AMBIENT_STRONG
+@export var ambient_dim_high: Color = AMBIENT_DIM_HIGH
+@export var ambient_dim_low: Color = AMBIENT_DIM_LOW
+@export var ambient_out: Color = AMBIENT_OUT
 @export_range(0.0, 100.0, 0.5) var torch_percent: float = 100.0:
 	set(value):
 		torch_percent = clampf(value, 0.0, 100.0)
@@ -46,7 +54,11 @@ var _cur_energy_var: float = 0.16
 var _cur_scale_var: float = 0.08
 var _cur_flicker_speed: float = 7.5
 var _target_profile: Dictionary = {}
-var _canvas_modulate: CanvasModulate = null
+var _scene_ambient_captured: bool = false
+var _canvas_modulate: CanvasModulate = null:
+	set(value):
+		_canvas_modulate = value
+		_capture_scene_ambient()
 var _eye_glow_light: PointLight2D = null
 
 
@@ -81,6 +93,45 @@ func get_torch_tier() -> int:
 	return compute_torch_tier(torch_percent)
 
 
+func set_ambient_palette(
+	p_strong: Color,
+	p_out: Color,
+	p_dim_high: Color = Color(-1.0, 0.0, 0.0, 0.0),
+	p_dim_low: Color = Color(-1.0, 0.0, 0.0, 0.0)
+) -> void:
+	_scene_ambient_captured = true
+	ambient_strong = p_strong
+	ambient_out = p_out
+	ambient_dim_high = p_strong.lerp(p_out, 0.22) if p_dim_high.r < 0.0 else p_dim_high
+	ambient_dim_low = p_strong.lerp(p_out, 0.55) if p_dim_low.r < 0.0 else p_dim_low
+	if use_resource_thresholds:
+		_refresh_target_profile(true)
+
+
+func _capture_scene_ambient() -> void:
+	if not use_scene_ambient or _scene_ambient_captured or _canvas_modulate == null:
+		return
+	_scene_ambient_captured = true
+	var scene_col := _canvas_modulate.color
+	if scene_col.is_equal_approx(AMBIENT_STRONG):
+		ambient_strong = AMBIENT_STRONG
+		ambient_dim_high = AMBIENT_DIM_HIGH
+		ambient_dim_low = AMBIENT_DIM_LOW
+		ambient_out = AMBIENT_OUT
+	elif scene_col.is_equal_approx(BIOME2_AMBIENT_STRONG):
+		ambient_strong = BIOME2_AMBIENT_STRONG
+		ambient_out = BIOME2_AMBIENT_OUT
+		ambient_dim_high = ambient_strong.lerp(ambient_out, 0.22)
+		ambient_dim_low = ambient_strong.lerp(ambient_out, 0.55)
+	else:
+		ambient_strong = scene_col
+		ambient_out = Color(scene_col.r * 0.38, scene_col.g * 0.36, scene_col.b * 0.38, scene_col.a)
+		ambient_dim_high = ambient_strong.lerp(ambient_out, 0.22)
+		ambient_dim_low = ambient_strong.lerp(ambient_out, 0.55)
+	if use_resource_thresholds:
+		_refresh_target_profile(true)
+
+
 static func compute_torch_tier(pct: float) -> int:
 	if pct <= 0.0:
 		return TorchTier.OUT
@@ -89,7 +140,13 @@ static func compute_torch_tier(pct: float) -> int:
 	return TorchTier.STRONG
 
 
-static func compute_torch_profile(pct: float) -> Dictionary:
+static func compute_torch_profile(
+	pct: float,
+	p_ambient_strong: Color = AMBIENT_STRONG,
+	p_ambient_dim_high: Color = AMBIENT_DIM_HIGH,
+	p_ambient_dim_low: Color = AMBIENT_DIM_LOW,
+	p_ambient_out: Color = AMBIENT_OUT
+) -> Dictionary:
 	var clamped := clampf(pct, 0.0, 100.0)
 	var tier := compute_torch_tier(clamped)
 
@@ -103,7 +160,7 @@ static func compute_torch_profile(pct: float) -> Dictionary:
 			"scale_variation": 0.0,
 			"flicker_speed": 0.0,
 			"light_color": LIGHT_COLOR_DIM_LOW,
-			"ambient_color": AMBIENT_OUT,
+			"ambient_color": p_ambient_out,
 			"eye_glow_energy": 0.55,
 		}
 
@@ -118,7 +175,7 @@ static func compute_torch_profile(pct: float) -> Dictionary:
 			"scale_variation": lerpf(0.16, 0.11, u),
 			"flicker_speed": lerpf(15.0, 12.0, u),
 			"light_color": LIGHT_COLOR_DIM_LOW.lerp(LIGHT_COLOR_STRONG, u * 0.75),
-			"ambient_color": AMBIENT_DIM_LOW.lerp(AMBIENT_DIM_HIGH, u),
+			"ambient_color": p_ambient_dim_low.lerp(p_ambient_dim_high, u),
 			"eye_glow_energy": lerpf(0.35, 0.15, u),
 		}
 
@@ -131,7 +188,7 @@ static func compute_torch_profile(pct: float) -> Dictionary:
 		"scale_variation": 0.06,
 		"flicker_speed": 7.5,
 		"light_color": LIGHT_COLOR_STRONG,
-		"ambient_color": AMBIENT_STRONG,
+		"ambient_color": p_ambient_strong,
 		"eye_glow_energy": 0.0,
 	}
 
@@ -139,7 +196,7 @@ static func compute_torch_profile(pct: float) -> Dictionary:
 func _refresh_target_profile(snap: bool = false) -> void:
 	if not use_resource_thresholds:
 		return
-	_target_profile = compute_torch_profile(torch_percent)
+	_target_profile = compute_torch_profile(torch_percent, ambient_strong, ambient_dim_high, ambient_dim_low, ambient_out)
 	if snap:
 		_cur_base_energy = float(_target_profile.get("base_energy", 1.35))
 		_cur_base_scale = float(_target_profile.get("base_scale", 1.75))
@@ -148,7 +205,7 @@ func _refresh_target_profile(snap: bool = false) -> void:
 		_cur_flicker_speed = float(_target_profile.get("flicker_speed", 7.5))
 		color = _target_profile.get("light_color", LIGHT_COLOR_STRONG)
 		if _canvas_modulate != null:
-			_canvas_modulate.color = _target_profile.get("ambient_color", AMBIENT_STRONG)
+			_canvas_modulate.color = _target_profile.get("ambient_color", ambient_strong)
 
 
 func _process(delta: float) -> void:

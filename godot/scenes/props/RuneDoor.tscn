@@ -1,0 +1,29 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/map/rune_door.gd" id="1_door"]
+[ext_resource type="Texture2D" path="res://art/light_radial.png" id="2_light"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
+size = Vector2(16, 224)
+
+[node name="RuneDoor" type="StaticBody2D"]
+z_index = 1
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_door")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -112)
+shape = SubResource("RectangleShape2D_door")
+
+[node name="ClosedVisual" type="Node2D" parent="."]
+
+[node name="OpenVisual" type="Node2D" parent="."]
+visible = false
+
+[node name="RuneLight" type="PointLight2D" parent="."]
+position = Vector2(0, -48)
+color = Color(0.368627, 0.94902, 0.839216, 1)
+energy = 1.0
+texture = ExtResource("2_light")
+texture_scale = 0.95

@@ -88,7 +88,7 @@ func _on_area_entered(area: Area2D) -> void:
 func _on_body_entered(body: Node) -> void:
 	if _spent or body == null:
 		return
-	if body.is_in_group("enemies") and body.has_method("take_hit"):
+	if (body.is_in_group("enemies") or body.is_in_group("hittables")) and body.has_method("take_hit"):
 		_spent = true
 		body.call("take_hit", {
 			"damage": damage,
@@ -100,7 +100,7 @@ func _on_body_entered(body: Node) -> void:
 			"interrupts_windup": false,
 			"poise_damage": 0,
 		})
-		_spawn_impact("blood")
+		_spawn_impact("blood" if body.is_in_group("enemies") else "dust")
 		queue_free()
 		return
 

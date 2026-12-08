@@ -239,3 +239,82 @@ Script `torch_flicker.gd` giữ tương thích ngược hoàn toàn cho `WallTor
 - **Title Screen:** Nền `bg_parallax_far.png` + lớp tối mờ `#070910cc`, tiêu đề lớn `HELL GATE` (`#f2f6fa`, bóng đổ `#6e121b`), tagline `Giữ ngọn lửa. Phá lời nguyền. Thoát khỏi cổng địa ngục.`, CTA chính `BƯỚC VÀO NGỤC`, nút phụ `THOÁT` (`[CẦN XÁC MINH]` giữ `CÀI ĐẶT` hay chỉ `THOÁT` ở GĐ1).
 - **Death Screen:** Overlay `#070910d9`, tiêu đề `ÁNH LỬA ĐÃ TẮT` (`#e03c3c`), 1 câu mô tả `#9ab0c4`, CTA chính `THỨC TỈNH LẠI`.
 - **Victory Screen:** Overlay `#070910cc`, tiêu đề `VƯỢT QUA NGỤC TỐI` (`#ffc23d`), 1 câu mô tả `#f2f6fa`, CTA chính `CHƠI LẠI`.
+
+---
+
+## 10. Quy cách Asset, Bảng màu & UI GĐ2 — Boss Malakor, Biome 2 & Lõi Roguelike
+
+> **Phương thức tạo PNG GĐ2:** Chạy `node tools/generate_gd2_art.mjs` (0 dependency ngoài Node.js built-in) để xuất toàn bộ PNG 1:1 sắc nét vào `godot/art/`, và chạy `tools/pixelfx/tools/render.mjs <id> --sheet --no-actor` để xuất VFX vào `godot/fx/`. Tất cả là tài sản gốc 100% thiết kế riêng cho **Hell Gate**.
+
+### 10.1. Bảng màu Biome 2 — *Hầm Mộ Tro Tàn* (*The Ashen Catacombs*)
+
+| Vai trò | Tên token | Mã Hex | Ghi chú sử dụng |
+|---|---|---|---|
+| Deepest Abyss | `b2_abyss` | `#0a0812` | Nền trời/vòm sâu nhất (`bg_biome2_far`), khe tối |
+| Deep Mortar / Void | `b2_void` | `#110e1b` | Khe vữa đá, viền tối silhouette, lỗ tối |
+| Catacomb Dark Stone | `b2_stone_dark` | `#181523` | Tường gạch nền sau (`bg_dark`), cột hậu cảnh |
+| Catacomb Mid Stone | `b2_stone_mid` | `#292438` | Thân khối đá hầm mộ, cột giữa |
+| Catacomb Lit Stone | `b2_stone_lit` | `#39324d` | Mặt đá bắt sáng, gờ trên sàn va chạm |
+| Cold Violet Rim | `b2_stone_rim` | `#4c4363` | Highlight rìa đá, tro phủ, mép trên sàn `y = 0` |
+| Ash Mist | `b2_ash_mist` | `#6d6385` | Sương tro lơ lửng, dither tầng thấp |
+| Pale Violet God Ray | `b2_moon_ray` | `#b2a6ff` | God ray trăng tím nhạt qua khe trần hầm mộ |
+| **`CanvasModulate`** | `b2_ambient` | `#38314d` | Tông môi trường tối tro tím (giảm xuống `#1c1218` khi Đuốc `0%`) |
+| **Điểm nhấn giữ nguyên** | `torch_*`, `jade_*`, `blood_*` | `#ffc23d`, `#ff8a2a`, `#5ef2d6`, `#e03c3c` | Giữ nguyên tương phản nóng từ GĐ0/GĐ1 để đọc đòn & đuốc đồng nhất |
+
+### 10.2. Tileset & Parallax Biome 2 (`godot/art/`)
+
+| File (`godot/art/`) | Kích thước | Grid / Atlas | Ghi chú kỹ thuật cho `gameplay` |
+|---|---:|---|---|
+| `catacombs_tileset.png` | `128×64` | `8×4` (`16×16`/tile) | Khớp **100% tọa độ atlas** của `prison_tileset.png`: Row 0 `col 0..4` sàn đá + `col 5..7` bục xương/sắt 1-way (`y = 0..6`); Row 1 tường/đá đặc; Row 2 gạch nền & xích; Row 3 cột, giá đèn lồng, cọc sắt, đống tro |
+| `bg_biome2_far.png` | `480×270` | `1×1` | Seamless ngang (6 khoang `80px`), chuyển sắc Bayer 4×4 `#0a0812 → #6d6385`, vòm mộ & tro bay |
+| `bg_biome2_mid.png` | `480×270` | `1×1` | Seamless ngang (4 khoang `120px`, nền trong suốt `alpha = 0`), cột bazan khắc xương & lư hương treo |
+
+### 10.3. Sprite Boss & Quái Biome 2 (`godot/art/`)
+
+| File (`godot/art/`) | Kích thước tổng | Cell (`w×h`) | Grid (`cols×rows`) | Mapping từng hàng (`row`) | Pivot / Offset |
+|---|---:|---:|---|---|---|
+| `boss_malakor_sheet.png` | `576×864` | `96×96` | `6×9` | `r0`: `idle` (4f, 6 FPS, loop)<br>`r1`: `walk` (4f, 8 FPS, loop)<br>`r2`: `windup` (4f: 2f giơ cao + 2f kéo sau)<br>`r3`: `cleave` (5f)<br>`r4`: `slam` (5f)<br>`r5`: `chain` (5f)<br>`r6`: `phase` (4f: chuyển pha gầm rú dập lửa)<br>`r7`: `hurt` (2f)<br>`r8`: `death` (6f) | Đế chân `y = 92`, `offset = (0, -46)` |
+| `bone_spearman_sheet.png` | `192×240` | `48×48` | `4×5` | `r0`: `idle` (4f, 6 FPS)<br>`r1`: `move` (4f, 8 FPS)<br>`r2`: `attack` (4f: windup, lunge thrust, extend, recover)<br>`r3`: `hurt` (2f)<br>`r4`: `death` (4f) | Đế chân `y = 46`, `offset = (0, -23)` |
+| `lantern_wraith_sheet.png` | `192×192` | `48×48` | `4×4` | `r0`: `idle` / `hover` (4f, 8 FPS)<br>`r1`: `attack` (4f: tụ phép, bắn kép, đẩy sóng, thu)<br>`r2`: `phase_drift` (`c0..1`) + `hurt` (`c2..3`)<br>`r3`: `death` (4f) | Tâm thân `(24, 24)`, `offset = (0, 0)` |
+| `bell_cursed_sheet.png` | `256×320` | `64×64` | `4×5` | `r0`: `idle` (4f, 5 FPS)<br>`r1`: `move` (4f, 6 FPS)<br>`r2`: `attack` `bell_slam` (4f)<br>`r3`: `hurt` (2f)<br>`r4`: `death` (4f) | Đế chân `y = 62`, `offset = (0, -31)` |
+| `ashen_judge_sheet.png` | `384×448` | `64×64` | `6×7` | `r0`: `idle` (4f, 6 FPS)<br>`r1`: `move` (4f, 8 FPS)<br>`r2`: `cleave_combo` (6f: 2 nhát nối tiếp)<br>`r3`: `shadow_step` (4f: tan tro → ám kích)<br>`r4`: `ash_rain` (4f: giơ lưỡi hái triệu hồi)<br>`r5`: `hurt` (2f)<br>`r6`: `death` (4f) | Đế chân `y = 62`, `offset = (0, -31)` |
+
+### 10.4. Props Tương tác, Cells, Blueprint #1 & 3 Mutation (`godot/art/`)
+
+| File (`godot/art/`) | Kích thước tổng | Cell (`w×h`) | Grid | Mô tả & Trạng thái |
+|---|---:|---:|---|---|
+| `shop_altar.png` | `48×48` | `48×48` | `1×1` | Bệ đá Người Buôn Tro Tàn / Lò Luyện Hồn (bình máu, đèn hồn lam, bát cells); pivot chân `(24, 46)` |
+| `cell_orb.png` | `64×16` | `16×16` | `4×1` | Hạt Hồn Lam (`Cells`) nhấp nháy 4f (`10 FPS` loop), tâm `(8, 8)` |
+| `rune_door.png` | `96×64` | `32×64` | `3×1` | Cửa phong ấn Rune: `f0` khóa kín (`#5ef2d6`), `f1` đang giải ấn (`#ffc23d`), `f2` đã mở; pivot chân `(16, 62)` |
+| `rune_switch.png` | `48×24` | `24×24` | `2×1` | Công tắc Rune: `f0` chưa kích hoạt, `f1` đã kích hoạt; pivot chân `(12, 23)` |
+| `secret_wall_crack.png` | `48×48` | `16×48` | `3×1` | Tường bí mật cao 3 tiles: `f0` nứt mảnh, `f1` lóe rune xanh ngọc khi Đuốc `>= 50%`, `f2` nứt vỡ một nửa |
+| `icon_greatsword.png` | `16×16` | `16×16` | `1×1` | Icon Blueprint #1 / Vũ khí #5 *Đại Kiếm Lửa Ngục* (khớp ô HUD `20×20` & thẻ Shop) |
+| `icon_mut_flame.png` | `16×16` | `16×16` | `1×1` | Icon Mutation 1: *Ngọn Lửa Không Tắt* |
+| `icon_mut_blood.png` | `16×16` | `16×16` | `1×1` | Icon Mutation 2: *Huyết Tế Bóng Tối* |
+| `icon_mut_ash.png` | `16×16` | `16×16` | `1×1` | Icon Mutation 3: *Phản Đòn Tro Tàn* |
+
+### 10.5. VFX Boss Malakor & Đại Kiếm Lửa Ngục (`godot/fx/`, xuất từ `tools/pixelfx`)
+
+| Hiệu ứng (`godot/fx/`) | ID `pixelfx` | Frame size (`w×h`) | Sheet size | Grid (`cols×rows`) | Số frame | FPS | Loop | Pivot `[x, y]` | Mục đích sử dụng |
+|---|---|---:|---:|---|---:|---:|---|---|---|
+| `heavy-cleave.png` / `.json` | `melee/heavy-cleave` | `208 × 116` | `1248 × 1160` | `6 × 10` | `58` | `30` | `false` | `[68, 96]` | Đòn chém nặng *Đại Kiếm Lửa Ngục* (Nhát 2) & *Malakor* (`CHAIN_SWEEP` / `CLEAVE`) |
+| `ground-slam.png` / `.json` | `impacts/ground-slam` | `288 × 208` | `2592 × 2288` | `9 × 11` | `97` | `30` | `false` | `[144, 164]` | *Boss Malakor* (`GROUND_SLAM` — Giậm Sàn Nảy Gai) & *Kẻ Đập Chuông Nguyền* (`BELL_SLAM`) |
+| `fire-ring.png` / `.json` | `fire/fire-ring` | `224 × 128` | `2016 × 1792` | `9 × 14` | `118` | `30` | `false` | `[112, 92]` | *Malakor* chuyển pha (`Gầm Rú Dập Lửa` / `Phá Giáp Huyết Nguyệt`) & Mutation *Phản Đòn Tro Tàn* |
+
+Lệnh xuất chuẩn từ thư mục `tools/pixelfx/`:
+```bash
+node tools/render.mjs melee/heavy-cleave --sheet --no-actor
+node tools/render.mjs impacts/ground-slam --sheet --no-actor
+node tools/render.mjs fire/fire-ring --sheet --no-actor
+```
+*(Sau đó chép cặp `<name>.png` và `<name>.json` trong `tools/pixelfx/records/<id>/` vào `godot/fx/`).*
+
+### 10.6. Quy chuẩn UI Mở rộng GĐ2 (`480×270`, dùng chung `GothicUITheme`)
+
+- **Nút bấm & Panel:** Giữ tuyệt đối 1 kiểu nút duy nhất của `gothic_ui_theme.gd` (bo góc `0px`, viền `1px`, pointer-down dịch `+1px` trục Y tức thì, `anti_aliasing = false`).
+- **HUD mở rộng:**
+  - Góc trên-phải (`margin 8px`): `Cells` counter (`cell_orb.png` `f0` + số `#5ef2d6`) và nhãn tầng `BIOME 1: NGỤC TỐI` / `BIOME 2: HẦM MỘ TRO TÀN` (`#9ab0c4`).
+  - Dưới thanh Đuốc: `ActiveMutationsRow` tối đa 3 ô `16×16` hiển thị `icon_mut_*.png`.
+  - Góc dưới-trái: mở rộng từ 4 lên **5 ô vũ khí** (`1..5`) khi Blueprint #1 *Đại Kiếm Lửa Ngục* (`icon_greatsword.png`) đã mở khóa.
+  - Đáy màn hình (`BossBarBox` `260×10 px`): hiện tên Boss (`ĐẠI CAI NGỤC MALAKOR`), thanh máu `#9e1b24`, 2 vạch chia pha tại **`65%`** & **`30%`** (`#ffc23d`), nhãn `PHA I / II / III`.
+- **Shop Overlay (`320×190`), Mutation Overlay (`360×180`), Pause & Settings (`220×160` / `260×170`):** Nền `#070910cc`, thẻ `#161c2a` viền `1px #455678` (thẻ đang focus/chọn viền `#ffc23d`). Khi mở Shop/Mutation/Pause, khóa input gameplay và tạm dừng đếm ngược Đuốc.

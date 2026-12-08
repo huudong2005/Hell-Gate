@@ -22,6 +22,9 @@ const BRAZIER_AURA_REFILL_PER_SEC: float = 25.0
 const BRAZIER_FIRST_LIGHT_HEAL: int = 20
 
 const WEAPON_COUNT: int = 4
+const MAX_BIOME: int = 2
+const BIOME_TRANSITION_HEAL_RATIO: float = 0.40
+const MAX_ACTIVE_MUTATIONS: int = 3
 
 const WEAPONS: Array[Dictionary] = [
 	{
@@ -380,6 +383,466 @@ const COPY: Dictionary = {
 	"exit_locked": "Cánh cổng vẫn bị phong ấn — hãy hạ Cai Ngục Vô Diện.",
 	"elite_defeated_title": "CAI NGỤC VÔ DIỆN ĐÃ NGÃ XUỐNG",
 	"elite_defeated_body": "Phong ấn Cổng Thoát Ngục đã được giải trừ.",
+	# GĐ2 Copy (docs/GAME-DESIGN.md §11-§16 & docs/COPY-GD2.md)
+	"elite_biome2_defeated_title": "THẨM PHÁN TRO TÀN ĐÃ NGÃ XUỐNG",
+	"elite_biome2_defeated_body": "Phong ấn Cổng Thoát Ngục đã được giải trừ.",
+	"biome2_title": "HẦM MỘ TRO TÀN",
+	"biome2_subtitle": "THE ASHEN CATACOMBS",
+	"biome2_intro": "Hơi nóng âm ỉ bốc lên từ tầng hầm mộ cổ, nơi tro tàn kẻ bị nguyền chưa bao giờ nguội. Giữ vững ánh đuốc giữa bóng tối tầng sâu.",
+	"boss_malakor_title": "ĐẠI CAI NGỤC MALAKOR",
+	"boss_malakor_subtitle": "MALAKOR, THE UNDYING GAOLER",
+	"boss_malakor_defeated_title": "ĐẠI CAI NGỤC MALAKOR ĐÃ GỤC NGÃ",
+	"boss_malakor_defeated_body": "Lối xuống Hầm Mộ Tro Tàn đã rộng mở.",
+	"biome2_victory_title": "VƯỢT QUA CỔNG ĐỊA NGỤC",
+	"biome2_victory_subtitle": "HELL GATE CONQUERED",
+	"biome2_victory_body": "Ngươi bước ra khỏi tầng tro tàn với ngọn đuốc vẫn cháy—lời nguyền đã bị bẻ gãy qua cả hai tầng ngục.",
+	"biome2_exit_prompt": "[E] Bước xuống Hầm Mộ Tro Tàn",
+	"shop_title": "NGƯỜI BUÔN TRO TÀN",
+	"shop_insufficient_cells": "Không đủ Cells.",
+	"shop_purchased": "Giao dịch hoàn tất.",
+	"blueprint_found_title": "NHẶT ĐƯỢC BẢN VẼ",
+	"blueprint_found_body": "Bản vẽ: Đại Kiếm Lửa Ngục — mở khóa vĩnh viễn với 60 Cells tại Lò Luyện Hồn.",
+	"mutation_title": "CHỌN BIẾN DỊ",
+	"pause_title": "TẠM DỪNG",
+	"settings_title": "CÀI ĐẶT",
+	"rune_door_locked": "Cổ tự phong ấn lối đi — cần Ấn Ký Lửa Ngục để mở.",
+	"secret_room_title": "PHÁT HIỆN PHÒNG BÍ MẬT",
+}
+
+const BIOMES: Dictionary = {
+	1: {
+		"id": 1,
+		"name_vi": "Ngục Tối",
+		"name_en": "The Forsaken Gaol",
+		"scene_path": "res://scenes/Biome1.tscn",
+	},
+	2: {
+		"id": 2,
+		"name_vi": "Hầm Mộ Tro Tàn",
+		"name_en": "The Ashen Catacombs",
+		"scene_path": "res://scenes/Biome2.tscn",
+	},
+}
+
+const BOSS_ORDER: Array[String] = [
+	"malakor",
+]
+
+const BOSSES: Dictionary = {
+	"malakor": {
+		"id": "malakor",
+		"name_vi": "Đại Cai Ngục Malakor",
+		"name_en": "Malakor, The Undying Gaoler",
+		"role": "boss",
+		"role_vi": "Boss Biome 1",
+		"biome_id": 1,
+		"is_elite": true,
+		"is_boss": true,
+		"max_hp": 650,
+		"phases": 3,
+		"phase_thresholds": [0.65, 0.30],
+		"arena_width_px": 576.0,
+		"poise_threshold": 3,
+		"poise_stun_duration": 0.45,
+		"light_vuln_damage_mult": 1.15,
+		"dark_damage_mult": 1.20,
+		"dark_windup_mult": 0.85,
+		"cells_drop": 45,
+		"drops_blueprint": "hellfire_greatsword",
+		"damage": 26,
+		"patterns": {
+			"chain_sweep": {
+				"phase_min": 1,
+				"damage": 22,
+				"range": 96.0,
+				"hitbox_size": Vector2(96.0, 34.0),
+				"windup": 0.55,
+				"active": 0.16,
+				"recovery": 0.55,
+			},
+			"ground_slam": {
+				"phase_min": 1,
+				"damage": 26,
+				"range": 64.0,
+				"hitbox_size": Vector2(56.0, 40.0),
+				"windup": 0.60,
+				"active": 0.15,
+				"recovery": 0.60,
+				"shockwave_damage": 16,
+				"shockwave_speed": 170.0,
+				"shockwave_height": 14.0,
+			},
+			"hook_throw": {
+				"phase_min": 1,
+				"damage": 18,
+				"min_range": 120.0,
+				"max_range": 260.0,
+				"cooldown": 4.0,
+				"windup": 0.50,
+				"active": 0.25,
+				"recovery": 0.50,
+				"speed": 280.0,
+				"hitbox_size": Vector2(14.0, 10.0),
+				"pull_px": 64.0,
+			},
+			"phase1_to_2_roar": {
+				"invuln_duration": 1.0,
+				"windup": 0.60,
+				"active": 0.40,
+				"push_radius": 120.0,
+				"damage": 10,
+				"extinguishes_braziers": true,
+			},
+			"fiery_dash": {
+				"phase_min": 2,
+				"damage": 22,
+				"trail_damage": 8,
+				"trail_duration": 2.0,
+				"trail_count": 3,
+				"cooldown": 4.5,
+				"windup": 0.55,
+				"active": 0.50,
+				"recovery": 0.55,
+				"speed": 260.0,
+				"wall_stun": 0.75,
+			},
+			"ember_volley": {
+				"phase_min": 2,
+				"damage": 18,
+				"count": 4,
+				"radius": 22.0,
+				"telegraph": 0.55,
+				"cooldown": 6.0,
+				"windup": 0.65,
+				"active": 0.20,
+				"recovery": 0.45,
+			},
+			"phase2_to_3_shatter": {
+				"invuln_duration": 1.2,
+				"extinguishes_braziers": true,
+			},
+			"double_cleave_slam": {
+				"phase_min": 3,
+				"sweep_damage": 22,
+				"slam_damage": 26,
+				"shockwave_damage": 18,
+				"shockwave_speed": 200.0,
+				"windup_mult": 0.85,
+				"min_windup": 0.40,
+			},
+			"ceiling_chains": {
+				"phase_min": 3,
+				"damage": 24,
+				"count": 3,
+				"column_width": 20.0,
+				"cooldown": 5.5,
+				"windup": 0.70,
+				"warning": 0.65,
+				"active": 0.25,
+				"recovery": 0.50,
+			},
+		},
+	},
+}
+
+const ENEMY_BIOME2_ORDER: Array[String] = [
+	"crypt_spearman",
+	"lantern_wraith",
+	"cursed_bell_bearer",
+	"ashen_inquisitor",
+]
+
+const ENEMIES_BIOME2: Dictionary = {
+	"crypt_spearman": {
+		"id": "crypt_spearman",
+		"name_vi": "Bộ Xương Cầm Giáo",
+		"name_en": "Crypt Spearman",
+		"role": "walker",
+		"role_vi": "Cận chiến tầm trung",
+		"biome_id": 2,
+		"is_elite": false,
+		"max_hp": 60,
+		"patrol_speed": 44.0,
+		"chase_speed": 78.0,
+		"chase_speed_dark": 94.0,
+		"damage": 18,
+		"damage_dark": 23,
+		"detect_range": 170.0,
+		"detect_range_dark": 220.0,
+		"attack_range": 48.0,
+		"windup": 0.45,
+		"windup_lit": 0.55,
+		"active": 0.14,
+		"recovery": 0.50,
+		"lunge_px": 24.0,
+		"hitbox_size": Vector2(46.0, 18.0),
+		"light_vuln_damage_mult": 1.25,
+	},
+	"lantern_wraith": {
+		"id": "lantern_wraith",
+		"name_vi": "Hồn Ma Lồng Đèn",
+		"name_en": "Lantern Wraith",
+		"role": "flyer_ranged",
+		"role_vi": "Bay lơ lửng / Bắn kép",
+		"biome_id": 2,
+		"is_elite": false,
+		"max_hp": 42,
+		"fly_speed": 65.0,
+		"fly_speed_dark": 78.0,
+		"projectile_speed": 140.0,
+		"projectile_range": 260.0,
+		"projectile_hitbox": Vector2(10.0, 10.0),
+		"damage": 16,
+		"damage_dark": 20,
+		"contact_damage": 12,
+		"detect_range": 220.0,
+		"detect_range_dark": 285.0,
+		"attack_range": 180.0,
+		"cast_windup": 0.60,
+		"cast_windup_lit": 0.72,
+		"shoot_active": 0.10,
+		"shoot_cooldown": 1.35,
+		"shot_count": 2,
+		"spread_deg": 14.0,
+		"light_vuln_damage_mult": 1.25,
+		"light_projectile_speed_mult": 0.85,
+	},
+	"cursed_bell_bearer": {
+		"id": "cursed_bell_bearer",
+		"name_vi": "Kẻ Đập Chuông Nguyền",
+		"name_en": "Cursed Bell-Bearer",
+		"role": "heavy",
+		"role_vi": "Quái nặng / Sóng âm",
+		"biome_id": 2,
+		"is_elite": false,
+		"max_hp": 85,
+		"patrol_speed": 36.0,
+		"chase_speed": 52.0,
+		"chase_speed_dark": 62.0,
+		"damage": 24,
+		"damage_dark": 30,
+		"shockwave_damage": 14,
+		"shockwave_damage_dark": 18,
+		"shockwave_range": 72.0,
+		"shockwave_height": 16.0,
+		"detect_range": 160.0,
+		"detect_range_dark": 210.0,
+		"attack_range": 46.0,
+		"windup": 0.65,
+		"windup_lit": 0.78,
+		"active": 0.18,
+		"recovery": 0.65,
+		"hitbox_size": Vector2(48.0, 36.0),
+		"light_vuln_damage_mult": 1.25,
+	},
+	"ashen_inquisitor": {
+		"id": "ashen_inquisitor",
+		"name_vi": "Thẩm Phán Tro Tàn",
+		"name_en": "The Ashen Inquisitor",
+		"role": "elite",
+		"role_vi": "Elite Biome 2",
+		"biome_id": 2,
+		"is_elite": true,
+		"max_hp": 360,
+		"move_speed": 58.0,
+		"frenzy_speed": 82.0,
+		"frenzy_hp_threshold": 0.45,
+		"damage": 26,
+		"cleave_1_damage": 22,
+		"cleave_2_damage": 26,
+		"shadow_step_damage": 24,
+		"ash_rain_damage": 18,
+		"attack_range": 64.0,
+		"shadow_step_min_range": 100.0,
+		"shadow_step_max_range": 200.0,
+		"shadow_step_cooldown": 4.0,
+		"ash_rain_cooldown": 5.0,
+		"poise_threshold": 2,
+		"light_vuln_damage_mult": 1.20,
+	},
+}
+
+const CELLS_DROPS: Dictionary = {
+	"biome1_regular": {"min": 2, "max": 4, "avg": 3},
+	"biome1_elite": {"min": 15, "max": 20, "avg": 18},
+	"biome1_boss": {"min": 45, "max": 45, "avg": 45},
+	"biome2_regular": {"min": 4, "max": 7, "avg": 5},
+	"biome2_elite": {"min": 22, "max": 28, "avg": 25},
+	"secret_chest": {"min": 15, "max": 25, "avg": 20},
+}
+
+const SHOP_ITEM_ORDER: Array[String] = [
+	"crimson_vial",
+	"sacred_oil",
+	"vitality_charm",
+	"soul_whetstone",
+	"elixir_of_ember",
+]
+
+const SHOP_ITEMS: Dictionary = {
+	"crimson_vial": {
+		"id": "crimson_vial",
+		"name_vi": "Bình Máu Nhỏ",
+		"name_en": "Crimson Vial",
+		"description_vi": "Hồi ngay +40 HP (không vượt quá Max HP).",
+		"cost": 20,
+		"limit_per_shop": 1,
+		"limit_per_run": -1,
+		"biomes": [1, 2],
+		"heal_hp": 40,
+	},
+	"sacred_oil": {
+		"id": "sacred_oil",
+		"name_vi": "Dầu Đuốc Vĩnh Cửu",
+		"name_en": "Sacred Oil",
+		"description_vi": "Nạp 100% Đuốc ngay và giảm -25% tốc độ tắt đuốc suốt run.",
+		"cost": 25,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2],
+		"refill_torch": true,
+		"torch_drain_mult": 0.75,
+	},
+	"vitality_charm": {
+		"id": "vitality_charm",
+		"name_vi": "Bùa Sinh Mệnh",
+		"name_en": "Vitality Charm",
+		"description_vi": "Tăng +25 HP tối đa và hồi ngay 25 HP suốt run hiện tại.",
+		"cost": 30,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2],
+		"max_hp_bonus": 25,
+		"heal_hp": 25,
+	},
+	"soul_whetstone": {
+		"id": "soul_whetstone",
+		"name_vi": "Đá Mài Hồn",
+		"name_en": "Soul Whetstone",
+		"description_vi": "Tăng +15% sát thương mọi vũ khí trong run (tối đa 2 lần).",
+		"cost": 35,
+		"limit_per_shop": 1,
+		"limit_per_run": 2,
+		"biomes": [1, 2],
+		"damage_bonus_pct": 0.15,
+	},
+	"elixir_of_ember": {
+		"id": "elixir_of_ember",
+		"name_vi": "Bình Máu Đầy",
+		"name_en": "Elixir of Ember",
+		"description_vi": "Hồi đầy 100% HP (chỉ bán ở Shop Biome 2).",
+		"cost": 40,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [2],
+		"full_heal": true,
+	},
+}
+
+const BLUEPRINT_ORDER: Array[String] = [
+	"hellfire_greatsword",
+]
+
+const BLUEPRINTS: Dictionary = {
+	"hellfire_greatsword": {
+		"id": "hellfire_greatsword",
+		"name_vi": "Đại Kiếm Lửa Ngục",
+		"name_en": "Hellfire Greatsword",
+		"unlock_cost": 60,
+		"weapon_index": 4,
+		"drop_source": "malakor",
+		"allow_partial_contribution": true,
+		"description_vi": "Cự kiếm quét vòng cung cực rộng, nhát 2 gây Thiêu Đốt và kích hiệu ứng Chói Sáng.",
+		"weapon_spec": {
+			"index": 4,
+			"id": "hellfire_greatsword",
+			"input_action": "weapon_5",
+			"key_hint": "5",
+			"name_vi": "Đại Kiếm Lửa Ngục",
+			"name_en": "Hellfire Greatsword",
+			"role": "Cự kiếm (quét rộng, thiêu đốt)",
+			"description_vi": "Cự kiếm quét vòng cung cực rộng; nhát thứ 2 gây Thiêu Đốt và hiệu ứng Chói Sáng.",
+			"type": "melee",
+			"combo_count": 2,
+			"combo_window": 0.35,
+			"damages": [32, 48],
+			"hitbox_size": Vector2(64.0, 38.0),
+			"steps": [
+				{
+					"damage": 32,
+					"windup": 0.24,
+					"active": 0.10,
+					"recovery": 0.22,
+					"hit_stop": 0.10,
+					"shake_amp": 2.0,
+					"shake_duration": 0.14,
+					"push": 2.2,
+					"knockback_px": 22.0,
+					"hitbox_size": Vector2(64.0, 38.0),
+				},
+				{
+					"damage": 48,
+					"windup": 0.34,
+					"active": 0.12,
+					"recovery": 0.30,
+					"hit_stop": 0.14,
+					"shake_amp": 3.0,
+					"shake_duration": 0.22,
+					"push": 2.8,
+					"knockback_px": 28.0,
+					"burn_damage_per_sec": 4,
+					"burn_duration": 3.0,
+					"burn_lit_duration": 2.0,
+					"burn_lit_dmg_mult": 1.25,
+					"hitbox_size": Vector2(68.0, 44.0),
+				},
+			],
+		},
+	},
+}
+
+const MUTATION_ORDER: Array[String] = [
+	"ember_heart",
+	"blood_ignite",
+	"shadow_step",
+]
+
+const MUTATIONS: Dictionary = {
+	"ember_heart": {
+		"id": "ember_heart",
+		"name_vi": "Ngọn Lửa Không Tắt",
+		"name_en": "Unquenchable Ember",
+		"unlock_cost": 35,
+		"description_vi": "Giảm -30% tốc độ tắt đuốc; hạ quái cận chiến hồi +4% Đuốc (+20% với Elite/Boss).",
+		"torch_drain_mult": 0.70,
+		"kill_torch_restore": 4.0,
+		"elite_kill_torch_restore": 20.0,
+	},
+	"blood_ignite": {
+		"id": "blood_ignite",
+		"name_vi": "Huyết Tế Bóng Tối",
+		"name_en": "Bloodlust Pact",
+		"unlock_cost": 40,
+		"description_vi": "Khi Chí Mạng hoặc hạ địch trong 2.0s sau DODGE: hồi +4 HP và +15% tốc độ chạy trong 2.0s.",
+		"heal_on_crit_or_post_dodge_kill": 4,
+		"heal_cooldown": 1.5,
+		"post_dodge_kill_window": 2.0,
+		"move_speed_mult": 1.15,
+		"move_speed_duration": 2.0,
+	},
+	"shadow_step": {
+		"id": "shadow_step",
+		"name_vi": "Phản Đòn Tro Tàn",
+		"name_en": "Ashen Retaliation",
+		"unlock_cost": 45,
+		"description_vi": "Né chuẩn trong i-frames kích nổ vòng tro lửa (18 dmg, choáng 0.40s) và đòn kế gây +35% dmg.",
+		"nova_radius": 44.0,
+		"nova_damage": 18,
+		"nova_stun": 0.40,
+		"retaliation_dmg_mult": 1.35,
+		"retaliation_window": 1.5,
+		"cooldown": 3.0,
+	},
 }
 
 
@@ -408,9 +871,13 @@ static func get_all_weapons() -> Array[Dictionary]:
 
 
 static func get_enemy(enemy_id: String) -> Dictionary:
-	if not ENEMIES.has(enemy_id):
-		return {}
-	return (ENEMIES[enemy_id] as Dictionary).duplicate(true)
+	if ENEMIES.has(enemy_id):
+		return (ENEMIES[enemy_id] as Dictionary).duplicate(true)
+	if ENEMIES_BIOME2.has(enemy_id):
+		return (ENEMIES_BIOME2[enemy_id] as Dictionary).duplicate(true)
+	if BOSSES.has(enemy_id):
+		return (BOSSES[enemy_id] as Dictionary).duplicate(true)
+	return {}
 
 
 static func get_all_enemies() -> Array[Dictionary]:
@@ -419,6 +886,114 @@ static func get_all_enemies() -> Array[Dictionary]:
 		if ENEMIES.has(enemy_id):
 			out.append((ENEMIES[enemy_id] as Dictionary).duplicate(true))
 	return out
+
+
+static func get_biome2_enemies() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for enemy_id in ENEMY_BIOME2_ORDER:
+		if ENEMIES_BIOME2.has(enemy_id):
+			out.append((ENEMIES_BIOME2[enemy_id] as Dictionary).duplicate(true))
+	return out
+
+
+static func get_enemies_for_biome(biome_id: int) -> Array[Dictionary]:
+	if biome_id == 2:
+		return get_biome2_enemies()
+	return get_all_enemies()
+
+
+static func get_boss(boss_id: String = "malakor") -> Dictionary:
+	if not BOSSES.has(boss_id):
+		return {}
+	return (BOSSES[boss_id] as Dictionary).duplicate(true)
+
+
+static func get_biome_info(biome_id: int) -> Dictionary:
+	if not BIOMES.has(biome_id):
+		return {}
+	return (BIOMES[biome_id] as Dictionary).duplicate(true)
+
+
+static func get_shop_item(item_id: String) -> Dictionary:
+	if not SHOP_ITEMS.has(item_id):
+		return {}
+	return (SHOP_ITEMS[item_id] as Dictionary).duplicate(true)
+
+
+static func get_all_shop_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item_id in SHOP_ITEM_ORDER:
+		if SHOP_ITEMS.has(item_id):
+			out.append((SHOP_ITEMS[item_id] as Dictionary).duplicate(true))
+	return out
+
+
+static func get_shop_items_for_biome(biome_id: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item_id in SHOP_ITEM_ORDER:
+		if not SHOP_ITEMS.has(item_id):
+			continue
+		var item: Dictionary = SHOP_ITEMS[item_id]
+		var allowed: Array = item.get("biomes", [1, 2])
+		if biome_id in allowed:
+			out.append(item.duplicate(true))
+	return out
+
+
+static func get_blueprint(blueprint_id: String) -> Dictionary:
+	if not BLUEPRINTS.has(blueprint_id):
+		return {}
+	return (BLUEPRINTS[blueprint_id] as Dictionary).duplicate(true)
+
+
+static func get_all_blueprints() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for bp_id in BLUEPRINT_ORDER:
+		if BLUEPRINTS.has(bp_id):
+			out.append((BLUEPRINTS[bp_id] as Dictionary).duplicate(true))
+	return out
+
+
+static func get_blueprint_weapon(blueprint_id: String = "hellfire_greatsword") -> Dictionary:
+	var bp := get_blueprint(blueprint_id)
+	if bp.is_empty():
+		return {}
+	var spec: Variant = bp.get("weapon_spec", {})
+	if spec is Dictionary:
+		return (spec as Dictionary).duplicate(true)
+	return {}
+
+
+static func get_mutation(mutation_id: String) -> Dictionary:
+	if not MUTATIONS.has(mutation_id):
+		return {}
+	return (MUTATIONS[mutation_id] as Dictionary).duplicate(true)
+
+
+static func get_all_mutations() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for mut_id in MUTATION_ORDER:
+		if MUTATIONS.has(mut_id):
+			out.append((MUTATIONS[mut_id] as Dictionary).duplicate(true))
+	return out
+
+
+static func get_cells_drop_range(source_key: String) -> Dictionary:
+	if not CELLS_DROPS.has(source_key):
+		return {"min": 0, "max": 0, "avg": 0}
+	return (CELLS_DROPS[source_key] as Dictionary).duplicate(true)
+
+
+static func get_cells_drop_for_enemy(enemy_id: String, biome_id: int = 1) -> Dictionary:
+	if enemy_id == "malakor" or BOSSES.has(enemy_id):
+		return get_cells_drop_range("biome1_boss")
+	if enemy_id == "faceless_warden":
+		return get_cells_drop_range("biome1_elite")
+	if enemy_id == "ashen_inquisitor":
+		return get_cells_drop_range("biome2_elite")
+	if ENEMIES_BIOME2.has(enemy_id) or biome_id == 2:
+		return get_cells_drop_range("biome2_regular")
+	return get_cells_drop_range("biome1_regular")
 
 
 static func get_copy(key: String, fallback: String = "") -> String:

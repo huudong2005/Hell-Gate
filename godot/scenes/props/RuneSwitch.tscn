@@ -1,0 +1,64 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/map/rune_switch.gd" id="1_sw"]
+[ext_resource type="Texture2D" path="res://art/light_radial.png" id="2_light"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hit"]
+size = Vector2(20, 24)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prompt"]
+bg_color = Color(0.054902, 0.0705882, 0.109804, 0.85)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.368627, 0.94902, 0.839216, 1)
+
+[node name="RuneSwitch" type="Node2D"]
+z_index = 1
+script = ExtResource("1_sw")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+
+[node name="SwitchHurtbox" type="Area2D" parent="."]
+collision_layer = 8
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SwitchHurtbox"]
+position = Vector2(0, -10)
+shape = SubResource("RectangleShape2D_hit")
+
+[node name="RuneLight" type="PointLight2D" parent="."]
+position = Vector2(0, -10)
+color = Color(1, 0.55, 0.25, 1)
+energy = 0.55
+texture = ExtResource("2_light")
+texture_scale = 0.55
+
+[node name="PromptPanel" type="PanelContainer" parent="."]
+visible = false
+z_index = 20
+material = SubResource("CanvasItemMaterial_unshaded")
+offset_left = -74.0
+offset_top = -42.0
+offset_right = 74.0
+offset_bottom = -24.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
+
+[node name="MarginContainer" type="MarginContainer" parent="PromptPanel"]
+use_parent_material = true
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 2
+
+[node name="Label" type="Label" parent="PromptPanel/MarginContainer"]
+use_parent_material = true
+theme_override_colors/font_color = Color(0.94902, 0.964706, 0.980392, 1)
+theme_override_font_sizes/font_size = 7
+text = "[E] / Đánh để kích hoạt Ấn Ký"
+horizontal_alignment = 1
+vertical_alignment = 1

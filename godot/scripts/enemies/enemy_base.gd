@@ -8,6 +8,7 @@ extends CharacterBody2D
 const _GameData := preload("res://scripts/run/game_data.gd")
 const _DamageNumberScene := preload("res://scenes/combat/DamageNumber.tscn")
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
+const _CellPickupScene := preload("res://scenes/items/CellPickup.tscn")
 
 const TORCH_STRONG_RADIUS_PX := 112.0
 
@@ -28,6 +29,12 @@ var _hit_flash_timer: float = 0.0
 var _knockback_vel: Vector2 = Vector2.ZERO
 var _knockback_timer: float = 0.0
 var _gravity: float = 950.0
+var _burn_timer: float = 0.0
+var _burn_dps: float = 0.0
+var _burn_tick_accum: float = 0.0
+var _illuminated_timer: float = 0.0
+var _illuminated_mult: float = 1.25
+var _external_stun_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -75,6 +82,9 @@ func _get_torch_context() -> Dictionary:
 			incoming_mult = float(mods.get("elite_damage_mult", 1.20))
 		else:
 			incoming_mult = float(mods.get("player_damage_mult", 1.25))
+	elif _illuminated_timer > 0.0 and tier != RunManager.TorchTier.EXTINGUISHED:
+		# Chói Sáng from Hellfire Greatsword keeps +25% dmg even at DIM (1-49%) torch!
+		incoming_mult = maxf(incoming_mult, _illuminated_mult)
 
 	var speed_mult := 1.0
 	if is_lit_weakened:
@@ -112,6 +122,12 @@ func take_hit(hit_info: Dictionary) -> Dictionary:
 	var raw_dmg := int(hit_info.get("damage", 10))
 	var mult := float(ctx.get("incoming_damage_mult", 1.0))
 	var final_dmg := maxi(1, roundi(float(raw_dmg) * mult))
+
+	if bool(hit_info.get("applies_burn", false)) or float(hit_info.get("burn_duration", 0.0)) > 0.0:
+		_burn_dps = float(hit_info.get("burn_dps", hit_info.get("burn_damage_per_sec", 4.0)))
+		_burn_timer = maxf(_burn_timer, float(hit_info.get("burn_duration", 3.0)))
+		_illuminated_timer = maxf(_illuminated_timer, float(hit_info.get("burn_lit_duration", hit_info.get("illuminated_duration", 2.0))))
+		_illuminated_mult = maxf(_illuminated_mult, float(hit_info.get("burn_lit_dmg_mult", hit_info.get("illuminated_bonus_mult", 1.25))))
 
 	hp = maxi(0, hp - final_dmg)
 	hp_changed.emit(hp, max_hp)
@@ -160,13 +176,17 @@ func _deal_damage_to_player(player: Node2D, base_damage: int, knockback_speed: f
 
 
 func _tick_hit_stop_and_flash(delta: float, sprite: AnimatedSprite2D) -> bool:
+	_tick_status_effects(delta)
+
 	if _hit_flash_timer > 0.0:
 		_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 		if sprite != null:
 			sprite.modulate = Color(2.0, 0.75, 0.75, 1.0)
 	elif sprite != null:
 		var ctx := _get_torch_context()
-		if bool(ctx.get("is_dark_empowered", false)):
+		if _burn_timer > 0.0:
+			sprite.modulate = Color(1.25, 0.80, 0.45, 1.0)
+		elif bool(ctx.get("is_dark_empowered", false)):
 			sprite.modulate = Color(1.12, 0.85, 0.95, 1.0)
 		elif bool(ctx.get("is_lit_weakened", false)):
 			sprite.modulate = Color(1.0, 0.92, 0.76, 1.0)
@@ -179,7 +199,41 @@ func _tick_hit_stop_and_flash(delta: float, sprite: AnimatedSprite2D) -> bool:
 			sprite.pause()
 		return true
 
+	if _external_stun_timer > 0.0:
+		_external_stun_timer = maxf(0.0, _external_stun_timer - delta)
+		if sprite != null:
+			sprite.modulate = Color(0.85, 0.70, 1.15, 1.0)
+		velocity.x = move_toward(velocity.x, 0.0, 480.0 * delta)
+		move_and_slide()
+		return true
+
 	return false
+
+
+func apply_stun(duration: float) -> void:
+	if is_dead or is_elite:
+		return
+	_external_stun_timer = maxf(_external_stun_timer, duration)
+
+
+func _tick_status_effects(delta: float) -> void:
+	if is_dead:
+		return
+	if _illuminated_timer > 0.0:
+		_illuminated_timer = maxf(0.0, _illuminated_timer - delta)
+	if _burn_timer > 0.0:
+		_burn_timer = maxf(0.0, _burn_timer - delta)
+		_burn_tick_accum += delta
+		while _burn_tick_accum >= 0.5 and not is_dead:
+			_burn_tick_accum -= 0.5
+			var tick_dmg := maxi(1, roundi(_burn_dps * 0.5))
+			hp = maxi(0, hp - tick_dmg)
+			hp_changed.emit(hp, max_hp)
+			_spawn_damage_number(tick_dmg, false, true)
+			_spawn_sparks("fire", 0.0)
+			if hp <= 0:
+				_die(float(-facing))
+				return
 
 
 func _die(kb_dir: float) -> void:
@@ -187,9 +241,39 @@ func _die(kb_dir: float) -> void:
 		return
 	is_dead = true
 	_spawn_sparks("death", kb_dir)
+	_spawn_cell_drops()
 	RunManager.register_enemy_killed(enemy_id, is_elite)
 	died.emit(enemy_id, is_elite)
 	queue_free()
+
+
+func _spawn_cell_drops() -> void:
+	var parent := get_parent()
+	if parent == null or enemy_id.is_empty():
+		return
+	var biome_id := int(RunManager.get("current_biome")) if RunManager.get("current_biome") != null else 1
+	var drop_cfg: Dictionary = _GameData.get_cells_drop_for_enemy(enemy_id, biome_id)
+	var min_c := int(drop_cfg.get("min", 0))
+	var max_c := int(drop_cfg.get("max", 0))
+	if max_c <= 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var total := rng.randi_range(min_c, max_c)
+	if total <= 0:
+		return
+	var orb_count := mini(total, 10 if is_elite else 4)
+	var base_v := total / orb_count
+	var rem := total % orb_count
+	for i in range(orb_count):
+		var orb := _CellPickupScene.instantiate()
+		var val := base_v + (1 if i < rem else 0)
+		orb.global_position = global_position + Vector2(0.0, -14.0)
+		parent.add_child(orb)
+		if orb.has_method("configure"):
+			var vx := rng.randf_range(-58.0, 58.0)
+			var vy := rng.randf_range(-125.0, -70.0)
+			orb.call("configure", val, Vector2(vx, vy), global_position.y)
 
 
 func _spawn_damage_number(amount: int, is_crit: bool, is_lit_bonus: bool) -> void:

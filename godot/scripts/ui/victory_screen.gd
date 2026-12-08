@@ -32,9 +32,19 @@ func refresh_stats() -> void:
 	var rm := get_node_or_null("/root/RunManager")
 	var total_sec := 0.0
 	var kills := 0
+	var biome_id := 1
 	if rm != null:
 		total_sec = float(rm.get("run_time"))
 		kills = int(rm.get("enemies_killed"))
+		biome_id = maxi(1, int(rm.get("current_biome")))
+	if biome_id >= 2:
+		title_label.text = _GameData.get_copy("biome2_victory_title")
+		subtitle_label.text = _GameData.get_copy("biome2_victory_subtitle")
+		body_label.text = _GameData.get_copy("biome2_victory_body")
+	else:
+		title_label.text = _GameData.get_copy("victory_title")
+		subtitle_label.text = _GameData.get_copy("victory_subtitle")
+		body_label.text = _GameData.get_copy("victory_body")
 	var mins := int(total_sec) / 60
 	var secs := fmod(total_sec, 60.0)
 	stats_label.text = "Thời gian: %02d:%04.1f   |   Quái đã hạ: %d" % [mins, secs, kills]

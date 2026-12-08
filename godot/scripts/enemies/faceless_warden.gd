@@ -31,6 +31,8 @@ enum AIState {
 @onready var aura_light: PointLight2D = $AuraLight
 @onready var frenzy_particles: CPUParticles2D = $FrenzyParticles
 
+@export var arena_x_min_override: float = -1.0
+
 var is_active: bool = false
 var is_frenzy: bool = false
 
@@ -108,7 +110,8 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			_play_anim("idle")
 			var detect_r := float(_stats.get("detect_range", 464.0))
-			if player != null and global_position.distance_to(player.global_position) <= detect_r and absf(player.global_position.y - global_position.y) <= 140.0:
+			var arena_x_min := _get_arena_x_min()
+			if player != null and player.global_position.x >= arena_x_min and global_position.distance_to(player.global_position) <= detect_r and absf(player.global_position.y - global_position.y) <= 140.0:
 				is_active = true
 				activated.emit()
 				_face_player(player)
@@ -206,7 +209,7 @@ func _physics_process(delta: float) -> void:
 			sprite.pause()
 			sprite.frame = 1 if int(_state_timer * 16.0) % 2 == 0 else 2
 			_check_area_hit(charge_area, int(_stats.get("charge_damage", 20)), 160.0)
-			if is_on_wall():
+			if is_on_wall() or (global_position.x <= _get_arena_x_min() and facing < 0):
 				_charge_hit_wall = true
 				_enter_state(AIState.CHARGE_RECOVERY)
 			elif _state_timer >= float(_stats.get("charge_active", 0.45)):
@@ -235,8 +238,20 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= float(_stats.get("poise_stun_duration", 0.30)):
 				_enter_state(AIState.STALK)
 
+	var arena_min_x := _get_arena_x_min()
+	if is_active and global_position.x <= arena_min_x + 2.0 and velocity.x < 0.0:
+		velocity.x = 0.0
+
 	move_and_slide()
+	if is_active and global_position.x < arena_min_x:
+		global_position.x = arena_min_x
 	_update_ground_shadow(soft_shadow, floor_ray, 1.5)
+
+
+func _get_arena_x_min() -> float:
+	if arena_x_min_override >= 0.0:
+		return arena_x_min_override
+	return float(_stats.get("arena_x_min", 1904.0))
 
 
 func _enter_state(new_state: int) -> void:

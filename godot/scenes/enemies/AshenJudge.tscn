@@ -1,0 +1,85 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/ashen_judge.gd" id="1_judge"]
+[ext_resource type="Texture2D" path="res://art/soft_shadow.png" id="2_shadow"]
+[ext_resource type="Texture2D" path="res://art/light_radial.png" id="3_light"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(22, 46)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurtbox"]
+size = Vector2(28, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cleave"]
+size = Vector2(60, 34)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[node name="AshenJudge" type="CharacterBody2D"]
+z_index = 2
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_judge")
+enemy_id = "ashen_inquisitor"
+
+[node name="SoftShadow" type="Sprite2D" parent="."]
+z_index = 0
+position = Vector2(0, -1)
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("2_shadow")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -23)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+z_index = 1
+centered = true
+offset = Vector2(0, -31)
+
+[node name="EnemyHurtbox" type="Area2D" parent="."]
+collision_layer = 8
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyHurtbox"]
+position = Vector2(0, -24)
+shape = SubResource("RectangleShape2D_hurtbox")
+
+[node name="CleaveHitbox" type="Area2D" parent="."]
+position = Vector2(-30, -18)
+collision_layer = 64
+collision_mask = 18
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CleaveHitbox"]
+shape = SubResource("RectangleShape2D_cleave")
+
+[node name="AuraLight" type="PointLight2D" parent="."]
+position = Vector2(0, -28)
+color = Color(0.65, 0.45, 0.95, 1)
+energy = 0.55
+texture = ExtResource("3_light")
+texture_scale = 0.95
+
+[node name="FrenzyParticles" type="CPUParticles2D" parent="."]
+z_index = 3
+material = SubResource("CanvasItemMaterial_unshaded")
+position = Vector2(0, -26)
+emitting = false
+amount = 14
+lifetime = 0.55
+emission_shape = 1
+emission_sphere_radius = 16.0
+direction = Vector2(0, -1)
+spread = 35.0
+gravity = Vector2(0, -25)
+initial_velocity_min = 12.0
+initial_velocity_max = 32.0
+scale_amount_min = 1.5
+scale_amount_max = 2.5
+color = Color(0.65, 0.45, 1.0, 0.9)
+
+[node name="FloorRayCast" type="RayCast2D" parent="."]
+position = Vector2(0, -2)
+target_position = Vector2(0, 128)
+collision_mask = 1

@@ -1,0 +1,54 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/lantern_wraith.gd" id="1_wraith"]
+[ext_resource type="Texture2D" path="res://art/light_radial.png" id="2_light"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 9.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hurtbox"]
+radius = 13.0
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[node name="LanternWraith" type="CharacterBody2D"]
+z_index = 2
+collision_layer = 4
+collision_mask = 1
+motion_mode = 1
+script = ExtResource("1_wraith")
+enemy_id = "lantern_wraith"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+z_index = 1
+
+[node name="EnemyHurtbox" type="Area2D" parent="."]
+collision_layer = 8
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyHurtbox"]
+shape = SubResource("CircleShape2D_hurtbox")
+
+[node name="LanternLight" type="PointLight2D" parent="."]
+color = Color(0.101961, 0.658824, 0.619608, 1)
+energy = 0.85
+texture = ExtResource("2_light")
+texture_scale = 0.65
+
+[node name="AimLineA" type="Line2D" parent="."]
+visible = false
+z_index = 3
+material = SubResource("CanvasItemMaterial_unshaded")
+width = 1.0
+default_color = Color(0.368627, 0.94902, 0.839216, 0.72)
+
+[node name="AimLineB" type="Line2D" parent="."]
+visible = false
+z_index = 3
+material = SubResource("CanvasItemMaterial_unshaded")
+width = 1.0
+default_color = Color(0.368627, 0.94902, 0.839216, 0.72)

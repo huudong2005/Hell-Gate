@@ -6,6 +6,9 @@ extends Node2D
 ## Zone 4 Arena gates (x >= 1904 until Elite defeated), binds Player torch lighting
 ## to CanvasModulate + RunManager, and spawns gameplay scenes from Marker2Ds when present.
 
+const _MapGenerator := preload("res://scripts/map/map_generator.gd")
+const _BiomeLevelBuilder := preload("res://scripts/map/biome_level_builder.gd")
+
 const PRISON_TILESET_PATH := "res://art/prison_tileset.png"
 const PRISON_PROPS_PATH := "res://art/prison_props.png"
 const LIGHT_RADIAL_PATH := "res://art/light_radial.png"
@@ -43,6 +46,18 @@ var _run_manager: Node = null
 
 
 func _ready() -> void:
+	var rm := _get_run_manager()
+	var use_procedural := (not Engine.is_editor_hint()) and rm != null and int(rm.get("run_state")) == 1
+	if use_procedural:
+		_build_procedural_level(rm)
+		_configure_player_camera_and_torch()
+		_connect_run_manager()
+		_set_arena_gates_state(false, false)
+		var ag := get_node_or_null("ArenaGates") as Node2D
+		if ag != null:
+			ag.visible = false
+		return
+
 	_build_level()
 	if Engine.is_editor_hint():
 		return
@@ -52,6 +67,25 @@ func _ready() -> void:
 	_connect_run_manager()
 	_spawn_gameplay_entities()
 	_set_arena_gates_state(false, true)
+
+
+func _build_procedural_level(rm: Node) -> void:
+	var seed_val := int(rm.get("run_seed"))
+	if seed_val == 0:
+		seed_val = int(Time.get_unix_time_from_system())
+	var prev_sig := ""
+	var sm := get_node_or_null("/root/SaveManager")
+	if sm != null and sm.has_method("get_last_layout_signature"):
+		prev_sig = str(sm.call("get_last_layout_signature"))
+	var layout := _MapGenerator.generate_biome_layout(1, seed_val, prev_sig)
+	if rm.has_method("set_layout_signature"):
+		rm.call("set_layout_signature", str(layout.get("layout_signature", "")))
+
+	var windows_parent := get_node_or_null("BarredWindows") as Node2D
+	var lighting_parent := get_node_or_null("Lighting") as Node2D
+	_BiomeLevelBuilder.build_from_layout(self, layout, bg_layer, props_layer, terrain_layer, player, hud, windows_parent, lighting_parent)
+	# Procedural mode manages its own room doors & boss arena bounds; disable static GD1 Zone 4 trigger
+	set_meta("procedural_active", true)
 
 
 func _exit_tree() -> void:
@@ -64,7 +98,7 @@ func _process(_delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 
-	if player != null and not _arena_locked and not _is_elite_defeated():
+	if not has_meta("procedural_active") and player != null and not _arena_locked and not _is_elite_defeated():
 		if player.global_position.x >= ARENA_TRIGGER_X:
 			_engage_arena()
 

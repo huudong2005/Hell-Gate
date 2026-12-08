@@ -10,10 +10,14 @@ const _GameData := preload("res://scripts/run/game_data.gd")
 const _PlayerBoltScene := preload("res://scenes/combat/PlayerBolt.tscn")
 const _DamageNumberScene := preload("res://scenes/combat/DamageNumber.tscn")
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
+const _PixelfxBurstScene := preload("res://scenes/combat/PixelfxBurst.tscn")
 
 const PLAYER_SHEET_PATH := "res://art/player_sheet.png"
 const SLASH_JSON_PATH := "res://fx/sword-slash.json"
 const SLASH_PNG_PATH := "res://fx/sword-slash.png"
+const HEAVY_CLEAVE_JSON_PATH := "res://fx/heavy-cleave.json"
+const HEAVY_CLEAVE_PNG_PATH := "res://fx/heavy-cleave.png"
+const FIRE_RING_JSON_PATH := "res://fx/fire-ring.json"
 const DAGGER_FX_PATH := "res://art/fx_dagger_slash.png"
 const AXE_FX_PATH := "res://art/fx_axe_cleave.png"
 
@@ -40,6 +44,7 @@ var _config: _PlayerStateMachine.Config = _PlayerStateMachine.Config.new()
 var _state: _PlayerStateMachine.StateSnapshot = _PlayerStateMachine.StateSnapshot.new()
 var _weapon_data: Dictionary = {}
 var _slash_spec: Dictionary = {}
+var _heavy_cleave_spec: Dictionary = {}
 var _slash_anim_name: String = "sword-slash"
 var _was_frozen: bool = false
 var _is_dead: bool = false
@@ -55,9 +60,18 @@ var _shake_duration: float = 0.18
 var _shake_amp: float = 2.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
+# GĐ2 Mutations runtime timers
+var _base_max_run_speed: float = 135.0
+var _post_dodge_kill_timer: float = 0.0
+var _bloodlust_heal_cd: float = 0.0
+var _bloodlust_speed_timer: float = 0.0
+var _retaliation_cd: float = 0.0
+var _retaliation_empower_timer: float = 0.0
+
 
 func _ready() -> void:
 	_rng.randomize()
+	_base_max_run_speed = _config.max_run_speed
 	add_to_group("player")
 	_setup_player_animations()
 	_setup_weapon_fx()
@@ -81,6 +95,13 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Allow KEY_5 shortcut for Hellfire Greatsword when unlocked during PLAYING or TITLE
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_5:
+		if RunManager.run_state == RunManager.RunState.PLAYING or RunManager.run_state == RunManager.RunState.TITLE:
+			if RunManager.select_weapon(4):
+				get_viewport().set_input_as_handled()
+				return
+
 	# In MainTest (RunState.TITLE), RunManager._unhandled_input skips weapon hotkeys;
 	# allow switching weapons in MainTest too for standalone playtesting.
 	if RunManager.run_state != RunManager.RunState.TITLE:
@@ -97,6 +118,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_tick_mutation_timers(delta)
+
 	if _is_dead or RunManager.run_state == RunManager.RunState.GAME_OVER or RunManager.run_state == RunManager.RunState.VICTORY:
 		velocity = Vector2(0.0, velocity.y)
 		if not is_on_floor():
@@ -144,6 +167,8 @@ func get_facing() -> int:
 
 func receive_hit(damage: int, source_pos: Vector2, knockback_speed: float = -1.0) -> bool:
 	if is_invulnerable():
+		if not _is_dead and _state.state == _PlayerStateMachine.State.DODGE and _state.invuln_timer > 0.0:
+			_try_trigger_ashen_retaliation()
 		return false
 	if RunManager.run_state == RunManager.RunState.GAME_OVER or RunManager.run_state == RunManager.RunState.VICTORY:
 		return false
@@ -260,6 +285,18 @@ func _setup_weapon_fx() -> void:
 			atlas.region = Rect2(col * 64, 0, 64, 64)
 			frames.add_frame("axe_cleave", atlas)
 
+	# Add Hellfire Greatsword heavy-cleave pixelfx (208x116, pivot 68,96)
+	_heavy_cleave_spec = _PixelfxLoader.load_spec_from_file(HEAVY_CLEAVE_JSON_PATH)
+	var hc_tex := load(HEAVY_CLEAVE_PNG_PATH) as Texture2D
+	if bool(_heavy_cleave_spec.get("ok", false)) and hc_tex != null:
+		var hc_frames := _PixelfxLoader.build_sprite_frames(_heavy_cleave_spec, hc_tex, "heavy_cleave")
+		if hc_frames != null:
+			frames.add_animation("heavy_cleave")
+			frames.set_animation_speed("heavy_cleave", hc_frames.get_animation_speed("heavy_cleave"))
+			frames.set_animation_loop("heavy_cleave", false)
+			for fi in range(hc_frames.get_frame_count("heavy_cleave")):
+				frames.add_frame("heavy_cleave", hc_frames.get_frame_texture("heavy_cleave", fi), hc_frames.get_frame_duration("heavy_cleave", fi))
+
 	slash_fx_sprite.visible = false
 	if not slash_fx_sprite.animation_finished.is_connected(_on_slash_fx_finished):
 		slash_fx_sprite.animation_finished.connect(_on_slash_fx_finished)
@@ -354,6 +391,10 @@ func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
 		match ev:
 			"dodged":
 				_spawn_sparks("dust", float(res.next_facing))
+			"dodge_finished":
+				var mut_mods: Dictionary = RunManager.get_mutation_modifiers() if RunManager.has_method("get_mutation_modifiers") else {}
+				if int(mut_mods.get("heal_on_crit_or_post_dodge_kill", 0)) > 0:
+					_post_dodge_kill_timer = 2.0
 			"double_jumped":
 				_spawn_sparks("dust", 0.0)
 			"attack_started":
@@ -437,13 +478,21 @@ func _apply_melee_hit_to_enemy(enemy: Node) -> void:
 			if is_post_dodge:
 				_state.post_dodge_crit_timer = 0.0
 
+	var is_real_enemy := enemy.is_in_group("enemies")
+	var dmg_mult := 1.0 + float(RunManager.get("shop_damage_bonus_pct")) if RunManager.get("shop_damage_bonus_pct") != null else 1.0
+	if is_real_enemy and _retaliation_empower_timer > 0.0:
+		var mut_mods: Dictionary = RunManager.get_mutation_modifiers() if RunManager.has_method("get_mutation_modifiers") else {}
+		dmg_mult *= float(mut_mods.get("retaliation_dmg_mult", 1.35))
+		_retaliation_empower_timer = 0.0
+	base_dmg = maxi(1, roundi(float(base_dmg) * dmg_mult))
+
 	var knockback_px := float(_active_step_cfg.get("knockback_px", float(_active_step_cfg.get("push", 1.2)) * 10.0))
 	var pop_up_vy := float(_active_step_cfg.get("pop_up_vy", 0.0))
 	var hit_stop := float(_active_step_cfg.get("hit_stop", 0.05))
 	var interrupts_windup := bool(_weapon_data.get("interrupts_windup", false)) or is_finisher
-	var poise_dmg := 1 if (_config.weapon_index == 3 or is_finisher) else 0
+	var poise_dmg := 1 if (_config.weapon_index == 3 or _config.weapon_index == 4 or is_finisher) else 0
 
-	enemy.call("take_hit", {
+	var hit_payload := {
 		"damage": base_dmg,
 		"source_pos": global_position,
 		"knockback_px": knockback_px,
@@ -452,7 +501,19 @@ func _apply_melee_hit_to_enemy(enemy: Node) -> void:
 		"is_crit": is_crit,
 		"interrupts_windup": interrupts_windup,
 		"poise_damage": poise_dmg,
-	})
+	}
+	if float(_active_step_cfg.get("burn_duration", 0.0)) > 0.0:
+		hit_payload["applies_burn"] = true
+		hit_payload["burn_dps"] = float(_active_step_cfg.get("burn_damage_per_sec", 4.0))
+		hit_payload["burn_duration"] = float(_active_step_cfg.get("burn_duration", 3.0))
+		hit_payload["burn_lit_duration"] = float(_active_step_cfg.get("burn_lit_duration", 2.0))
+		hit_payload["burn_lit_dmg_mult"] = float(_active_step_cfg.get("burn_lit_dmg_mult", 1.25))
+
+	var hit_res: Variant = enemy.call("take_hit", hit_payload)
+	if is_real_enemy and hit_res is Dictionary:
+		var killed := bool((hit_res as Dictionary).get("killed", false))
+		if is_crit or (killed and _post_dodge_kill_timer > 0.0):
+			_try_trigger_bloodlust_pact()
 
 	_combo_had_hit = true
 
@@ -476,6 +537,13 @@ func _fire_crossbow_bolt(facing: int) -> void:
 	bolt.global_position = global_position + Vector2(float(facing) * 12.0, -20.0)
 	parent.add_child(bolt)
 	var dmg := int(_active_step_cfg.get("damage", 22))
+	var shop_bonus := float(RunManager.get("shop_damage_bonus_pct")) if RunManager.get("shop_damage_bonus_pct") != null else 0.0
+	var dmg_mult := 1.0 + shop_bonus
+	if _retaliation_empower_timer > 0.0:
+		var mut_mods: Dictionary = RunManager.get_mutation_modifiers() if RunManager.has_method("get_mutation_modifiers") else {}
+		dmg_mult *= float(mut_mods.get("retaliation_dmg_mult", 1.35))
+		_retaliation_empower_timer = 0.0
+	dmg = maxi(1, roundi(float(dmg) * dmg_mult))
 	var spd := float(_weapon_data.get("projectile_speed", 380.0))
 	var rng := float(_weapon_data.get("projectile_range", 360.0))
 	var hstop := float(_active_step_cfg.get("hit_stop", 0.04))
@@ -490,12 +558,80 @@ func _fire_crossbow_bolt(facing: int) -> void:
 func _resolve_enemy_from_node(node: Node) -> Node:
 	if node == null:
 		return null
-	if node.is_in_group("enemies") and node.has_method("take_hit"):
+	if (node.is_in_group("enemies") or node.is_in_group("hittables")) and node.has_method("take_hit"):
 		return node
 	var p := node.get_parent()
-	if p != null and p.is_in_group("enemies") and p.has_method("take_hit"):
+	if p != null and (p.is_in_group("enemies") or p.is_in_group("hittables")) and p.has_method("take_hit"):
 		return p
 	return null
+
+
+func _tick_mutation_timers(delta: float) -> void:
+	_post_dodge_kill_timer = maxf(0.0, _post_dodge_kill_timer - delta)
+	_bloodlust_heal_cd = maxf(0.0, _bloodlust_heal_cd - delta)
+	_bloodlust_speed_timer = maxf(0.0, _bloodlust_speed_timer - delta)
+	_retaliation_cd = maxf(0.0, _retaliation_cd - delta)
+	_retaliation_empower_timer = maxf(0.0, _retaliation_empower_timer - delta)
+
+	if _bloodlust_speed_timer > 0.0:
+		var mut_mods: Dictionary = RunManager.get_mutation_modifiers() if RunManager.has_method("get_mutation_modifiers") else {}
+		_config.max_run_speed = _base_max_run_speed * float(mut_mods.get("move_speed_mult", 1.15))
+	else:
+		_config.max_run_speed = _base_max_run_speed
+
+
+func _try_trigger_bloodlust_pact() -> void:
+	if not RunManager.has_method("get_mutation_modifiers"):
+		return
+	var mut_mods: Dictionary = RunManager.get_mutation_modifiers()
+	var heal_amt := int(mut_mods.get("heal_on_crit_or_post_dodge_kill", 0))
+	if heal_amt <= 0:
+		return
+	_bloodlust_speed_timer = 2.0
+	if _bloodlust_heal_cd <= 0.0:
+		_bloodlust_heal_cd = 1.5
+		if RunManager.has_method("heal_player"):
+			RunManager.call("heal_player", heal_amt)
+		_spawn_sparks("fire", 0.0)
+
+
+func _try_trigger_ashen_retaliation() -> void:
+	if _retaliation_cd > 0.0 or not RunManager.has_method("get_mutation_modifiers"):
+		return
+	var mut_mods: Dictionary = RunManager.get_mutation_modifiers()
+	var nova_dmg := int(mut_mods.get("perfect_dodge_nova_damage", 0))
+	if nova_dmg <= 0:
+		return
+	_retaliation_cd = 3.0
+	_retaliation_empower_timer = 1.5
+	_spawn_sparks("fire", 0.0)
+	var parent := get_parent()
+	if parent != null:
+		var ring_fx := _PixelfxBurstScene.instantiate()
+		ring_fx.global_position = global_position
+		parent.add_child(ring_fx)
+		if ring_fx.has_method("play_fx"):
+			ring_fx.call("play_fx", FIRE_RING_JSON_PATH, 1, 0.55)
+	_trigger_camera_shake(2.4, 0.14)
+	if not is_inside_tree():
+		return
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		var e2d := node as Node2D
+		if e2d != null and global_position.distance_to(e2d.global_position) <= 44.0:
+			if e2d.has_method("take_hit"):
+				e2d.call("take_hit", {
+					"damage": nova_dmg,
+					"source_pos": global_position,
+					"knockback_px": 18.0,
+					"hit_stop": 0.04,
+					"is_crit": false,
+					"interrupts_windup": false,
+					"poise_damage": 0,
+				})
+			if e2d.has_method("apply_stun"):
+				e2d.call("apply_stun", 0.40)
 
 
 func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
@@ -532,6 +668,24 @@ func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
 				slash_fx_sprite.visible = true
 				slash_fx_sprite.frame = 0
 				slash_fx_sprite.play("axe_cleave")
+				return
+		4:
+			# Đại Kiếm Lửa Ngục (Blueprint #1): pixelfx heavy-cleave.json/.png
+			if slash_fx_sprite.sprite_frames != null and slash_fx_sprite.sprite_frames.has_animation("heavy_cleave") and bool(_heavy_cleave_spec.get("ok", false)):
+				slash_fx_sprite.offset = _PixelfxLoader.compute_offset_for_pivot(
+					_heavy_cleave_spec["frame_size"],
+					_heavy_cleave_spec["pivot"],
+					facing,
+					true
+				)
+				slash_fx_sprite.position = Vector2.ZERO
+				slash_fx_sprite.scale = Vector2(0.78, 0.78) if step_idx == 1 else Vector2(0.66, 0.66)
+				slash_fx_sprite.flip_v = (step_idx == 0)
+				slash_fx_sprite.speed_scale = 1.5 if step_idx == 1 else 1.8
+				slash_fx_sprite.modulate = Color.WHITE
+				slash_fx_sprite.visible = true
+				slash_fx_sprite.frame = 0
+				slash_fx_sprite.play("heavy_cleave")
 				return
 
 	# Default / Kiếm Gác Ngục (0): sword-slash pixelfx

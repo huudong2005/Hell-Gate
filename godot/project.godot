@@ -18,7 +18,12 @@ config/icon="res://icon.svg"
 [autoload]
 
 GameData="*res://scripts/run/game_data.gd"
+SaveManager="*res://scripts/save/save_manager.gd"
 RunManager="*res://scripts/run/run_manager.gd"
+
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
 
 [display]
 
@@ -67,6 +72,10 @@ weapon_4={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":0,"physical_keycode":52,"script":null)]
 }
+weapon_5={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":0,"physical_keycode":53,"script":null)]
+}
 weapon_next={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":0,"physical_keycode":81,"script":null), Object(InputEventKey,"device":-1,"keycode":0,"physical_keycode":4194306,"script":null)]
@@ -74,6 +83,14 @@ weapon_next={
 interact={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":0,"physical_keycode":69,"script":null)]
+}
+weapon_prev={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":0,"physical_keycode":82,"script":null)]
+}
+pause={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":0,"physical_keycode":4194305,"script":null)]
 }
 
 [physics]

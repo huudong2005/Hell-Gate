@@ -8,6 +8,8 @@ const PORTAL_SHEET_PATH := "res://art/hell_gate_portal_sheet.png"
 
 @export var interact_radius: float = 44.0
 @export var trigger_on_touch_when_open: bool = true
+@export var gate_mode: String = "AUTO"
+@export var next_biome_scene: String = ""
 
 @onready var gate_sprite: AnimatedSprite2D = $GateSprite
 @onready var portal_light: PointLight2D = $PortalLight
@@ -17,19 +19,26 @@ const PORTAL_SHEET_PATH := "res://art/hell_gate_portal_sheet.png"
 
 var _is_open: bool = false
 var _player_near: bool = false
+var _is_transitioning: bool = false
 
 
 func _ready() -> void:
 	add_to_group("exit_gates")
 	_setup_animations()
-	_sync_gate_state(RunManager.elite_defeated)
+	_sync_gate_state(RunManager.elite_defeated or RunManager.boss_defeated)
 
 	if not RunManager.elite_defeated_changed.is_connected(_on_elite_defeated_changed):
 		RunManager.elite_defeated_changed.connect(_on_elite_defeated_changed)
+	if not RunManager.boss_defeated_changed.is_connected(_on_boss_defeated_changed):
+		RunManager.boss_defeated_changed.connect(_on_boss_defeated_changed)
 	if not RunManager.run_state_changed.is_connected(_on_run_state_changed):
 		RunManager.run_state_changed.connect(_on_run_state_changed)
 	if touch_area != null and not touch_area.body_entered.is_connected(_on_touch_area_body_entered):
 		touch_area.body_entered.connect(_on_touch_area_body_entered)
+
+
+func _on_boss_defeated_changed(defeated: bool) -> void:
+	_sync_gate_state(defeated or RunManager.elite_defeated)
 
 
 func _setup_animations() -> void:
@@ -83,7 +92,10 @@ func _sync_gate_state(unlocked: bool) -> void:
 		portal_light.energy = 1.45 if _is_open else 0.0
 	if prompt_label != null:
 		if _is_open:
-			prompt_label.text = _GameData.get_copy("exit_prompt", "[E] Bước qua Cổng Thoát Ngục")
+			if gate_mode == "NEXT_BIOME":
+				prompt_label.text = _GameData.get_copy("biome2_exit_prompt", "[E] Bước xuống Hầm Mộ Tro Tàn")
+			else:
+				prompt_label.text = _GameData.get_copy("exit_prompt", "[E] Bước qua Cổng Thoát Ngục")
 		else:
 			prompt_label.text = "Cổng bị phong ấn"
 
@@ -105,13 +117,51 @@ func _process(_delta: float) -> void:
 		prompt_panel.visible = _player_near and RunManager.run_state == RunManager.RunState.PLAYING
 
 
+func _trigger_exit() -> void:
+	if _is_transitioning:
+		return
+
+	var is_next_biome := (gate_mode == "NEXT_BIOME" and not next_biome_scene.is_empty())
+	var suppressed_huds: Array[Node] = []
+	if is_next_biome and is_inside_tree():
+		for h in get_tree().get_nodes_in_group("hud"):
+			if is_instance_valid(h) and h.has_method("_on_biome_changed"):
+				var cb := Callable(h, "_on_biome_changed")
+				if RunManager.biome_changed.is_connected(cb):
+					RunManager.biome_changed.disconnect(cb)
+					suppressed_huds.append(h)
+
+	var ok := RunManager.reach_exit_gate(gate_mode)
+	if not ok:
+		for h in suppressed_huds:
+			if is_instance_valid(h) and h.has_method("_on_biome_changed"):
+				var cb := Callable(h, "_on_biome_changed")
+				if not RunManager.biome_changed.is_connected(cb):
+					RunManager.biome_changed.connect(cb)
+		return
+
+	if is_next_biome and is_inside_tree():
+		_is_transitioning = true
+		for h in get_tree().get_nodes_in_group("hud"):
+			if not is_instance_valid(h):
+				continue
+			var trans := h.get_node_or_null("RootControl/BiomeTransition") as Control
+			if trans != null:
+				trans.visible = false
+			var banner := h.get_node_or_null("RootControl/BannerAnchor/BannerPanel") as Control
+			if banner != null:
+				banner.visible = false
+		RunManager.set_meta("pending_biome_transition", int(RunManager.current_biome))
+		get_tree().call_deferred("change_scene_to_file", next_biome_scene)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _player_near:
 		return
 	if RunManager.run_state != RunManager.RunState.PLAYING:
 		return
 	if InputMap.has_action("interact") and event.is_action_pressed("interact"):
-		RunManager.reach_exit_gate()
+		_trigger_exit()
 		get_viewport().set_input_as_handled()
 
 
@@ -121,4 +171,4 @@ func _on_touch_area_body_entered(body: Node) -> void:
 	if RunManager.run_state != RunManager.RunState.PLAYING:
 		return
 	if body != null and body.is_in_group("player"):
-		RunManager.reach_exit_gate()
+		_trigger_exit()

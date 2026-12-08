@@ -13,6 +13,7 @@ const TORCH_PNG_PATH := "res://fx/torch.png"
 
 @export var brazier_id: String = "brazier_1"
 @export var starts_lit: bool = false
+@export var is_boss_arena: bool = false
 
 @onready var base_sprite: Sprite2D = $BaseSprite
 @onready var flame_sprite: AnimatedSprite2D = $FlameSprite
@@ -27,6 +28,8 @@ var _player_in_interact: bool = false
 
 func _ready() -> void:
 	add_to_group("braziers")
+	if is_boss_arena:
+		add_to_group("boss_arena_braziers")
 	_setup_base_sprite()
 	_setup_flame_fx()
 	if prompt_label != null:
@@ -113,6 +116,15 @@ func interact() -> void:
 	_set_lit(true)
 	RunManager.refill_torch(brazier_id, true)
 	RunManager.set_near_lit_brazier(true)
+	_spawn_relight_sparks()
+
+
+func extinguish() -> void:
+	if not is_lit:
+		return
+	_set_lit(false)
+	_player_in_aura = false
+	_sync_global_brazier_aura()
 	_spawn_relight_sparks()
 
 
