@@ -24,16 +24,16 @@
       "image": "walk.png",
       "row": 0,
       "col_start": 0,
-      "frames": 6,
-      "fps": 10,
+      "frames": 7,
+      "fps": 12,
       "loop": true
     },
     "run": {
       "image": "run.png",
       "row": 0,
       "col_start": 0,
-      "frames": 8,
-      "fps": 12,
+      "frames": 5,
+      "fps": 8,
       "loop": true
     },
     "jump": {
