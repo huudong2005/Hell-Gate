@@ -5,7 +5,9 @@ extends Area2D
 ## and calls RunManager.add_run_cells(cell_value) on collection.
 
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
+const _AtmosphereFxBuilder := preload("res://scripts/art/atmosphere_fx_builder.gd")
 const CELL_ORB_TEX := "res://art/cell_orb.png"
+const FX_COLLECT_BURST_JSON := "res://fx/collect-burst.json"
 
 @export var cell_value: int = 1
 @export var magnet_radius: float = 48.0
@@ -107,6 +109,7 @@ func _collect() -> void:
 		rm.call("add_run_cells", cell_value)
 	var parent := get_parent()
 	if parent != null:
+		_AtmosphereFxBuilder.spawn_burst(parent, FX_COLLECT_BURST_JSON, global_position, 1, 0.45, 5)
 		var fx := _HitSparksScene.instantiate()
 		fx.global_position = global_position
 		parent.add_child(fx)

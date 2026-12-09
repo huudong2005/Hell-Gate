@@ -5,8 +5,10 @@ extends StaticBody2D
 
 signal state_changed(door_id: String, is_locked: bool)
 
+const _AtmosphereFxBuilder := preload("res://scripts/art/atmosphere_fx_builder.gd")
 const PROPS_TEX := "res://art/prison_props.png"
 const RUNE_DOOR_TEX := "res://art/rune_door.png"
+const RUNE_CIRCLE_JSON := "res://fx/rune-circle.json"
 
 @export var door_id: String = ""
 @export var lock_mode: String = "RUNE_LOCK" # "RUNE_LOCK" | "COMBAT_LOCK"
@@ -22,6 +24,7 @@ const RUNE_DOOR_TEX := "res://art/rune_door.png"
 
 var _activated_switches: Dictionary = {}
 var _unique_shape: RectangleShape2D = null
+var _rune_circle_fx: AnimatedSprite2D = null
 
 
 func _ready() -> void:
@@ -81,6 +84,14 @@ func _apply_lock_state(locked: bool) -> void:
 		open_visual.visible = not locked
 	if rune_light != null:
 		rune_light.enabled = locked and lock_mode == "RUNE_LOCK"
+	var show_rune_fx := locked and lock_mode == "RUNE_LOCK"
+	if _rune_circle_fx != null and is_instance_valid(_rune_circle_fx):
+		_rune_circle_fx.visible = show_rune_fx
+		if show_rune_fx:
+			if not _rune_circle_fx.is_playing():
+				_rune_circle_fx.play()
+		else:
+			_rune_circle_fx.stop()
 
 
 func _sync_collision_shape() -> void:
@@ -105,6 +116,7 @@ func _build_visuals() -> void:
 	var props_tex := load(PROPS_TEX) as Texture2D
 	var rune_tex := load(RUNE_DOOR_TEX) as Texture2D
 	var is_rune := (lock_mode == "RUNE_LOCK")
+	_ensure_rune_circle_fx(is_rune)
 
 	if closed_visual != null:
 		for ch in closed_visual.get_children():
@@ -161,3 +173,24 @@ func _build_visuals() -> void:
 			spr.texture = atlas
 			spr.position = Vector2(0.0, -80.0)
 			open_visual.add_child(spr)
+
+
+func _ensure_rune_circle_fx(is_rune: bool) -> void:
+	if not is_rune:
+		if _rune_circle_fx != null and is_instance_valid(_rune_circle_fx):
+			_rune_circle_fx.visible = false
+			_rune_circle_fx.stop()
+		return
+	if _rune_circle_fx != null and is_instance_valid(_rune_circle_fx):
+		return
+	_rune_circle_fx = _AtmosphereFxBuilder.create_fx_sprite(RUNE_CIRCLE_JSON, {
+		"scale": 0.56,
+		"z_index": 2,
+		"unshaded": true,
+		"modulate": Color(0.55, 1.0, 0.90, 0.90),
+		"autoplay": false,
+	})
+	if _rune_circle_fx != null:
+		_rune_circle_fx.name = "RuneCircleFx"
+		_rune_circle_fx.position = Vector2(0.0, -24.0)
+		add_child(_rune_circle_fx)

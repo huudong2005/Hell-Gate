@@ -39,8 +39,8 @@
 ## 4. Lời dẫn khi bước vào Biome 1: "Ngục Tối"
 
 - **Tiêu đề khu vực:** `NGỤC TỐI` *(phụ đề tùy chọn: `THE FORSAKEN GAOL`)*
-- **Lời dẫn chính (2 câu — khuyên dùng):**
-  > *Không còn kẻ nào sống sót dưới đáy ngục này—ngoại trừ lời nguyền trong máu ngươi. Giữ ngọn đuốc cháy nếu muốn bước tới cánh cổng.*
+- **Lời dẫn chính (2 câu — khuyên dùng, `biome1_intro`):**
+  > *Không còn ai sống sót dưới đáy ngục, ngoại trừ lời nguyền đang chảy trong huyết quản. Giữ ngọn đuốc sáng để tìm lối thoát.*
 - **Phương án rút gọn (1 câu — nếu banner HUD hẹp):**
   > *Giữ lửa trên tay, kẻ gác ngục cuối cùng—bóng tối dưới đáy ngục chỉ chực nuốt chửng ngươi.*
 

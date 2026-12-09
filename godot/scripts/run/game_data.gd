@@ -421,7 +421,7 @@ const COPY: Dictionary = {
 	"title_cta": "BƯỚC VÀO NGỤC",
 	"biome1_title": "NGỤC TỐI",
 	"biome1_subtitle": "THE FORSAKEN GAOL",
-	"biome1_intro": "Không còn kẻ nào sống sót dưới đáy ngục này—ngoại trừ lời nguyền trong máu ngươi. Giữ ngọn đuốc cháy nếu muốn bước tới cánh cổng.",
+	"biome1_intro": "Không còn ai sống sót dưới đáy ngục, ngoại trừ lời nguyền đang chảy trong huyết quản. Giữ ngọn đuốc sáng để tìm lối thoát.",
 	"biome1_intro_short": "Giữ lửa trên tay, kẻ gác ngục cuối cùng—bóng tối dưới đáy ngục chỉ chực nuốt chửng ngươi.",
 	"death_title": "ÁNH LỬA ĐÃ TẮT",
 	"death_subtitle": "FALLEN IN THE DARK",

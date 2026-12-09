@@ -6,6 +6,7 @@ extends RefCounted
 
 const _MapGenerator := preload("res://scripts/map/map_generator.gd")
 const _RoomRuntimeController := preload("res://scripts/map/room_runtime_controller.gd")
+const _AtmosphereFxBuilder := preload("res://scripts/art/atmosphere_fx_builder.gd")
 
 const PRISON_TILESET_PATH := "res://art/prison_tileset.png"
 const CATACOMBS_TILESET_PATH := "res://art/catacombs_tileset.png"
@@ -88,6 +89,8 @@ static func build_from_layout(
 
 	if windows_parent != null and lighting_parent != null:
 		_rebuild_windows_and_godrays(layout, windows_parent, lighting_parent, biome_id)
+
+	_AtmosphereFxBuilder.build_biome_atmosphere(level_root, layout, biome_id)
 
 	var spawns: Dictionary = layout.get("spawns", {})
 	if player != null:

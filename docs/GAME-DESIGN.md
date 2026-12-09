@@ -885,4 +885,112 @@ Mỗi Biome có **1 Phòng Shop an toàn** (có sẵn `1` Đài Lửa miễn ph�
    - `test_gd1_seams.gd` (dòng 91) đang assert cứng `w0.get("damages", []) == [14, 16, 26]` → khi `gameplay` áp dụng chuỗi 6 đòn vào `game_data.gd`, cần cập nhật assertion này sang `[14, 15, 17, 19, 22, 28]` (và `combo_count == 6`).
    - `player.gd` (`_resolve_attack_anim_name`, dòng 929) hiện chỉ map `["combo1", "combo2", "combo3"]` → cần mở rộng sang `["combo1", "combo2", "combo3", "combo4", "combo5", "combo6"]`, **với fallback an toàn** về `combo3` / `combo1` nếu `SpriteFrames` chưa có frame `combo4..6` để `test_gd3_gameplay.gd` (dòng 260, 309, 314–316) không fail trước khi `designer` vẽ xong `combo4..6`.
 
+---
+
+## 24. GĐ4 — Dark Fantasy Art Bible & Atmosphere
+
+> **Phạm vi & Ràng buộc GĐ4:** Mục này chốt **Art Bible Dark Fantasy** và **bản đồ không khí / VFX** cho toàn bộ 3 biome, đồng bộ trực tiếp với tạo hình hiệp sĩ áo choàng đỏ (`godot/art/knight/idle.png`, `knight_red_cape.json`). **Tuyệt đối KHÔNG thay đổi** luật chơi, số liệu cân bằng (`HP`, sát thương, tốc độ, cooldown, Poise, kinh tế Cells), độ khó, số vũ khí (`5` vũ khí), không thêm biome hay quái mới. Các mục §1–§23 trước đó được giữ nguyên lịch sử.
+
+### 24.1. Quy tắc Chung Dark Fantasy (Đồng bộ `knight_red_cape`)
+
+Tham chiếu trực tiếp từ sprite chuẩn nhân vật chính (`knight_red_cape`, canvas `104×64`, pivot `(52, 59)`, offset `(0, -27)`):
+- **Ngôn ngữ hình thể & chất liệu chủ đạo:** Giáp sắt tối ánh tím-xám (`#13131B` → `#282A38` → `#4F5568` → highlight thép `#8E98AB`), tỷ lệ sắc nét, chân bọc giáp thanh gọn, áo choàng vải dày rách tà đỏ thẫm (`#360A15` → `#5C1324` → `#8A2036`), cùng đèn/đuốc hông tỏa ánh cam vàng ấm (`#FFB84D` / `#FF7A1A`).
+- **4 Quy tắc Bắt buộc trên Toàn Game:**
+  1. **Nền tối lạnh có chiều sâu (Anti-Flatness):** Mọi phòng chơi đều dựng đủ `3` lớp chiều sâu (`Far Parallax` mờ sương → `Mid Parallax` kiến trúc trụ/vòm/xích → `Tileset + Props` tiền cảnh), thêm gradient tối dần ở rìa trần/vực. Không để mảng tường phẳng trơn hoặc khoảng nền trống kéo dài.
+  2. **Tách Silhouette bằng Rim Light & Colored Outline:**
+     - Tuyệt đối không dùng đen kịt `#000000` làm viền hay đổ bóng; dùng colored dark outline theo tông từng biome (`#0D1219` B1, `#120F1A` B2, `#100914` B3).
+     - Nhân vật chính và toàn bộ `15` quái/boss phải có **rim light mỏng `1 px`** ở đỉnh đầu, cầu vai, mũi vũ khí hoặc sống lưng để tách rõ silhouette khỏi tường nền tối.
+  3. **Ánh sáng Đuốc Ấm Làm Điểm Neo Thị Giác:** Đèn lồng/đuốc của nhân vật, Đài Lửa và nến cháy luôn giữ tông vàng-cam ấm **`#FFB84D`** (lõi sáng) / **`#FF7A1A`** (quầng lửa) làm điểm neo dẫn mắt giữa màn sương mù lạnh của cả 3 biome.
+  4. **Cấm Màu Neon Chói Lạc Tông:** Mọi yếu tố phát sáng (rêu sáng `#4BE3B0`, lửa ma trơi `#5CE1E6`, dung nham `#FF9A2E`) phải giữ sắc độ Dark Fantasy dịu mắt, có chuyển nấc tối dần ra rìa; không dùng màu RGB bão hòa `100%` kiểu sci-fi/cyberpunk.
+
+---
+
+### 24.2. Bảng màu & Không khí 3 Biome (Palette & Atmosphere)
+
+| Thành phần màu | Biome 1 — Ngục Tối (*The Sunken Prison*) | Biome 2 — Hầm Mộ Tro Tàn (*The Ashen Catacombs*) | Biome 3 — Thánh Điện Lò Ngục (*The Infernal Sanctum*) |
+|---|---|---|---|
+| **Sâu tối / Vực (`Abyss`)** | `#0D1117` | `#100E16` | `#0A070D` |
+| **Tường & Đá chính (`Mid → Lit`)** | **`#1B222C` – `#3A4656`** *(viền sáng đá `#4B596D`)* | **`#1C1924` – `#463E52`** *(tím-xám cổ mộ)* | **`#140E18` – `#322338`** *(hắc diện thạch đen-tím, cạnh đá `#493452`)* |
+| **Chất liệu đặc trưng** | Rêu tối **`#1E3A2F`**; rêu phát sáng lục-ngọc dịu **`#4BE3B0`** | Tro lạnh **`#7C7685`**; xương vàng cũ **`#C7BBA4`** *(bóng `#7A705E`)* | Khe dung nham / than hồng **`#C93B1E` – `#FF9A2E`** *(lõi nóng `#FFD180`)* |
+| **Ánh sáng phụ & Sương mù** | Sương mù lạnh **`#6B8299`**; tia sáng chấn song dịu | Lửa ma trơi / hồn ma ngọc lam **`#5CE1E6`** *(trầm `#2A8B94`)* | Sương tro nóng `#3B232B`; vòng rune & tàn lửa bay `#FF9A2E` |
+| **Ánh sáng neo thị giác (Đuốc)** | **`#FFB84D`** / **`#FF7A1A`** | **`#FFB84D`** / **`#FF7A1A`** | **`#FFB84D`** / **`#FF7A1A`** |
+| **Outline tối chuẩn** | `#0D1219` | `#120F1A` | `#100914` |
+
+#### Định hướng Không khí từng Biome
+1. **Biome 1 — Ngục Tối (*The Sunken Prison*):** Không khí nhà tù đá ngầm ẩm thấp, lạnh lẽo và mục ruỗng. Tường đá xanh-xám rỉ nước, xen song sắt gỉ, xiềng xích gắn tường, rêu ẩm phủ chân cột, rêu phát sáng `#4BE3B0` mọc thành cụm nhỏ ở khe ẩm, vũng nước dưới sàn phản chiếu ánh đuốc `#FFB84D` và ánh rêu dịu, sương mù `#6B8299` trôi sát mặt sàn, xương tù nhân rải ở góc khuất.
+2. **Biome 2 — Hầm Mộ Tro Tàn (*The Ashen Catacombs*):** Không khí cổ mộ sâu thẳm u ám, tĩnh mịch và đầy hài cốt. Tông tím-xám `#1C1924`–`#463E52` phủ bụi tro `#7C7685`, hốc tường đặt hài cốt và bình tro cốt, bia đá nứt nghiêng, mạng nhện dày chằng chịt ở góc vòm, nến tàn chảy sáp xen cụm lửa ma trơi `#5CE1E6`, tro lạnh bay lơ lửng cùng bóng dơi/hồn ma nhỏ ở lớp hậu cảnh.
+3. **Biome 3 — Thánh Điện Lò Ngục (*The Infernal Sanctum*):** Không khí thánh đường hắc ám cận kề Địa Ngục, áp bức và nóng rực tương phản cực mạnh. Đá hắc diện thạch đen-tím sắc cạnh `#140E18`–`#322338` nứt toác để lộ các khe dung nham và than hồng `#C93B1E`–`#FF9A2E`, dây xích sắt khổng lồ treo từ trần vòm, cột đá nứt ám vết cháy xém, tàn lửa bay lên trong lớp sương tro nóng, vòng rune cổ phát sáng dẫn tới **Cổng Địa Ngục**.
+
+---
+
+### 24.3. Danh sách Props từng Biome (Cho Tileset & Prop Sheet `16×16` / `32×32`)
+
+*(Toàn bộ props đặt ở lớp trang trí trước/sau sàn & tường — không làm thay đổi hitbox nền, bục 1-way hay vị trí gameplay đã chốt).*
+
+| Biome | Danh sách Props bắt buộc (`tileset` / `prop_sheet`) | Quy chuẩn vẽ & vị trí đặt |
+|---|---|---|
+| **Biome 1: Ngục Tối** | 1. **Rong rêu tối (`#1E3A2F`)** bám chân tường & mép bục<br>2. **Rêu phát sáng lục-ngọc dịu (`#4BE3B0`)** cụm nhỏ ở khe đá ẩm<br>3. **Dây leo rủ từ trần** (`2`–`3` biến thể dài `16–40 px`)<br>4. **Vết nứt đá** trên tường nền & sàn<br>5. **Mạng nhện góc tường / góc trần** (`16×16` & `32×32`)<br>6. **Vũng nước phản chiếu** trên sàn phẳng (bắt ánh rêu/đuốc)<br>7. **Đống xương / sọ tù nhân** ở góc xà lim<br>8. **Gạch vỡ rải sàn** & **song sắt / xiềng tường gỉ** | Đặt xen kẽ mỗi `3–6 tiles` để phá lặp gạch; vũng nước kết hợp `water/drip` + `water/ripples`; rêu sáng chỉ phát sáng nhẹ, không át ánh Đuốc Player |
+| **Biome 2: Hầm Mộ Tro Tàn** | 1. **Bình tro cốt** (nguyên & vỡ đổ tro `#7C7685`)<br>2. **Nến tàn chảy sáp** (cụm `1–3` cây trên bệ đá/bia)<br>3. **Bia mộ nứt** khắc cổ tự (`24×32`, `16×24`)<br>4. **Mạng nhện dày** phủ vòm cửa & góc cột<br>5. **Gạch vỡ cổ mộ** & mảnh phù điêu sụt lở<br>6. **Đống hài cốt / xương vàng cũ (`#C7BBA4`)** & hốc sọ tường<br>7. **Lư / cụm lửa ma trơi (`#5CE1E6`)** sát quan tài đá | Xương giữ tông vàng ngà cổ `#C7BBA4` (tránh trắng tinh); bia mộ và bình tro đặt dọc hành lang phòng `COMBAT`/`SECRET`; nến gắn `fire/candle` |
+| **Biome 3: Thánh Điện Lò Ngục** | 1. **Xích sắt treo** từ trần (`16×48` / `16×64`, biến thể thẳng & đứt)<br>2. **Khe dung nham / than hồng (`#C93B1E`–`#FF9A2E`)** nứt dọc sàn/tường nền<br>3. **Cột hắc diện vỡ** (`24×48` / `32×64`, lộ cạnh sắc `#493452`)<br>4. **Vết cháy xém ám muội** quanh bệ tường & lưới than (`Ember Grates`)<br>5. **Gạch vỡ hắc diện** & mảnh sắt nung<br>6. **Vòng rune cổ khắc sàn** (trang trí nền khu tế đàn & trước Cổng Địa Ngục) | Cạnh đá hắc diện cắt góc sắc, phản sáng nhẹ từ khe dung nham bên dưới; khe dung nham nền tách biệt rõ rệt với hazard `Ember Grates` để người chơi không nhầm vùng gây sát thương |
+
+---
+
+### 24.4. Định hướng Tạo hình Dark Fantasy cho Toàn bộ 15 Quái & Boss
+
+*(Khớp **100% danh sách 15 quái/boss hiện có** trong game — giữ nguyên kích thước canvas, pivot, collider/hurtbox, chỉ số và AI state machine tại §8, §12, §13, §19, §20. Không thêm quái mới).*
+
+| # | Biome | Tên Quái / Boss (File sheet hiện có) | Canvas | Định hướng Tạo hình Dark Fantasy (Khớp `knight_red_cape`) | Silhouette & Đọc đòn trong bóng tối |
+|---:|---|---|---:|---|---|
+| **1** | **B1** | **Shackled Husk** (*Tù Nhân Xiềng Sắt*)<br>`enemy_shackled_husk` | `48×48` | Xác tù nhân gầy gò lưng gù, quần áo tù rách bươm màu xám tro, còng sắt nặng ở cổ tay nối đoạn xích kéo lê dưới sàn, da tái xanh-xám lạnh | Dáng khom rõ khác dáng thẳng của Player; mắt lóe đỏ `#D92638` + gồng xiềng ra sau khi `WINDUP` |
+| **2** | **B1** | **Nightblood Bat** (*Dơi Huyết Đêm*)<br>`enemy_nightblood_bat` | `32×32` | Dơi ngục tối sải cánh rách sắc nhọn, màng cánh tím-đen pha vệt máu thẫm, tai nhọn dài, nanh trắng sắc | Viền cánh bắt rim lạnh `#6B8299` tách khỏi trần tối; khi `TELEGRAPH` viền cánh & mắt lóe đỏ rõ rệt |
+| **3** | **B1** | **Ashen Cultist** (*Phù Thủy Tro Tàn*)<br>`enemy_ashen_cultist` | `48×48` | Tín đồ mặc áo choàng mũ trùm rách màu chàm-tro phủ bụi, mặt nạ xương/che kín, tay cầm trượng sắt đầu nứt âm ỉ tàn hỏa | Mũ trùm cao + gậy trượng tạo silhouette chữ T/I dễ nhận; quả cầu tàn đỏ-cam tụ ở đầu trượng khi `CAST_WINDUP` |
+| **4** | **B1** | **Faceless Warden** (*Cai Ngục Vô Diện* — **Elite**) <br>`enemy_faceless_warden` | `64×64` | Thân hình đồ sộ, giáp sắt rỉ nặng nề, mặt nạ sắt trơn vô diện có khe hở tối, vai quấn xích sắt lớn, vác đại phủ ngục tối to bản | Lưỡi đại phủ rộng tạo silhouette nặng nề áp đảo; khe mặt nạ & lưỡi rìu lóe đỏ-cam `#FF7A1A` khi `CLEAVE`/`CHARGE`; Cuồng Bạo tỏa tàn lửa |
+| **5** | **B1** | **Malakor** (*Đại Cai Ngục Malakor* — **Boss B1**)<br>`boss_malakor_sheet` | `96×96` | Cai ngục bất tử khổng lồ: mũ giáp sừng gãy, áo choàng da rách tả tơi, ngực hở lộ lồng xương rực than hồng, tay cầm búa xiềng khổng lồ & móc xích | Khối vai rộng + búa xích dài, rim sáng thép/đồng lạnh; pha 2–3 lồng ngực & đầu búa rực `#FF7A1A`/`#C93B1E` cực dễ đọc |
+| **6** | **B2** | **Bone Spearman** (*Bộ Xương Cầm Giáo* — *Crypt Spearman*)<br>`bone_spearman_sheet` | `48×48` | Chiến binh xương vàng cũ (`#C7BBA4`), đội mũ sắt cổ mộ vỡ nửa, khoác mảnh giáp ngực rỉ, cầm trường giáo sắt dài mũi sắc | Mũi giáo vươn dài tách khỏi thân xương mảnh; đầu mũi giáo lóe đỏ + kéo giáo lùi sâu khi `WINDUP` |
+| **7** | **B2** | **Cursed Bell-Bearer** (*Kẻ Đập Chuông Nguyền*)<br>`bell_cursed_sheet` | `64×64` | Gã khổng lồ gù lưng mặc áo tế cổ mộ rách nát phủ tro `#7C7685`, mang **quả chuông đồng nứt khổng lồ** khắc phù văn trên vai/hai tay | Quả chuông đồng xám-xanh rêu kích thước lớn tạo khối tròn đặc trưng ngay cả trong bóng tối; thân chuông rung và lóe sóng ngọc-đỏ khi `BELL_SLAM` |
+| **8** | **B2** | **Lantern Wraith** (*Hồn Ma Lồng Đèn*)<br>`lantern_wraith_sheet` | `48×48` | Bóng ma không chân mặc khâm liệm rách trôi lơ lửng, đầu trùm kín tối sẫm, tay nâng **lồng đèn sắt rèn cháy lửa ma trơi `#5CE1E6`** | Vạt áo liệm xé tà dưới + điểm sáng lồng đèn `#5CE1E6` neo thị giác; lúc tụ bắn kép lồng đèn chớp ngọc-đỏ phát `2` tia ngắm |
+| **9** | **B2** | **Ashen Inquisitor / Judge** (*Thẩm Phán Tro Tàn* — **Elite B2**)<br>`ashen_judge_sheet` | `64×64` | Dáng cao thanh mảnh đầy uy nghi kiểu hiệp sĩ tối: mũ giáp mặt nạ khâu/song sắt, áo choàng dài màu tro-tím xé tà, cầm **lưỡi hái hai đầu / trường liêm cổ mộ** | Đường cong lưỡi hái rộng + áo choàng bay tạo silhouette sắc bén; khi `SHADOW_STEP` tan thành đám tro `#7C7685` rồi lóe tia cảnh báo sau lưng Player |
+| **10** | **B3** | **Cinder Knight** (*Hắc Kỵ Sĩ Xiềng Lửa*)<br>`cinder_knight_sheet` | `48×48` | Kỵ sĩ hắc ám đồng điệu trực tiếp với `knight_red_cape` nhưng tà ác: giáp sắt đen ám muội có khe nóng đỏ, quấn xích sắt, tay cầm **khiên tháp nặng & kiếm răng cưa** | Tư thế thủ khiên mặt trước rõ ràng (mép khiên bắt rim than hồng); khi vỡ thế khiên trong ánh Đuốc, khiên bật mở để lộ thân |
+| **11** | **B3** | **Blood Sigil Acolyte** (*Tế Tư Huyết Ấn*)<br>`blood_acolyte_sheet` | `48×48` | Tư tế mặc lễ bào đỏ thẫm-đen viền vàng xỉn, mũ tế cao nhọn, tay cầm cuốn sách huyết ấn hoặc dao nghi lễ lơ lửng ấn ký đỏ | Mũ nhọn + vòng huyết ấn lơ lửng sau lưng; vẽ tia đỏ mảnh khi `BLOOD_BOLT` và giơ tay tạo vòng rune đỏ dưới chân Player khi `BLOOD_SIGIL` |
+| **12** | **B3** | **Wick Leech Imp** (*Ác Linh Hút Đuốc*)<br>`wick_leech_sheet` | `48×48` | Tiểu quỷ cánh dơi xương xẩu, da đen tím nhăn nheo, miệng rộng nhe nanh, hai tay vuốt dài cháy leo lét màu tím-đỏ hút lửa | Cánh xương xòe rộng + đuôi móc dài; khi hút được Đuốc, quanh thân nổi quầng lửa cam-tím cho người chơi biết hạ nó sẽ hồi `+10%` Đuốc |
+| **13** | **B3** | **Obsidian Goliath** (*Cự Khối Tro Sắt*)<br>`obsidian_goliath_sheet` | `64×64` | Khối người đá hắc diện thạch (`#140E18`–`#322338`) ghép xích sắt nung đỏ `#C93B1E`–`#FF9A2E`, một tay là **tạ xích sắt khổng lồ** | Khối vai bất đối xứng đồ sộ với các khe nứt nham thạch dọc thân; kéo tạ xích sáng rực cam trước khi quăng hoặc giáng xuống |
+| **14** | **B3** | **Obsidian Gatekeeper** (*Kẻ Gác Cổng Hắc Diện* — **Elite B3**)<br>`obsidian_gatekeeper_sheet` | `64×64` | Hộ vệ giáp hắc diện nguyên khối, mũ chiến binh khép kín có cặp sừng ngắn gãy, tay phải cầm **hắc đại đao** bản lớn, tay trái quấn **xích hút sáng** | Dáng đứng vững chãi, đường cắt hắc đại đao dài sắc nét với rim cam-tím; pha `LEAP_SLAM` giơ đao vọt lên cao dễ đọc quỹ đạo rơi |
+| **15** | **B3** | **Vua Nguyền Azrael** (*Azrael, Sovereign of the Hell Gate* — **Boss cuối**)<br>`boss_azrael_sheet` | `96×96` | Chúa tể hắc ám cao lớn vượt trội Player: vương miện gai hắc diện nứt, áo choàng tà rách dài đen-đỏ, giáp ngực chạm khắc rune cổ, **song kiếm huyết hỏa / hắc kiếm dài** | Vương miện gai + đôi cánh áo choàng tà lớn tạo silhouette vương giả uy nghiêm; mắt & khe giáp sáng sắc lạnh tương phản với ánh kiếm đỏ-tím qua 3 pha |
+
+---
+
+### 24.5. Bản đồ Phân bổ 17 Hiệu ứng `pixelfx` GĐ4 (`13` Bối cảnh + `4` Combat)
+
+*(Xuất từ thư viện `tools/pixelfx/src/fx/` bằng `node tools/render.mjs <id> --sheet --no-actor` kèm bảng màu `--opts '{"palette": [...]}'` đồng bộ từng biome — không dùng màu neon chói).*
+
+#### A. 13 Hiệu ứng Bối cảnh & Môi trường (`Ambient / Props / Portals`)
+
+| # | ID `pixelfx` | Vai trò thị giác (Dark Fantasy) | Phân bổ Biome & Sự kiện cụ thể | Gợi ý Recolor Palette (Hex) |
+|---:|---|---|---|---|
+| **1** | `fire/brazier` | Ngọn lửa Đài Lửa cháy ổn định, làm điểm neo ấm trên toàn màn | **Biome 1, 2, 3:** Tại tất cả Đài Lửa (`Brazier`) ở điểm Checkpoint & đấu trường Boss | `#4D1608` → `#C93B1E` → `#FF7A1A` → `#FFB84D` → `#FFE6A3` |
+| **2** | `fire/candle` | Ngọn nến tàn nhỏ lập lòe trên bia mộ & bệ nghỉ | **Biome 2:** Các cụm nến tàn trên bia mộ/tường; **Rest Station** (cạnh Shop/Altar) | `#4D1608` → `#C94B18` → `#FF7A1A` → `#FFB84D` → `#FFF0BD` |
+| **3** | `fire/spirit-flame` | Đốm lửa ma trơi lạnh lập lòe không tỏa nhiệt | **Biome 2:** Trên quan tài đá, bình tro cốt và quanh khu vực *Hồn Ma Lồng Đèn* | `#112D38` → `#206370` → `#2A8B94` → `#5CE1E6` → `#BFF6F7` |
+| **4** | `water/drip` | Giọt nước ngầm rỉ từ trần đá rơi thẳng xuống sàn | **Biome 1:** Dọc trần *Xà Lim*, *Hành Lang Xiềng Xích*, *Sảnh Giam Tầng Sâu* | `#1B222C` → `#3A4656` → `#6B8299` → `#A8C0D6` |
+| **5** | `water/ripples` | Vòng gợn sóng mặt nước phản chiếu khi giọt rơi hoặc Player lướt qua | **Biome 1:** Đặt trùng tọa độ mặt trên các **vũng nước phản chiếu** trên sàn chính | `#1B222C` → `#3A4656` → `#6B8299` → `#9CB8D4` |
+| **6** | `weather/fog` | Lớp sương mù mỏng trôi chậm sát mặt đất tạo chiều sâu | **Biome 1:** Sương lạnh `#6B8299` (alpha thấp)<br>**Biome 2:** Sương tro `#7C7685` | B1: `#1B222C` → `#4A5D70` → `#6B8299`<br>B2: `#1C1924` → `#463E52` → `#7C7685` |
+| **7** | `weather/god-rays` | Chùm sáng xiên qua chấn song hoặc vòm đá đổ nát | **Biome 1:** Qua cửa sổ chấn song<br>**Biome 2:** Qua vòm đá nứt tầng cổ mộ | B1: `#3A4656` → `#6B8299` → `#B8CEE0`<br>B2: `#463E52` → `#7C7685` → `#C7BBA4` |
+| **8** | `weather/fireflies` *(recolored)* | Hạt bụi tro / đốm ma trơi / tàn lửa bay lơ lửng theo gió nhẹ | **Biome 2:** Hạt tro `#7C7685` & đốm hồn `#5CE1E6`<br>**Biome 3:** Tàn lửa bay `#C93B1E`–`#FF9A2E` | B2: `#2A8B94` → `#5CE1E6` → `#C7BBA4`<br>B3: `#C93B1E` → `#FF7A1A` → `#FF9A2E` |
+| **9** | `critters/bat` | Dơi nền bay lượn ở hậu cảnh vòm trần (chỉ trang trí, không hitbox) | **Biome 1 & Biome 2:** Bay thoáng qua ở lớp mid-parallax khi Player tiến vào hành lang tối | `#0D1117` → `#1B222C` → `#3A4656` |
+| **10** | `critters/wisp` | Bóng hồn ma nhỏ trôi dạt xa xa ở lớp hậu cảnh cổ mộ | **Biome 2:** Trôi chậm ở lớp nền sau các phòng *Hầm Mộ Tro Tàn* | `#1C1924` → `#2A8B94` → `#5CE1E6` |
+| **11** | `arcane/portal` | Cổng xoáy thoát màn & **Cổng Địa Ngục** cuối run | **Biome 1 & 2:** Cổng chuyển tầng ánh ngọc dịu<br>**Biome 3 (Exit):** Cổng Địa Ngục xoáy đỏ-cam-vàng | B1/B2: `#1E3A2F` → `#2A8B94` → `#4BE3B0`<br>B3: `#322338` → `#C93B1E` → `#FF9A2E` → `#FFB84D` |
+| **12** | `arcane/rune-circle` | Vòng rune cổ phát sáng trên sàn tế đàn & cửa phong ấn | **Biome 1, 2, 3:** Phòng `RUNE_LOCK`, bệ `MutationAltar` ở Trạm Nghỉ, và sàn Thánh Điện Biome 3 | B1/B2: `#2A8B94` → `#5CE1E6`<br>B3: `#8F2216` → `#C93B1E` → `#FF9A2E` |
+| **13** | `spawn/dissolve-burn` | Hiệu ứng tan rã thành tro / than hồng | **Cả 3 Biome:** Quái thường & Elite tan biến khi chết; tường bí mật `secret_wall_crack` mở lối | `#1C1924` → `#7C7685` → `#C93B1E` → `#FFB84D` |
+
+#### B. 4 Hiệu ứng Combat (`Hit / Crit / Guard / Dark Magic`)
+
+| # | ID `pixelfx` | Vai trò trong Combat | Kích hoạt tại sự kiện game | Gợi ý Recolor Palette (Hex) |
+|---:|---|---|---|---|
+| **14** | `impacts/hit-spark` | Tia lửa va chạm thép/xương rõ trọng lượng mỗi nhát trúng | **Toàn game (Biome 1–3):** Khi đòn đánh của `knight_red_cape` (`Kiếm`, `Song Đao`, `Rìu`, `Đại Kiếm`, `Nỏ`) chạm quái hoặc khi quái đánh trúng Player | `#8A2036` → `#FF7A1A` → `#FFB84D` → `#FFF0BD` |
+| **15** | `impacts/crit-hit` | Lóe xung kích sắc nét báo đòn nặng / chí mạng | **Toàn game (Biome 1–3):** Đòn kết `combo6` của *Kiếm Gác Ngục*, cú chí mạng sau lưng/sau dodge của *Song Đao*, hoặc nhát nặng *Rìu Phán Xử* / *Đại Kiếm Lửa Ngục* phá thế | `#C93B1E` → `#FF9A2E` → `#FFB84D` → `#FFFFFF` |
+| **16** | `impacts/shield-block` | Tia lửa + sóng bật ngang báo đòn bị khiên chặn giảm sát thương | **Biome 3:** Khi đòn đánh trực diện chạm thế thủ khiên của *Hắc Kỵ Sĩ Xiềng Lửa* (`Cinder Knight`) ở ngoài vùng sáng Đuốc `50–100%` | `#322338` → `#7C7685` → `#C7BBA4` → `#FF9A2E` |
+| **17** | `shadow/dark-explosion` | Vụ nổ tà thuật / huyết ấn tối đặc trưng của phe nguyền rủa | **Biome 1–3:** Cầu tàn hỏa *Phù Thủy Tro Tàn*, *Huyết Ấn* nổ của *Tế Tư Huyết Ấn* (`Blood Sigil Acolyte`), và chuyển pha của Boss *Malakor* / *Vua Nguyền Azrael* | `#140E18` → `#463E52` → `#8A2036` → `#C93B1E` → `#FF7A1A` |
+
+> **Ghi chú phối hợp với VFX GĐ0–GĐ3 hiện có:** `17` hiệu ứng GĐ4 trên bổ sung hoàn chỉnh cho bộ `8` VFX đã có trong `godot/fx/` (`torch`, `sword-slash`, `heavy-cleave`, `ground-slam`, `fire-ring`, `flame-pillar`, `double-slash`, `scythe-reap`), giữ nguyên toàn bộ timing `windup` / `hit-stop` / `recovery` đang chạy ổn định trong gameplay.
+
+
 

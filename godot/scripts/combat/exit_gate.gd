@@ -5,8 +5,10 @@ extends Node2D
 
 const _GameData := preload("res://scripts/run/game_data.gd")
 const _SpriteSheetLoader := preload("res://scripts/art/sprite_sheet_loader.gd")
+const _AtmosphereFxBuilder := preload("res://scripts/art/atmosphere_fx_builder.gd")
 const PORTAL_SHEET_PATH := "res://art/hell_gate_portal_sheet.png"
 const FINAL_GATE_JSON_PATH := "res://art/hell_gate_final_sheet.json"
+const PORTAL_FX_JSON := "res://fx/portal.json"
 
 @export var interact_radius: float = 44.0
 @export var trigger_on_touch_when_open: bool = true
@@ -24,11 +26,13 @@ const FINAL_GATE_JSON_PATH := "res://art/hell_gate_final_sheet.json"
 var _is_open: bool = false
 var _player_near: bool = false
 var _is_transitioning: bool = false
+var _portal_fx: AnimatedSprite2D = null
 
 
 func _ready() -> void:
 	add_to_group("exit_gates")
 	_setup_animations()
+	_ensure_portal_fx()
 	_sync_gate_state(_is_gate_unlocked_in_run())
 
 	if not RunManager.elite_defeated_changed.is_connected(_on_elite_defeated_changed):
@@ -97,10 +101,35 @@ func _on_run_state_changed(new_state: int, _prev_state: int) -> void:
 		_sync_gate_state(_is_gate_unlocked_in_run())
 
 
+func _ensure_portal_fx() -> void:
+	if _portal_fx != null and is_instance_valid(_portal_fx):
+		return
+	var fx_scale := 0.85 if use_final_gate_art else 0.62
+	var fx_color := Color(1.0, 0.50, 0.28, 0.92) if use_final_gate_art else Color(0.48, 1.0, 0.88, 0.85)
+	_portal_fx = _AtmosphereFxBuilder.create_fx_sprite(PORTAL_FX_JSON, {
+		"scale": fx_scale,
+		"z_index": 1,
+		"unshaded": true,
+		"modulate": fx_color,
+		"autoplay": false,
+	})
+	if _portal_fx != null:
+		_portal_fx.name = "PortalFx"
+		_portal_fx.position = Vector2(0.0, -14.0 if use_final_gate_art else -10.0)
+		add_child(_portal_fx)
+
+
 func _sync_gate_state(unlocked: bool) -> void:
 	_is_open = unlocked
 	if gate_sprite != null and gate_sprite.sprite_frames != null:
 		gate_sprite.play("open" if _is_open else "locked")
+	if _portal_fx != null and is_instance_valid(_portal_fx):
+		_portal_fx.visible = _is_open
+		if _is_open:
+			if not _portal_fx.is_playing():
+				_portal_fx.play()
+		else:
+			_portal_fx.stop()
 	if portal_light != null:
 		portal_light.enabled = _is_open
 		portal_light.energy = 1.45 if _is_open else 0.0

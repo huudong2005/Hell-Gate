@@ -1,0 +1,375 @@
+{
+  "sheet": "res://art/dark_fantasy_props.png",
+  "sheet_size": [
+    256,
+    96
+  ],
+  "cell_size": [
+    32,
+    32
+  ],
+  "cols": 8,
+  "rows": 3,
+  "biomes": {
+    "1": {
+      "name": "The Sunken Prison",
+      "row": 0,
+      "props": [
+        {
+          "id": "b1_wall_moss",
+          "col": 0,
+          "row": 0,
+          "region": [
+            0,
+            0,
+            32,
+            32
+          ],
+          "anchor": "wall",
+          "z_layer": "bg_decor",
+          "description": "Damp dark moss patch on prison stone wall"
+        },
+        {
+          "id": "b1_ceiling_vines",
+          "col": 1,
+          "row": 0,
+          "region": [
+            32,
+            0,
+            32,
+            32
+          ],
+          "anchor": "ceiling",
+          "z_layer": "bg_decor",
+          "description": "Hanging damp vines from ceiling"
+        },
+        {
+          "id": "b1_wall_crack",
+          "col": 2,
+          "row": 0,
+          "region": [
+            64,
+            0,
+            32,
+            32
+          ],
+          "anchor": "wall",
+          "z_layer": "bg_decor",
+          "description": "Large fractured stone wall crack"
+        },
+        {
+          "id": "b1_cobweb_corner",
+          "col": 3,
+          "row": 0,
+          "region": [
+            96,
+            0,
+            32,
+            32
+          ],
+          "anchor": "ceiling_corner",
+          "z_layer": "bg_decor",
+          "description": "Corner cobweb under ceiling arch"
+        },
+        {
+          "id": "b1_water_puddle",
+          "col": 4,
+          "row": 0,
+          "region": [
+            128,
+            0,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "description": "Reflective cold water puddle on prison floor"
+        },
+        {
+          "id": "b1_prisoner_bones",
+          "col": 5,
+          "row": 0,
+          "region": [
+            160,
+            0,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "description": "Prisoner skull, bones, and broken shackle"
+        },
+        {
+          "id": "b1_floor_rubble",
+          "col": 6,
+          "row": 0,
+          "region": [
+            192,
+            0,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "description": "Scattered broken stone bricks on floor"
+        },
+        {
+          "id": "b1_glowing_moss",
+          "col": 7,
+          "row": 0,
+          "region": [
+            224,
+            0,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "emissive_hex": "#4BE3B0",
+          "description": "Soft glowing jade-emerald moss cluster"
+        }
+      ]
+    },
+    "2": {
+      "name": "The Ashen Catacombs",
+      "row": 1,
+      "props": [
+        {
+          "id": "b2_cracked_urn",
+          "col": 0,
+          "row": 1,
+          "region": [
+            0,
+            32,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "description": "Cracked funerary urn spilling cold ash"
+        },
+        {
+          "id": "b2_melted_candles",
+          "col": 1,
+          "row": 1,
+          "region": [
+            32,
+            32,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "emissive_hex": "#FFB84D",
+          "description": "Cluster of melted wax candles with warm flames"
+        },
+        {
+          "id": "b2_cracked_tombstone",
+          "col": 2,
+          "row": 1,
+          "region": [
+            64,
+            32,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "description": "Ancient cracked tombstone dusted with ash"
+        },
+        {
+          "id": "b2_thick_cobweb",
+          "col": 3,
+          "row": 1,
+          "region": [
+            96,
+            32,
+            32,
+            32
+          ],
+          "anchor": "ceiling_corner",
+          "z_layer": "bg_decor",
+          "description": "Thick dusty cobweb for catacomb corners"
+        },
+        {
+          "id": "b2_crypt_rubble",
+          "col": 4,
+          "row": 1,
+          "region": [
+            128,
+            32,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "description": "Broken crypt stone blocks and relief shards"
+        },
+        {
+          "id": "b2_bone_pile",
+          "col": 5,
+          "row": 1,
+          "region": [
+            160,
+            32,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "description": "Ossuary mound of aged yellow skulls and bones"
+        },
+        {
+          "id": "b2_rusted_chain",
+          "col": 6,
+          "row": 1,
+          "region": [
+            192,
+            32,
+            32,
+            32
+          ],
+          "anchor": "ceiling",
+          "z_layer": "bg_decor",
+          "description": "Short rusted hanging chain from ceiling"
+        },
+        {
+          "id": "b2_ash_crack",
+          "col": 7,
+          "row": 1,
+          "region": [
+            224,
+            32,
+            32,
+            32
+          ],
+          "anchor": "wall",
+          "z_layer": "bg_decor",
+          "description": "Ancient wall fissure dusted with cold ash"
+        }
+      ]
+    },
+    "3": {
+      "name": "The Infernal Sanctum",
+      "row": 2,
+      "props": [
+        {
+          "id": "b3_hanging_chain",
+          "col": 0,
+          "row": 2,
+          "region": [
+            0,
+            64,
+            32,
+            32
+          ],
+          "anchor": "ceiling",
+          "z_layer": "bg_decor",
+          "description": "Heavy forged iron chain hanging from sanctum ceiling"
+        },
+        {
+          "id": "b3_lava_fissure",
+          "col": 1,
+          "row": 2,
+          "region": [
+            32,
+            64,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "emissive_hex": "#FF9A2E",
+          "description": "Decorative glowing floor lava fissure (non-hazard)"
+        },
+        {
+          "id": "b3_broken_obsidian_pillar",
+          "col": 2,
+          "row": 2,
+          "region": [
+            64,
+            64,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "bg_decor",
+          "description": "Jagged broken obsidian pillar with glowing fracture"
+        },
+        {
+          "id": "b3_scorch_mark",
+          "col": 3,
+          "row": 2,
+          "region": [
+            96,
+            64,
+            32,
+            32
+          ],
+          "anchor": "wall",
+          "z_layer": "bg_decor",
+          "description": "Soot and scorch blast mark on sanctum wall"
+        },
+        {
+          "id": "b3_obsidian_rubble",
+          "col": 4,
+          "row": 2,
+          "region": [
+            128,
+            64,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "description": "Sharp obsidian shards and heated iron slag"
+        },
+        {
+          "id": "b3_wall_rune_circle",
+          "col": 5,
+          "row": 2,
+          "region": [
+            160,
+            64,
+            32,
+            32
+          ],
+          "anchor": "wall",
+          "z_layer": "bg_decor",
+          "emissive_hex": "#FF9A2E",
+          "description": "Ancient carved infernal rune circle on wall"
+        },
+        {
+          "id": "b3_charred_skull",
+          "col": 6,
+          "row": 2,
+          "region": [
+            192,
+            64,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "emissive_hex": "#FF9A2E",
+          "description": "Charred blackened skull with glowing ember eye sockets"
+        },
+        {
+          "id": "b3_ember_crystals",
+          "col": 7,
+          "row": 2,
+          "region": [
+            224,
+            64,
+            32,
+            32
+          ],
+          "anchor": "floor",
+          "z_layer": "floor_decor",
+          "emissive_hex": "#FF9A2E",
+          "description": "Cluster of glowing ember crystals"
+        }
+      ]
+    }
+  }
+}

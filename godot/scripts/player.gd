@@ -9,6 +9,7 @@ const _CombatTimingData := preload("res://scripts/combat_timing_data.gd")
 const _GameData := preload("res://scripts/run/game_data.gd")
 const _SpriteSheetLoader := preload("res://scripts/art/sprite_sheet_loader.gd")
 const _JuiceEffects := preload("res://scripts/art/juice_effects.gd")
+const _AtmosphereFxBuilder := preload("res://scripts/art/atmosphere_fx_builder.gd")
 const _PlayerBoltScene := preload("res://scenes/combat/PlayerBolt.tscn")
 const _DamageNumberScene := preload("res://scenes/combat/DamageNumber.tscn")
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
@@ -22,6 +23,8 @@ const SLASH_PNG_PATH := "res://fx/sword-slash.png"
 const HEAVY_CLEAVE_JSON_PATH := "res://fx/heavy-cleave.json"
 const HEAVY_CLEAVE_PNG_PATH := "res://fx/heavy-cleave.png"
 const FIRE_RING_JSON_PATH := "res://fx/fire-ring.json"
+const HEAL_FX_JSON_PATH := "res://fx/heal.json"
+const SWORD_COMBO_FX_JSON_PATH := "res://fx/sword-combo.json"
 const DAGGER_FX_PATH := "res://art/fx_dagger_slash.png"
 const AXE_FX_PATH := "res://art/fx_axe_cleave.png"
 
@@ -33,6 +36,7 @@ const AXE_FX_PATH := "res://art/fx_axe_cleave.png"
 
 @onready var visual_pivot: Node2D = $VisualPivot
 @onready var animated_sprite: AnimatedSprite2D = $VisualPivot/AnimatedSprite2D
+@onready var lantern_sprite: Sprite2D = get_node_or_null("VisualPivot/LanternSprite") as Sprite2D
 @onready var cape_trail: Line2D = $VisualPivot/CapeTrail
 @onready var soft_shadow: Sprite2D = $SoftShadow
 @onready var floor_ray: RayCast2D = $FloorRayCast
@@ -463,6 +467,7 @@ func _on_torch_changed(fuel: float, max_fuel: float, tier: int) -> void:
 			elif tier == RunManager.TorchTier.DIM:
 				_play_sfx("torch_low", 0.03)
 	_last_torch_tier = tier
+	_update_lantern_visual()
 	if torch_light == null:
 		return
 	var pct := (fuel / maxf(1.0, max_fuel)) * 100.0
@@ -492,6 +497,9 @@ func _on_biome_changed(biome_id: int) -> void:
 func _on_player_healed(amount: int, _current_hp: int, _max_hp: int) -> void:
 	if amount <= 0 or _is_dead or RunManager.run_state != RunManager.RunState.PLAYING:
 		return
+	var parent := get_parent()
+	if parent != null:
+		_AtmosphereFxBuilder.spawn_burst(parent, HEAL_FX_JSON_PATH, global_position, _state.facing, 0.58, 4, Color(0.90, 1.0, 0.85, 0.92))
 	if not _played_first_heal_recover:
 		_played_first_heal_recover = true
 		play_injured_recover_anim()
@@ -947,6 +955,18 @@ func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
 				slash_fx_sprite.scale = Vector2(1.22, 1.22)
 				slash_fx_sprite.modulate = Color("#ffcf86")
 				slash_fx_sprite.speed_scale = 0.95
+				if _config.weapon_index == 0:
+					var fx_parent := get_parent()
+					if fx_parent != null:
+						_AtmosphereFxBuilder.spawn_burst(
+							fx_parent,
+							SWORD_COMBO_FX_JSON_PATH,
+							global_position + Vector2(dir_x * 20.0, -16.0),
+							facing,
+							0.44,
+							3,
+							Color(1.0, 0.92, 0.78, 0.92)
+						)
 			_:
 				slash_fx_sprite.scale = Vector2(1.0, 1.0)
 				slash_fx_sprite.speed_scale = 1.0
@@ -984,6 +1004,7 @@ func _resolve_attack_anim_name(step_idx: int) -> String:
 
 func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 	animated_sprite.flip_h = _state.facing < 0
+	_update_lantern_visual()
 	var frames := animated_sprite.sprite_frames
 
 	if res.is_frozen:
@@ -1112,6 +1133,30 @@ func _update_juice_timers(delta: float, res: _PlayerStateMachine.StepResult, pre
 		visual_pivot.scale = _visual_squash
 	if cape_trail != null:
 		cape_trail.points = _JuiceEffects.compute_cape_points(_state.facing, velocity, _cape_elapsed)
+	_update_lantern_visual()
+
+
+func _update_lantern_visual() -> void:
+	if lantern_sprite == null:
+		return
+	var dir_x := -1.0 if _state.facing < 0 else 1.0
+	lantern_sprite.flip_h = _state.facing < 0
+	var bob := sin(_cape_elapsed * 6.5) * 0.45
+	lantern_sprite.position = Vector2(-dir_x * 5.0, -13.0 + bob)
+
+	var tier := _last_torch_tier
+	if is_instance_valid(RunManager) and RunManager.has_method("get_torch_tier"):
+		tier = int(RunManager.call("get_torch_tier"))
+
+	var flicker := 1.0 + sin(_cape_elapsed * 13.0) * 0.06 + cos(_cape_elapsed * 21.0) * 0.04
+	match tier:
+		2:
+			lantern_sprite.modulate = Color(1.22 * flicker, 0.90 * flicker, 0.48 * flicker, 1.0)
+		1:
+			var dim_f := 0.92 + sin(_cape_elapsed * 9.0) * 0.06
+			lantern_sprite.modulate = Color(0.84 * dim_f, 0.50 * dim_f, 0.24 * dim_f, 0.90)
+		_:
+			lantern_sprite.modulate = Color(0.24, 0.24, 0.30, 0.72)
 
 
 func _spawn_dodge_afterimage() -> void:

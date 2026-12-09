@@ -48,9 +48,9 @@ visible = false
 z_index = 20
 material = SubResource("CanvasItemMaterial_unshaded")
 offset_left = -48.0
-offset_top = -54.0
+offset_top = 4.0
 offset_right = 48.0
-offset_bottom = -38.0
+offset_bottom = 20.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
 
 [node name="MarginContainer" type="MarginContainer" parent="PromptPanel"]

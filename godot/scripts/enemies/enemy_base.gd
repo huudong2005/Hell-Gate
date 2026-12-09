@@ -7,11 +7,13 @@ extends CharacterBody2D
 
 const _GameData := preload("res://scripts/run/game_data.gd")
 const _SpriteSheetLoader := preload("res://scripts/art/sprite_sheet_loader.gd")
+const _AtmosphereFxBuilder := preload("res://scripts/art/atmosphere_fx_builder.gd")
 const _DamageNumberScene := preload("res://scenes/combat/DamageNumber.tscn")
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
 const _CellPickupScene := preload("res://scenes/items/CellPickup.tscn")
 
 const TORCH_STRONG_RADIUS_PX := 112.0
+const FX_SOUL_RISE_JSON := "res://fx/soul-rise.json"
 
 signal hp_changed(current_hp: int, max_hp: int)
 signal died(enemy_id: String, is_elite: bool)
@@ -246,6 +248,8 @@ func _die(kb_dir: float) -> void:
 		if am != null and am.has_method("play_sfx"):
 			am.call("play_sfx", "enemy_die")
 	_spawn_sparks("death", kb_dir)
+	var soul_scale := 0.90 if (is_elite or is_in_group("bosses")) else 0.60
+	_AtmosphereFxBuilder.spawn_burst(get_parent(), FX_SOUL_RISE_JSON, global_position, int(signf(kb_dir)) if kb_dir != 0.0 else 1, soul_scale, 4, Color(0.85, 0.98, 1.0, 0.90))
 	_spawn_cell_drops()
 	RunManager.register_enemy_killed(enemy_id, is_elite)
 	died.emit(enemy_id, is_elite)

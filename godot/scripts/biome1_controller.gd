@@ -9,6 +9,7 @@ extends Node2D
 const _MapGenerator := preload("res://scripts/map/map_generator.gd")
 const _BiomeLevelBuilder := preload("res://scripts/map/biome_level_builder.gd")
 const _DebugBiomeBridge := preload("res://scripts/debug/debug_biome_bridge.gd")
+const _AtmosphereFxBuilder := preload("res://scripts/art/atmosphere_fx_builder.gd")
 
 const PRISON_TILESET_PATH := "res://art/prison_tileset.png"
 const PRISON_PROPS_PATH := "res://art/prison_props.png"
@@ -66,6 +67,8 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 
+	_AtmosphereFxBuilder.build_biome_atmosphere(self, _build_static_atmosphere_layout(), 1)
+
 	_ensure_run_started_if_direct()
 	_configure_player_camera_and_torch()
 	_connect_run_manager()
@@ -100,6 +103,42 @@ func _build_procedural_level(rm: Node) -> void:
 	_BiomeLevelBuilder.build_from_layout(self, _generated_layout, bg_layer, props_layer, terrain_layer, player, hud, windows_parent, lighting_parent)
 	# Procedural mode manages its own room doors & boss arena bounds; disable static GD1 Zone 4 trigger
 	set_meta("procedural_active", true)
+
+
+func _build_static_atmosphere_layout() -> Dictionary:
+	return {
+		"seed": 1001,
+		"biome_id": 1,
+		"rooms": [
+			{"room_type_name": "START", "tile_rect": Rect2i(1, 0, 26, 20)},
+			{"room_type_name": "COMBAT", "tile_rect": Rect2i(28, 0, 48, 20)},
+			{"room_type_name": "COMBAT", "tile_rect": Rect2i(78, 0, 36, 20)},
+			{"room_type_name": "ELITE", "tile_rect": Rect2i(117, 0, 30, 20)},
+			{"room_type_name": "EXIT", "tile_rect": Rect2i(148, 0, 11, 20)},
+		],
+		"floor_spans": [
+			{"col_start": 1, "col_end": 79, "row": 16},
+			{"col_start": 80, "col_end": 107, "row": 17},
+			{"col_start": 108, "col_end": 158, "row": 16},
+		],
+		"windows": [
+			Vector2i(10, 7),
+			Vector2i(39, 7),
+			Vector2i(59, 7),
+			Vector2i(84, 7),
+			Vector2i(102, 7),
+			Vector2i(132, 7),
+		],
+		"spawns": {
+			"player_spawn": Vector2(80.0, 256.0),
+			"exit_gate": Vector2(2480.0, 256.0),
+			"braziers": [
+				{"pos": Vector2(240.0, 256.0)},
+				{"pos": Vector2(1120.0, 256.0)},
+				{"pos": Vector2(1824.0, 256.0)},
+			],
+		},
+	}
 
 
 func get_generated_layout() -> Dictionary:

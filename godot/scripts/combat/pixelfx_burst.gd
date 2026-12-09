@@ -4,23 +4,26 @@ extends AnimatedSprite2D
 ## Caches parsed SpriteFrames & pivot metadata by json_path for zero-hitch playback.
 
 const _PixelfxLoader := preload("res://scripts/pixelfx_loader.gd")
-
-static var _spec_cache: Dictionary = {}
-static var _frames_cache: Dictionary = {}
+const _AtmosphereFxBuilder := preload("res://scripts/art/atmosphere_fx_builder.gd")
 
 
 func play_fx(json_path: String, facing: int = 1, scale_factor: float = 1.0) -> void:
-	var spec := _get_or_load_spec(json_path)
-	if not bool(spec.get("ok", false)):
+	var entry := _AtmosphereFxBuilder.get_cached_fx(json_path)
+	if not bool(entry.get("ok", false)):
 		queue_free()
 		return
-	var frames: SpriteFrames = _frames_cache.get(json_path, null)
-	if frames == null:
+	var spec: Dictionary = entry.get("spec", {})
+	var frames: SpriteFrames = entry.get("frames", null)
+	if frames == null or not bool(spec.get("ok", false)):
 		queue_free()
 		return
 
+	var anim_name := str(entry.get("anim_name", spec.get("anim_name", "default")))
+	if frames.get_animation_loop(anim_name):
+		frames = frames.duplicate(false) as SpriteFrames
+		frames.set_animation_loop(anim_name, false)
+
 	sprite_frames = frames
-	var anim_name := str(spec.get("anim_name", "default"))
 	centered = true
 	flip_h = facing < 0
 	scale = Vector2(scale_factor, scale_factor)
@@ -33,28 +36,6 @@ func play_fx(json_path: String, facing: int = 1, scale_factor: float = 1.0) -> v
 	if not animation_finished.is_connected(_on_finished):
 		animation_finished.connect(_on_finished)
 	play(anim_name)
-
-
-static func _get_or_load_spec(json_path: String) -> Dictionary:
-	if _spec_cache.has(json_path) and _frames_cache.has(json_path):
-		return _spec_cache[json_path]
-
-	var spec := _PixelfxLoader.load_spec_from_file(json_path)
-	if not bool(spec.get("ok", false)):
-		return spec
-	var img_name := str(spec.get("image", ""))
-	var tex_path := json_path.get_base_dir().path_join(img_name)
-	var tex := load(tex_path) as Texture2D
-	if tex == null:
-		return {"ok": false, "error": "Texture not found: %s" % tex_path}
-	var frames := _PixelfxLoader.build_sprite_frames(spec, tex, str(spec.get("anim_name", "default")))
-	if frames == null:
-		return {"ok": false, "error": "Failed to build SpriteFrames."}
-	frames.set_animation_loop(str(spec.get("anim_name", "default")), false)
-
-	_spec_cache[json_path] = spec
-	_frames_cache[json_path] = frames
-	return spec
 
 
 func _on_finished() -> void:

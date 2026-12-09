@@ -97,9 +97,21 @@ func _process(_delta: float) -> void:
 	_player_in_interact = dist <= _GameData.BRAZIER_INTERACT_RADIUS
 
 	if prompt_panel != null:
-		prompt_panel.visible = _player_in_interact and RunManager.run_state == RunManager.RunState.PLAYING
+		prompt_panel.visible = _player_in_interact and RunManager.run_state == RunManager.RunState.PLAYING and not _is_hud_banner_visible()
 
 	_sync_global_brazier_aura()
+
+
+func _is_hud_banner_visible() -> bool:
+	if not is_inside_tree():
+		return false
+	for hud in get_tree().get_nodes_in_group("hud"):
+		if not is_instance_valid(hud) or hud.is_queued_for_deletion():
+			continue
+		var banner := hud.get_node_or_null("RootControl/BannerAnchor/BannerPanel") as CanvasItem
+		if banner != null and banner.visible:
+			return true
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:

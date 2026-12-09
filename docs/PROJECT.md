@@ -15,7 +15,26 @@
 | **Repo Git** | Repo Git riêng tại `D:\Job\web-factory\projects\Hell_Gate\` | Không dùng chung repo web |
 | **Thư viện VFX** | `tools/pixelfx/` (MIT, `pixelfx` v0.3.1, đã clone sẵn) | Xuất PNG + JSON kiểu Aseprite sang `godot/fx/` |
 
-## Trạng thái hiện tại — GĐ3 Hoàn thành (Close-out Headless)
+## Trạng thái hiện tại — GĐ4 Hoàn thành (Close-out Headless)
+
+- **Giai đoạn hoàn thành:** **GĐ4 — Art & Atmosphere Dark Fantasy** *(tiếp sau mốc GĐ1 `gd1` tại `b424adb`, GĐ2 `gd2` tại `18d1a10`, và GĐ3 `gd3` tại `4bb1b2e` / `2686b12`)*.
+- **Nội dung GĐ4 đã triển khai & nghiệm thu:**
+  - **Art Bible Dark Fantasy (`docs/GAME-DESIGN.md §24`):** chuẩn hóa palette, ánh sáng/bóng đổ, rim light tách silhouette và quy tắc không khí cho 3 biome khớp phong cách hiệp sĩ áo choàng đỏ (`knight_red_cape`).
+  - **Môi trường 3 biome vẽ lại (`godot/art/`):**
+    - 3 tileset: `prison_tileset.png`, `catacombs_tileset.png`, `infernal_tileset.png`.
+    - 6 parallax backgrounds: `bg_parallax_far.png`, `bg_parallax_mid.png`, `bg_biome2_far.png`, `bg_biome2_mid.png`, `bg_biome3_far.png`, `bg_biome3_mid.png`.
+    - Props & đạo cụ: vẽ lại `prison_props.png`, bổ sung bộ 24 props trang trí mới `dark_fantasy_props.png` + `dark_fantasy_props.json` (tối ưu chỉ tạo `Sprite2D`, cap theo phòng/biome), và `player_lantern_prop.png`.
+  - **Toàn bộ 15 quái & boss làm lại (`godot/art/`):** đồng bộ phong cách Dark Fantasy khớp hiệp sĩ áo choàng đỏ với rim light tách nền tối, giữ nguyên kích thước sheet & lưới JSON.
+  - **17 hiệu ứng `pixelfx` mới (`godot/fx/`):**
+    - **13 bối cảnh:** `fog`, `god-rays`, `drip`, `spore-burst`, `bat`, `fireflies`, `spirit-flame`, `wisp`, `ghost`, `shadow-tendrils`, `grasping-hands` (nối qua `AtmosphereFxBuilder` với static `SpriteFrames` cache + cap cứng số node mỗi phòng/biome trong `biome_level_builder.gd` & `biome1_controller.gd`), `rune-circle` (`RuneDoor`), `portal` (`ExitGate`).
+    - **4 combat bursts:** `soul-rise` (`enemy_base.gd`), `collect-burst` (`cell_pickup.gd`), `heal` (`player.gd`), `sword-combo` (`player.gd` cho `warden_blade` combo 6), phát qua `PixelfxBurst` & `PixelfxLoader`.
+  - **`Player` & Đèn lồng (`godot/scenes/Player.tscn`, `godot/scripts/player.gd`):** thêm `VisualPivot/LanternSprite` dùng `player_lantern_prop.png`, tự đổi bên theo hướng quay và thay đổi độ sáng theo `torch_tier`.
+  - **Chính tả `biome1_intro` & Chống chồng khung `[E]` Đài Lửa:** chuẩn hóa chính tả `biome1_intro` trong `game_data.gd` & `docs/COPY-GD1.md`; chỉnh vị trí `HUD/BannerPanel` (`HUD.tscn`) và `Brazier/PromptPanel` (`Brazier.tscn`, `brazier.gd`) để không chồng nhau khi banner intro hiển thị.
+- **Nghiệm thu QA GĐ4 ([QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md)):** **PASS KIỂM TRA HEADLESS** — **`1,661/1,661` assertions PASS** qua **12/12 bộ test** (`1,505/1,505` qua 11 bộ GĐ0–GĐ3 + `156/156` trong `test_gd4_atmosphere.gd`), **`4/4` smoke test scene** (`MainMenu`, `Biome1`, `Biome2`, `Biome3`) exit `0`, **`0` lỗi chặn** (chờ anh Đông nghiệm thu thị giác khi chơi GUI thật).
+
+---
+
+## Trạng thái GĐ3 (Đã hoàn thành trước GĐ4)
 
 - **Giai đoạn hoàn thành:** **GĐ3: Biome 3, Nội dung, Art Pass & Debug Mode** *(tiếp sau mốc GĐ1 tag `gd1` tại `b424adb` và mốc GĐ2 tag `gd2` tại `18d1a10`)*.
 - **Nội dung đã triển khai & nghiệm thu:**
@@ -121,21 +140,23 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome2.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome3.tscn
     ```
-- Chạy 11 bộ unit test GĐ0–GĐ3 (kết quả mới nhất: **`1,505/1,505` assertions PASS**, `11/11` bộ test — gồm 21 assertions mới trong `test_gd2_gameplay.gd`, `4/4` smoke test scene exit `0`; mốc tham chiếu chi tiết từng bộ test trước đó tại [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) là `1,402/1,402` trước khi bổ sung combo 6 đòn & vá `COMBAT_LOCK`/`RuneDoor`):
-  - **GĐ0 + GĐ1 (`323/323`):**
+- Chạy 12 bộ unit test GĐ0–GĐ4 (kết quả mới nhất tại [QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md): **`1,661/1,661` assertions PASS**, `12/12` bộ test, `4/4` smoke test scene exit `0`):
+  - **GĐ0 + GĐ1 (`324/324`):**
     - `test_seams.gd` (`74/74 assertions`)
-    - `test_gd1_seams.gd` (`117/117 assertions`)
+    - `test_gd1_seams.gd` (`118/118 assertions`)
     - `test_gd1_frontend.gd` (`80/80 assertions`)
     - `test_gd1_gameplay.gd` (`52/52 assertions`)
-  - **GĐ2 (`500/500`):**
+  - **GĐ2 (`521/521`):**
     - `test_gd2_backend.gd` (`173/173 assertions`)
     - `test_gd2_frontend.gd` (`163/163 assertions`)
-    - `test_gd2_gameplay.gd` (`164/164 assertions`)
-  - **GĐ3 (`579/579`):**
+    - `test_gd2_gameplay.gd` (`185/185 assertions`)
+  - **GĐ3 (`660/660`):**
     - `test_gd3_backend.gd` (`161/161 assertions`)
     - `test_gd3_frontend.gd` (`81/81 assertions`)
-    - `test_gd3_gameplay.gd` (`228/228 assertions`)
+    - `test_gd3_gameplay.gd` (`309/309 assertions`)
     - `test_gd3_audio.gd` (`109/109 assertions`)
+  - **GĐ4 (`156/156`):**
+    - `test_gd4_atmosphere.gd` (`156/156 assertions`)
   ```powershell
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_seams.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd1_seams.gd
@@ -148,6 +169,7 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_frontend.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_gameplay.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_audio.gd
+  & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd4_atmosphere.gd
   ```
 
 ### 3. Build Windows (GĐ3)
@@ -168,7 +190,8 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
 - **Các mốc Tag:**
   - `gd1`: commit `b424adb` (*GĐ1: Vertical Slice Biome 1 Ngục Tối*).
   - `gd2`: commit `18d1a10` (*GĐ2 Close-out: sửa camera/HUD, QA PASS*).
-  - `gd3`: commit close-out GĐ3 trên nhánh `main`.
-- **Tài liệu nghiệm thu:** [docs/QA-REPORT-GD2.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD2.md) (`docs/screenshots/gd2/`) & [docs/QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) (`docs/screenshots/gd3/`).
+  - `gd3`: commit `4bb1b2e` (*GĐ3: Biome 3 Thánh Điện Lò Ngục, Boss Azrael, Art Pass, Audio & Debug Mode*).
+  - `gd4`: commit close-out GĐ4 trên nhánh `main` (*GĐ4: Art & Atmosphere Dark Fantasy*).
+- **Tài liệu nghiệm thu:** [docs/QA-REPORT-GD2.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD2.md) (`docs/screenshots/gd2/`), [docs/QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) (`docs/screenshots/gd3/`) & [docs/QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md).
 - Đã tạo `.gitignore` ở gốc dự án bỏ qua `godot/.godot/`, `godot/android/`, `tools/pixelfx/node_modules/`, `tools/pixelfx/records/`, `builds/`, `godot/builds/`, `*.exe`, `*.pck`, `.env`, `.env.*`, `*.tmp`, `*.log` (không commit secret).
 - Lưu ý trên Windows: nếu Git báo `dubious ownership` do thư mục thuộc `BUILTIN/Administrators`, chạy một lần `git config --global --add safe.directory D:/Job/web-factory/projects/Hell_Gate`. Lưu ý thêm `tools/pixelfx/.git/` vẫn tồn tại từ bản clone gốc.

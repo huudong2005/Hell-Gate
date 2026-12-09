@@ -230,15 +230,11 @@ static func build_sprite_frames(spec: Dictionary, texture: Texture2D, anim_name:
 	return frames
 
 
-static func load_into_animated_sprite(
-	sprite: AnimatedSprite2D,
+static func load_pixelfx_json_with_frames(
 	json_path: String,
 	texture_path: String = "",
 	anim_name: String = ""
 ) -> Dictionary:
-	if sprite == null:
-		return _err("AnimatedSprite2D is null.")
-
 	var spec := load_spec_from_file(json_path)
 	if not bool(spec.get("ok", false)):
 		return spec
@@ -258,6 +254,33 @@ static func load_into_animated_sprite(
 	var frames := build_sprite_frames(spec, texture, target_anim)
 	if frames == null:
 		return _err("Failed to build SpriteFrames.")
+
+	return {
+		"ok": true,
+		"error": "",
+		"spec": spec,
+		"frames": frames,
+		"texture": texture,
+		"anim_name": target_anim,
+	}
+
+
+static func load_into_animated_sprite(
+	sprite: AnimatedSprite2D,
+	json_path: String,
+	texture_path: String = "",
+	anim_name: String = ""
+) -> Dictionary:
+	if sprite == null:
+		return _err("AnimatedSprite2D is null.")
+
+	var loaded := load_pixelfx_json_with_frames(json_path, texture_path, anim_name)
+	if not bool(loaded.get("ok", false)):
+		return loaded
+
+	var spec: Dictionary = loaded["spec"]
+	var frames: SpriteFrames = loaded["frames"]
+	var target_anim: String = str(loaded["anim_name"])
 
 	sprite.sprite_frames = frames
 	sprite.animation = target_anim
