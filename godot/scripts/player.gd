@@ -43,6 +43,11 @@ const PARRY_SUCCESS_COOLDOWN := 0.15
 const EXECUTION_RANGE_PX := 56.0
 const RIPOSTE_RANGE_PX := 64.0
 const WALL_CLIMB_SPEED := 75.0
+const WALL_JUMP_VX := 205.0
+const WALL_JUMP_VY := -342.0
+const LEDGE_GRAB_CANCEL_VX_AWAY := 165.0
+const LEDGE_GRAB_CANCEL_VX_NEUTRAL := 95.0
+const LEDGE_GRAB_CANCEL_VY := -318.0
 const CHARGE_HOLD_START_SEC := 0.14
 
 @export var camera_limit_left: int = 0
@@ -54,7 +59,6 @@ const CHARGE_HOLD_START_SEC := 0.14
 @onready var body_collider: CollisionShape2D = $CollisionShape2D
 @onready var visual_pivot: Node2D = $VisualPivot
 @onready var animated_sprite: AnimatedSprite2D = $VisualPivot/AnimatedSprite2D
-@onready var lantern_sprite: Sprite2D = get_node_or_null("VisualPivot/LanternSprite") as Sprite2D
 @onready var cape_trail: Line2D = $VisualPivot/CapeTrail
 @onready var soft_shadow: Sprite2D = $SoftShadow
 @onready var floor_ray: RayCast2D = $FloorRayCast
@@ -92,7 +96,7 @@ var _shake_duration: float = 0.18
 var _shake_amp: float = 2.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
-var _base_max_run_speed: float = 130.0
+var _base_max_run_speed: float = 118.0
 var _is_slide_hitbox_active: bool = false
 
 # GĐ5 Movement: Ledge Grab & Wall Climb
@@ -134,6 +138,7 @@ var _prev_vy: float = 0.0
 var _prev_facing: int = 1
 var _land_anim_timer: float = 0.0
 var _jump_anticipation_timer: float = 0.0
+var _wall_jump_anim_timer: float = 0.0
 var _run_dust_timer: float = 0.0
 var _dodge_afterimage_timer: float = 0.0
 var _cape_elapsed: float = 0.0
@@ -425,6 +430,25 @@ func is_aegis_active() -> bool:
 # GĐ5 MOVEMENT: LEDGE GRAB & WALL CLIMB
 # ==============================================================================
 
+func _play_ledge_hang_anim() -> void:
+	if animated_sprite != null and animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("ledge_hang"):
+		_play_if_needed("ledge_hang")
+	else:
+		_play_if_needed("ledge_grab")
+
+
+func _play_wall_jump_anim() -> void:
+	_wall_jump_anim_timer = 0.16
+	if animated_sprite != null and animated_sprite.sprite_frames != null:
+		if animated_sprite.sprite_frames.has_animation("wall_jump"):
+			_play_if_needed("wall_jump")
+			return
+		if animated_sprite.sprite_frames.has_animation("jump_up"):
+			_play_if_needed("jump_up")
+			return
+	_play_if_needed("jump")
+
+
 func _try_enter_ledge_grab() -> bool:
 	if ledge_chest_ray == null or ledge_head_ray == null:
 		return false
@@ -436,7 +460,7 @@ func _try_enter_ledge_grab() -> bool:
 		is_ledge_grabbing = true
 		_ledge_wall_dir = _state.facing
 		velocity = Vector2.ZERO
-		_play_if_needed("ledge_grab")
+		_play_ledge_hang_anim()
 		return true
 	return false
 
@@ -445,7 +469,7 @@ func _step_ledge_grab(delta: float) -> void:
 	_set_slide_hitbox(false)
 	velocity = Vector2.ZERO
 	animated_sprite.flip_h = _ledge_wall_dir < 0
-	_play_if_needed("ledge_grab")
+	_play_ledge_hang_anim()
 
 	var move_x := Input.get_axis("move_left", "move_right")
 	var jump_pressed := Input.is_action_just_pressed("jump")
@@ -453,22 +477,36 @@ func _step_ledge_grab(delta: float) -> void:
 	var down_pressed := InputMap.has_action("move_down") and Input.is_action_just_pressed("move_down")
 
 	if down_pressed:
-		is_ledge_grabbing = false
-		_ledge_grab_cooldown = 0.22
-		_state.state = _PlayerStateMachine.State.FALL
-	elif jump_pressed and (move_x * float(_ledge_wall_dir) < -0.1):
-		is_ledge_grabbing = false
-		_ledge_grab_cooldown = 0.22
-		_state.facing = -_ledge_wall_dir
-		velocity = Vector2(float(-_ledge_wall_dir) * 185.0, -285.0)
-		_state.state = _PlayerStateMachine.State.JUMP
-		_play_sfx("jump")
-	elif jump_pressed or up_pressed:
+		release_ledge_grab()
+	elif jump_pressed:
+		grab_cancel_from_ledge(move_x)
+	elif up_pressed:
 		climb_up_from_ledge()
 
 	_update_soft_shadow()
 	_update_camera_shake(delta)
 	_update_hurt_and_invuln_visuals(delta)
+
+
+func release_ledge_grab() -> void:
+	is_ledge_grabbing = false
+	_ledge_grab_cooldown = 0.22
+	_state.coyote_timer = 0.0
+	_state.state = _PlayerStateMachine.State.FALL
+
+
+func grab_cancel_from_ledge(move_x: float = 0.0) -> void:
+	is_ledge_grabbing = false
+	_ledge_grab_cooldown = 0.22
+	_state.facing = -_ledge_wall_dir
+	var holding_away := (move_x * float(_ledge_wall_dir)) < -0.1
+	var launch_vx := LEDGE_GRAB_CANCEL_VX_AWAY if holding_away else LEDGE_GRAB_CANCEL_VX_NEUTRAL
+	velocity = Vector2(float(-_ledge_wall_dir) * launch_vx, LEDGE_GRAB_CANCEL_VY)
+	_state.coyote_timer = 0.0
+	_state.state = _PlayerStateMachine.State.JUMP
+	animated_sprite.flip_h = _state.facing < 0
+	_play_wall_jump_anim()
+	_play_sfx("jump")
 
 
 func climb_up_from_ledge() -> void:
@@ -478,6 +516,8 @@ func climb_up_from_ledge() -> void:
 	velocity = Vector2.ZERO
 	_state.air_jumps_left = _config.air_jumps_max
 	_state.state = _PlayerStateMachine.State.IDLE
+	if animated_sprite != null and animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("ledge_climb"):
+		_start_override_anim("ledge_climb")
 	_play_sfx("jump")
 
 
@@ -542,12 +582,7 @@ func _step_wall_climb(delta: float) -> void:
 	_play_if_needed("wall_climb")
 
 	if Input.is_action_just_pressed("jump"):
-		is_wall_climbing = false
-		_wall_climb_cooldown = 0.18
-		_state.facing = -_wall_climb_dir
-		velocity = Vector2(float(-_wall_climb_dir) * 185.0, -285.0)
-		_state.state = _PlayerStateMachine.State.JUMP
-		_play_sfx("jump")
+		wall_jump_from_climb()
 	elif is_on_floor() and move_y > 0.0:
 		is_wall_climbing = false
 		_state.state = _PlayerStateMachine.State.IDLE
@@ -555,6 +590,18 @@ func _step_wall_climb(delta: float) -> void:
 	_update_soft_shadow()
 	_update_camera_shake(delta)
 	_update_hurt_and_invuln_visuals(delta)
+
+
+func wall_jump_from_climb() -> void:
+	is_wall_climbing = false
+	_wall_climb_cooldown = 0.18
+	_state.facing = -_wall_climb_dir
+	velocity = Vector2(float(-_wall_climb_dir) * WALL_JUMP_VX, WALL_JUMP_VY)
+	_state.coyote_timer = 0.0
+	_state.state = _PlayerStateMachine.State.JUMP
+	animated_sprite.flip_h = _state.facing < 0
+	_play_wall_jump_anim()
+	_play_sfx("jump")
 
 
 # ==============================================================================
@@ -1127,6 +1174,7 @@ func receive_hit(damage: int, source_pos: Vector2, knockback_speed: float = -1.0
 	is_dash_striking = false
 	is_ledge_grabbing = false
 	is_wall_climbing = false
+	_wall_climb_cooldown = 0.0
 	_set_slide_hitbox(false)
 
 	var kb_dir := -1 if global_position.x < source_pos.x else 1
@@ -1338,7 +1386,6 @@ func _on_torch_changed(fuel: float, max_fuel: float, tier: int) -> void:
 			elif tier == RunManager.TorchTier.DIM:
 				_play_sfx("torch_low", 0.03)
 	_last_torch_tier = tier
-	_update_lantern_visual()
 	if torch_light == null:
 		return
 	var pct := (fuel / maxf(1.0, max_fuel)) * 100.0
@@ -1396,6 +1443,7 @@ func _reset_run_anim_flags() -> void:
 	is_dash_striking = false
 	is_ledge_grabbing = false
 	is_wall_climbing = false
+	_wall_jump_anim_timer = 0.0
 	_set_slide_hitbox(false)
 
 
@@ -1709,7 +1757,6 @@ func _resolve_attack_anim_name(step_idx: int) -> String:
 
 func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 	animated_sprite.flip_h = _state.facing < 0
-	_update_lantern_visual()
 	var frames := animated_sprite.sprite_frames
 
 	if res.is_frozen:
@@ -1748,7 +1795,9 @@ func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 			else:
 				_play_if_needed("run")
 		_PlayerStateMachine.State.JUMP:
-			if _jump_anticipation_timer > 0.0 and frames != null and frames.has_animation("jump_anticipation"):
+			if _wall_jump_anim_timer > 0.0 and frames != null and frames.has_animation("wall_jump"):
+				_play_if_needed("wall_jump")
+			elif _jump_anticipation_timer > 0.0 and frames != null and frames.has_animation("jump_anticipation"):
 				_play_if_needed("jump_anticipation")
 			elif frames != null and frames.has_animation("jump_up"):
 				_play_if_needed("jump_up")
@@ -1802,6 +1851,7 @@ func _update_juice_timers(delta: float, _res: _PlayerStateMachine.StepResult, pr
 	_cape_elapsed += delta
 	_land_anim_timer = maxf(0.0, _land_anim_timer - delta)
 	_jump_anticipation_timer = maxf(0.0, _jump_anticipation_timer - delta)
+	_wall_jump_anim_timer = maxf(0.0, _wall_jump_anim_timer - delta)
 	if _override_anim_timer > 0.0:
 		_override_anim_timer = maxf(0.0, _override_anim_timer - delta)
 		if _override_anim_timer <= 0.0:
@@ -1840,30 +1890,6 @@ func _update_juice_timers(delta: float, _res: _PlayerStateMachine.StepResult, pr
 		visual_pivot.scale = _visual_squash
 	if cape_trail != null:
 		cape_trail.points = _JuiceEffects.compute_cape_points(_state.facing, velocity, _cape_elapsed)
-	_update_lantern_visual()
-
-
-func _update_lantern_visual() -> void:
-	if lantern_sprite == null:
-		return
-	var dir_x := -1.0 if _state.facing < 0 else 1.0
-	lantern_sprite.flip_h = _state.facing < 0
-	var bob := sin(_cape_elapsed * 6.5) * 0.45
-	lantern_sprite.position = Vector2(-dir_x * 5.0, -13.0 + bob)
-
-	var tier := _last_torch_tier
-	if is_instance_valid(RunManager) and RunManager.has_method("get_torch_tier"):
-		tier = int(RunManager.call("get_torch_tier"))
-
-	var flicker := 1.0 + sin(_cape_elapsed * 13.0) * 0.06 + cos(_cape_elapsed * 21.0) * 0.04
-	match tier:
-		2:
-			lantern_sprite.modulate = Color(1.22 * flicker, 0.90 * flicker, 0.48 * flicker, 1.0)
-		1:
-			var dim_f := 0.92 + sin(_cape_elapsed * 9.0) * 0.06
-			lantern_sprite.modulate = Color(0.84 * dim_f, 0.50 * dim_f, 0.24 * dim_f, 0.90)
-		_:
-			lantern_sprite.modulate = Color(0.24, 0.24, 0.30, 0.72)
 
 
 func _spawn_dodge_afterimage() -> void:

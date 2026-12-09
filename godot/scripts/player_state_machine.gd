@@ -19,22 +19,23 @@ enum State {
 
 
 class Config extends RefCounted:
-	var max_run_speed: float = 130.0
-	var ground_accel: float = 1600.0
-	var ground_decel: float = 2000.0
-	var air_accel: float = 780.0
-	var air_decel: float = 450.0
-	var jump_velocity: float = -312.0
-	var double_jump_velocity: float = -280.0
-	var gravity_up: float = 980.0
-	var gravity_fall: float = 1480.0
+	var max_run_speed: float = 118.0
+	var ground_accel: float = 1200.0
+	var ground_decel: float = 1600.0
+	var air_accel: float = 720.0
+	var air_decel: float = 420.0
+	var jump_velocity: float = -318.0
+	var double_jump_velocity: float = -286.0
+	var gravity_up: float = 1020.0
+	var gravity_fall: float = 1550.0
 	var jump_cut_gravity_multiplier: float = 2.6
-	var max_fall_speed: float = 460.0
+	var max_fall_speed: float = 480.0
 	var coyote_time: float = 0.10
 	var jump_buffer_time: float = 0.10
 	var air_jumps_max: int = 1
-	var dodge_speed: float = 270.0
-	var dodge_duration: float = 0.28
+	var dodge_speed: float = 265.0
+	var dodge_duration: float = 0.30
+	var dodge_recovery: float = 0.06
 	var dodge_cooldown: float = 0.45
 	var dodge_iframes: float = 0.22
 	var hurt_iframes: float = 0.65
@@ -258,27 +259,38 @@ static func step(
 				snap.state = State.IDLE
 		return _make_result(snap, next_vel, "", 0, false, events)
 
-	# 4. Active DODGE state
+	# 4. Active DODGE state (ground-only slide, §25.12)
 	if snap.state == State.DODGE:
+		if not sensors.is_on_floor:
+			events.append("dodge_finished")
+			snap.state = State.FALL
+			snap.state_elapsed = 0.0
+			snap.coyote_timer = 0.0
+			next_vel.x = float(snap.facing) * cfg.max_run_speed * 0.85
+			next_vel.y = minf(cfg.max_fall_speed, sensors.velocity.y + cfg.gravity_fall * safe_dt)
+			return _make_result(snap, next_vel, "", 0, false, events)
+
 		snap.state_elapsed += safe_dt
-		next_vel = Vector2(float(snap.facing) * cfg.dodge_speed, 0.0)
+		var active_duration := maxf(0.0, cfg.dodge_duration - cfg.dodge_recovery)
 		if snap.state_elapsed >= cfg.dodge_duration:
 			events.append("dodge_finished")
 			snap.post_dodge_crit_timer = cfg.post_dodge_crit_window
-			next_vel.x = float(snap.facing) * cfg.max_run_speed * 0.65
+			next_vel = Vector2(float(snap.facing) * cfg.max_run_speed * 0.35, 0.0)
 			snap.state_elapsed = 0.0
-			if not sensors.is_on_floor:
-				snap.state = State.FALL
-			elif absf(input.move_x) > 0.01:
+			if absf(input.move_x) > 0.01:
 				snap.state = State.RUN
 			else:
 				snap.state = State.IDLE
+		elif snap.state_elapsed >= active_duration:
+			next_vel = Vector2(float(snap.facing) * cfg.max_run_speed * 0.35, 0.0)
+		else:
+			next_vel = Vector2(float(snap.facing) * cfg.dodge_speed, 0.0)
 		return _make_result(snap, next_vel, "", 0, false, events)
 
 	# 5. Active ATTACK state (GĐ1 multi-step or GĐ0 fallback)
 	if snap.state == State.ATTACK:
-		# Allow responsive dodge-cancel out of ATTACK (when not in hit-stop)
-		if input.dodge_just_pressed and snap.dodge_cooldown <= 0.0:
+		# Allow responsive dodge-cancel out of ATTACK ONLY on floor (when not in hit-stop)
+		if sensors.is_on_floor and input.dodge_just_pressed and snap.dodge_cooldown <= 0.0:
 			if absf(input.move_x) > 0.01:
 				snap.facing = 1 if input.move_x > 0.0 else -1
 			events.append("attack_finished")
@@ -344,7 +356,7 @@ static func step(
 	if absf(input.move_x) > 0.01:
 		snap.facing = 1 if input.move_x > 0.0 else -1
 
-	if input.dodge_just_pressed and snap.dodge_cooldown <= 0.0:
+	if sensors.is_on_floor and input.dodge_just_pressed and snap.dodge_cooldown <= 0.0:
 		snap.state = State.DODGE
 		snap.state_elapsed = 0.0
 		snap.dodge_cooldown = cfg.dodge_cooldown

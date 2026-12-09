@@ -42,7 +42,21 @@
     - **Còn tồn đọng cho designer:** `dash` (khói tím còn sót), `combo2` frame 3 (vệt chém mỏng bị cắt), vòng chạy `run`, `combo6`, `plunge`, `parry`; `combo4`–`combo6` và một số sheet cũ còn vệt sáng cam vẽ sẵn trong frame.
   - **Save Migration v3 (`save_data_codec.gd`):** nâng `SAVE_VERSION = 3`, hoàn `+60 Cells` (hoặc phần `contributed_cells`) cho blueprint cũ, xóa trắng `unlocked_blueprints`/`unlocked_mutations`, tương thích ngược load save v1/v2 không crash.
   - **UI mới:** `HUD` (thanh Fervour, ô Prayer `[U]`, ô Heart, Bình Huyết Lộ `[F]`, `4` ô Beads, duy nhất `1` ô kiếm), `ShopOverlay` (5 tab, `0` vũ khí), `MutationOverlay` (*Chuỗi Kinh Cầu Nguyện*, chọn 3 hạt, giới hạn 4 ô).
-- **Kết quả QA GĐ5 ([QA-REPORT-GD5.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md)):** **PASS KIỂM TRA HEADLESS** — **`2,187/2,187` assertions PASS** qua **15/15 bộ test** (`1,756/1,756` qua 12 bộ GĐ0–GĐ4 + **`431/431`** qua 3 bộ GĐ5: `test_gd5_backend` `225`, `test_gd5_frontend` `89`, `test_gd5_gameplay` `117`), **`4/4` smoke test scene** (`MainMenu`, `Biome1`, `Biome2`, `Biome3`) exit `0`, **`0` lỗi chặn** (chờ anh Đông playtest GUI thật trên máy).
+- **Kết quả QA GĐ5 ([QA-REPORT-GD5.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md)):** **PASS KIỂM TRA HEADLESS** — bản đầu GĐ5 **`2,187/2,187` assertions PASS** qua **15/15 bộ test** (`1,756/1,756` qua 12 bộ GĐ0–GĐ4 + **`431/431`** qua 3 bộ GĐ5); sau **GĐ5 Moveset Fix** đạt **`2,264/2,264` assertions PASS** (15/15 bộ test), **`4/4` smoke test scene** (`MainMenu`, `Biome1`, `Biome2`, `Biome3`) exit `0`, **`0` lỗi chặn** (chờ anh Đông playtest GUI thật trên máy).
+
+### GĐ5 Moveset Fix (§25.12 & Đèn Lồng) — Hoàn thành & QA PASS
+
+- **Trượt chỉ dưới đất (`DODGE` / `SLIDE`):**
+  - `DODGE`/`SLIDE` **CHỈ hoạt động dưới đất** (`is_on_floor == true` cho cả đường vào thường và `dodge-cancel` từ tấn công); bấm `dodge` trên không không làm gì cả (không ép `vy = 0`, không đổi `vx`/`vy`, không tiêu `dodge_cooldown` hay `invuln_timer`); trượt qua mép nền thoát ngay sang `FALL` rơi tự nhiên (`vy > 0`).
+- **Vật lý Blasphemous nặng/chắc (`docs/GAME-DESIGN.md §25.12`, `player_state_machine.gd`):**
+  - `max_run_speed = 118`, `ground_accel = 1200`, `ground_decel = 1600`, `gravity_up = 1020`, `gravity_fall = 1550`, `jump = -318`, `double_jump = -286`, `dodge = 265 / 0.30s (0.06s recovery) / 0.22s iframes`, `coyote_time = 0.10s`.
+- **Bám mép & Leo tường (`player.gd`, `knight_red_cape.json`):**
+  - Bám mép (`ledge_hang` / `ledge_climb`): chỉ leo khi bấm `move_up`, bấm `move_down` buông rơi, bấm `jump` grab-cancel bật nhảy.
+  - Leo tường đánh dấu (`climbable_walls`): đạp tường nhảy cao hơn (`-342`), bị đánh thoát bám tường và không cấm leo tiếp.
+  - Bổ sung 3 animation keys (`ledge_hang`, `ledge_climb`, `wall_jump`) → tổng **`36` keys** trong `godot/art/knight/knight_red_cape.json` (cùng `ledge_grab.png` 4f và `wall_climb.png` 5f sạch alpha).
+- **Ánh sáng & Đèn lồng (`Player.tscn`, `player.gd`, `torch_flicker.gd`):**
+  - Xóa hẳn node `LanternSprite` trong `Player.tscn` & `player.gd` và xóa `godot/art/player_lantern_prop.png` (+ `.import`); giữ nguyên `TorchLight` (`PointLight2D`) + `EyeGlowLight` + `torch_flicker.gd` theo `torch_tier`.
+- **Kết quả QA mới nhất ([QA-REPORT-GD5.md §5](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md#L83)):** **`2,264/2,264` assertions PASS** qua **15/15 bộ test** (gồm `test_gd4_atmosphere.gd` **`364/364`** và `test_gd5_gameplay.gd` **`186/186`**), **`4/4` smoke test scene** exit `0`, **`0` lỗi chặn**.
 
 ---
 
@@ -185,7 +199,7 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome2.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome3.tscn
     ```
-- Chạy 15 bộ unit test GĐ0–GĐ5 (kết quả mới nhất tại [QA-REPORT-GD5.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md): **`2,187/2,187` assertions PASS**, `15/15` bộ test, `4/4` smoke test scene exit `0`):
+- Chạy 15 bộ unit test GĐ0–GĐ5 (kết quả mới nhất tại [QA-REPORT-GD5.md §5](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md#L83): **`2,264/2,264` assertions PASS**, `15/15` bộ test, `4/4` smoke test scene exit `0`):
   - **GĐ0 + GĐ1 (`294/294`):**
     - `test_seams.gd` (`74/74 assertions`)
     - `test_gd1_seams.gd` (`90/90 assertions`)
@@ -200,12 +214,12 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     - `test_gd3_frontend.gd` (`81/81 assertions`)
     - `test_gd3_gameplay.gd` (`309/309 assertions`)
     - `test_gd3_audio.gd` (`109/109 assertions`)
-  - **GĐ4 + GĐ4 Polish (`356/356`):**
-    - `test_gd4_atmosphere.gd` (`356/356 assertions`)
-  - **GĐ5 (`431/431`):**
+  - **GĐ4 + GĐ4 Polish (`364/364`):**
+    - `test_gd4_atmosphere.gd` (`364/364 assertions`)
+  - **GĐ5 + Moveset Fix (`500/500`):**
     - `test_gd5_backend.gd` (`225/225 assertions`)
     - `test_gd5_frontend.gd` (`89/89 assertions`)
-    - `test_gd5_gameplay.gd` (`117/117 assertions`)
+    - `test_gd5_gameplay.gd` (`186/186 assertions`)
   ```powershell
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_seams.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd1_seams.gd

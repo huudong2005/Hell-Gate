@@ -37,6 +37,7 @@ func _run_deferred() -> void:
 	await _test_bile_flask_brazier_and_beads_hearts(logs)
 	await _test_parry_riposte_execution(logs)
 	await _test_slide_hitbox_ledge_grab_and_wall_climb(logs)
+	await _test_gd5_moveset_fix_25_12(logs)
 
 	if FileAccess.file_exists(TEST_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE_PATH))
@@ -112,25 +113,39 @@ func _test_input_map_and_single_sword_and_33_anims(logs: Array[String]) -> void:
 	_assert_true(frames != null, "knight_red_cape SpriteFrames valid", logs)
 	if frames != null:
 		var anim_names := frames.get_animation_names()
-		_assert_eq(anim_names.size(), 33, "knight_red_cape has all 33 animation keys", logs)
+		_assert_eq(anim_names.size(), 36, "knight_red_cape has all 36 animation keys (33 + ledge_hang/ledge_climb/wall_jump)", logs)
 		for anim in ["slide", "plunge", "parry", "execution", "charge", "ledge_grab", "wall_climb", "prayer_cast"]:
 			_assert_true(frames.has_animation(anim), "New GĐ5 moveset anim present: %s" % anim, logs)
 			if frames.has_animation(anim):
 				_assert_true(frames.get_frame_count(anim) >= 3, "Anim '%s' has >= 3 frames" % anim, logs)
+		for anim in ["ledge_hang", "ledge_climb", "wall_jump"]:
+			_assert_true(frames.has_animation(anim), "GĐ5 moveset fix anim present: %s" % anim, logs)
 
-	logs.append("[PASS] GĐ5 InputMap, Single Sword & 33 Knight Animations (8 new moveset PNGs)")
+	logs.append("[PASS] GĐ5 InputMap, Single Sword & 36 Knight Animations")
 
 
 func _test_blasphemous_physics_config(logs: Array[String]) -> void:
 	var cfg := _PlayerStateMachine.Config.new()
-	_assert_approx(cfg.gravity_up, 980.0, 0.01, "Blasphemous gravity_up == 980.0", logs)
-	_assert_approx(cfg.gravity_fall, 1480.0, 0.01, "Blasphemous gravity_fall == 1480.0", logs)
-	_assert_approx(cfg.jump_velocity, -312.0, 0.01, "Blasphemous jump_velocity == -312.0", logs)
-	_assert_approx(cfg.double_jump_velocity, -280.0, 0.01, "Blasphemous double_jump_velocity == -280.0", logs)
-	_assert_approx(cfg.max_run_speed, 130.0, 0.01, "Blasphemous max_run_speed == 130.0", logs)
-	_assert_approx(cfg.dodge_speed, 270.0, 0.01, "Blasphemous slide speed == 270.0", logs)
-	_assert_approx(cfg.dodge_duration, 0.28, 0.001, "Blasphemous slide duration == 0.28", logs)
-	logs.append("[PASS] Blasphemous heavy/crisp movement physics config (§25.9)")
+	_assert_approx(cfg.max_run_speed, 118.0, 0.01, "Blasphemous §25.12 max_run_speed == 118.0", logs)
+	_assert_approx(cfg.ground_accel, 1200.0, 0.01, "Blasphemous §25.12 ground_accel == 1200.0", logs)
+	_assert_approx(cfg.ground_decel, 1600.0, 0.01, "Blasphemous §25.12 ground_decel == 1600.0", logs)
+	_assert_approx(cfg.air_accel, 720.0, 0.01, "Blasphemous §25.12 air_accel == 720.0", logs)
+	_assert_approx(cfg.air_decel, 420.0, 0.01, "Blasphemous §25.12 air_decel == 420.0", logs)
+	_assert_approx(cfg.gravity_up, 1020.0, 0.01, "Blasphemous §25.12 gravity_up == 1020.0", logs)
+	_assert_approx(cfg.gravity_fall, 1550.0, 0.01, "Blasphemous §25.12 gravity_fall == 1550.0", logs)
+	_assert_approx(cfg.jump_velocity, -318.0, 0.01, "Blasphemous §25.12 jump_velocity == -318.0", logs)
+	_assert_approx(cfg.double_jump_velocity, -286.0, 0.01, "Blasphemous §25.12 double_jump_velocity == -286.0", logs)
+	_assert_approx(cfg.max_fall_speed, 480.0, 0.01, "Blasphemous §25.12 max_fall_speed == 480.0", logs)
+	_assert_approx(cfg.jump_cut_gravity_multiplier, 2.6, 0.01, "Blasphemous §25.12 jump_cut_gravity_multiplier == 2.6", logs)
+	_assert_eq(cfg.air_jumps_max, 1, "Blasphemous §25.12 air_jumps_max == 1", logs)
+	_assert_approx(cfg.coyote_time, 0.10, 0.001, "Blasphemous §25.12 coyote_time == 0.10", logs)
+	_assert_approx(cfg.jump_buffer_time, 0.10, 0.001, "Blasphemous §25.12 jump_buffer_time == 0.10", logs)
+	_assert_approx(cfg.dodge_speed, 265.0, 0.01, "Blasphemous §25.12 dodge_speed == 265.0", logs)
+	_assert_approx(cfg.dodge_duration, 0.30, 0.001, "Blasphemous §25.12 dodge_duration == 0.30", logs)
+	_assert_approx(cfg.dodge_recovery, 0.06, 0.001, "Blasphemous §25.12 dodge_recovery == 0.06", logs)
+	_assert_approx(cfg.dodge_iframes, 0.22, 0.001, "Blasphemous §25.12 dodge_iframes == 0.22", logs)
+	_assert_approx(cfg.dodge_cooldown, 0.45, 0.001, "Blasphemous §25.12 dodge_cooldown == 0.45", logs)
+	logs.append("[PASS] Blasphemous heavy/crisp movement physics config (§25.12)")
 
 
 func _test_four_sword_skills_t1_and_t2(logs: Array[String]) -> void:
@@ -338,7 +353,7 @@ func _test_bile_flask_brazier_and_beads_hearts(logs: Array[String]) -> void:
 	rm.call("equip_bead", "bead_move_speed")
 	await physics_frame
 	var cfg: Variant = player.get("_config")
-	_assert_approx(float(cfg.max_run_speed), 143.0, 0.5, "bead_move_speed boosts max_run_speed 130 -> 143", logs)
+	_assert_approx(float(cfg.max_run_speed), 129.8, 0.5, "bead_move_speed boosts max_run_speed 118 -> 129.8", logs)
 
 	rm.call("equip_heart", "heart_stone") # -20% dmg taken
 	rm.set("player_hp", 100)
@@ -480,3 +495,234 @@ func _test_slide_hitbox_ledge_grab_and_wall_climb(logs: Array[String]) -> void:
 	b1.free()
 
 	logs.append("[PASS] Slide low hitbox (16px), Ledge Grab & Climb, Marked Climbable Walls")
+
+
+func _test_gd5_moveset_fix_25_12(logs: Array[String]) -> void:
+	var cfg := _PlayerStateMachine.Config.new()
+	var dt := 1.0 / 60.0
+
+	# 1. Ground-only dodge: works on floor, enters DODGE with dodge_speed, slows in recovery
+	var st := _PlayerStateMachine.StateSnapshot.new()
+	var res := _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, true, false),
+		_PlayerStateMachine.PhysicsSensors.create(true, Vector2.ZERO),
+		st, dt, cfg
+	)
+	st = res.next_snapshot
+	_assert_eq(res.next_state, _PlayerStateMachine.State.DODGE, "§25.12 Ground dodge enters DODGE", logs)
+	_assert_approx(res.next_velocity.x, 265.0, 0.01, "§25.12 Ground dodge active speed == 265.0", logs)
+	_assert_approx(st.invuln_timer, 0.22, 0.001, "§25.12 Ground dodge grants 0.22s i-frames", logs)
+
+	# Advance into recovery window (0.25s >= 0.24s active, < 0.30s total)
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(true, res.next_velocity),
+		st, 0.25, cfg
+	)
+	st = res.next_snapshot
+	_assert_eq(res.next_state, _PlayerStateMachine.State.DODGE, "§25.12 Still in DODGE during 0.06s recovery", logs)
+	_assert_approx(res.next_velocity.x, cfg.max_run_speed * 0.35, 0.1, "§25.12 Recovery decelerates to 0.35 * max_run_speed", logs)
+
+	# 2. Air dodge completely blocked (FALL & JUMP) — no state change, no vy reset, no cooldown/iframes consumed
+	var st_air := _PlayerStateMachine.StateSnapshot.new()
+	st_air.state = _PlayerStateMachine.State.FALL
+	st_air.coyote_timer = 0.0
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, true, false),
+		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(60.0, 120.0)),
+		st_air, dt, cfg
+	)
+	_assert_eq(res.next_state, _PlayerStateMachine.State.FALL, "§25.12 Air dodge in FALL stays FALL", logs)
+	_assert_true(not ("dodged" in res.events), "§25.12 Air dodge emits no dodged event", logs)
+	_assert_true(res.next_velocity.y > 120.0, "§25.12 Air dodge does NOT reset vy to 0", logs)
+	_assert_approx(res.next_dodge_cooldown, 0.0, 0.001, "§25.12 Air dodge consumes no dodge_cooldown", logs)
+	_assert_approx(res.next_snapshot.invuln_timer, 0.0, 0.001, "§25.12 Air dodge grants no i-frames", logs)
+
+	var st_jump := _PlayerStateMachine.StateSnapshot.new()
+	st_jump.state = _PlayerStateMachine.State.JUMP
+	st_jump.coyote_timer = 0.0
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, true, true, false),
+		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(60.0, -180.0)),
+		st_jump, dt, cfg
+	)
+	_assert_eq(res.next_state, _PlayerStateMachine.State.JUMP, "§25.12 Air dodge in JUMP stays JUMP", logs)
+	_assert_true(res.next_velocity.y < 0.0, "§25.12 Air dodge in JUMP preserves upward vy", logs)
+
+	# 3. Air ATTACK dodge-cancel also blocked when not on floor
+	var st_atk := _PlayerStateMachine.StateSnapshot.new()
+	st_atk.state = _PlayerStateMachine.State.ATTACK
+	st_atk.state_elapsed = 0.08
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, true, false),
+		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(20.0, 50.0)),
+		st_atk, dt, cfg
+	)
+	_assert_eq(res.next_state, _PlayerStateMachine.State.ATTACK, "§25.12 Air ATTACK cannot dodge-cancel into DODGE", logs)
+	_assert_true(not ("dodged" in res.events), "§25.12 Air ATTACK dodge-cancel emits no dodged event", logs)
+
+	# 4. Sliding off a ledge (losing floor during DODGE) exits DODGE -> FALL immediately with vy > 0
+	var st_slide_off := _PlayerStateMachine.StateSnapshot.new()
+	st_slide_off.state = _PlayerStateMachine.State.DODGE
+	st_slide_off.facing = 1
+	st_slide_off.state_elapsed = 0.10
+	st_slide_off.coyote_timer = 0.10
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(265.0, 0.0)),
+		st_slide_off, dt, cfg
+	)
+	_assert_eq(res.next_state, _PlayerStateMachine.State.FALL, "§25.12 Slide off ledge exits DODGE -> FALL", logs)
+	_assert_true(res.next_velocity.y > 0.0, "§25.12 Slide off ledge applies gravity (vy > 0, not 0)", logs)
+	_assert_approx(res.next_velocity.x, cfg.max_run_speed * 0.85, 0.1, "§25.12 Slide off ledge keeps 0.85 * max_run_speed", logs)
+	_assert_approx(res.next_coyote_timer, 0.0, 0.001, "§25.12 Slide off ledge resets coyote_timer to 0", logs)
+
+	# 7. Coyote time (0.10s): walk off ledge and jump within <= 0.10s -> ground jump (air_jumps_left preserved)
+	var st_coy := _PlayerStateMachine.StateSnapshot.new()
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(true, Vector2(118.0, 0.0)),
+		st_coy, dt, cfg
+	)
+	st_coy = res.next_snapshot
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(118.0, 10.0)),
+		st_coy, 0.08, cfg
+	)
+	st_coy = res.next_snapshot
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, true, true, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(false, res.next_velocity),
+		st_coy, 0.01, cfg
+	)
+	_assert_true("jumped" in res.events, "§25.12 Coyote time <= 0.10s triggers ground jump", logs)
+	_assert_eq(res.next_air_jumps_left, 1, "§25.12 Coyote jump does not consume double-jump", logs)
+
+	# 5 & 6. Scene integration: Player slide anim/hitbox, Ledge Grab (hang / move_up / move_down / grab-cancel), Wall Climb (wall_jump -342, hurt does not lock out)
+	var rm := root.get_node_or_null("RunManager")
+	rm.call("start_run", 5007)
+
+	var arena := Node2D.new()
+	root.add_child(arena)
+	_add_test_floor(arena, 256.0, 1600.0)
+
+	var ledge := StaticBody2D.new()
+	ledge.position = Vector2(272.0, 228.0)
+	ledge.collision_layer = 1
+	ledge.collision_mask = 0
+	var lcs := CollisionShape2D.new()
+	var lrect := RectangleShape2D.new()
+	lrect.size = Vector2(64.0, 56.0)
+	lcs.shape = lrect
+	ledge.add_child(lcs)
+	arena.add_child(ledge)
+
+	var climb_wall := Area2D.new()
+	climb_wall.position = Vector2(420.0, 180.0)
+	climb_wall.collision_layer = 64
+	climb_wall.collision_mask = 0
+	climb_wall.add_to_group("climbable_walls")
+	climb_wall.set_meta("wall_dir", 1)
+	var wcs := CollisionShape2D.new()
+	var wrect := RectangleShape2D.new()
+	wrect.size = Vector2(20.0, 120.0)
+	wcs.shape = wrect
+	climb_wall.add_child(wcs)
+	arena.add_child(climb_wall)
+
+	var player := (load("res://scenes/Player.tscn") as PackedScene).instantiate() as CharacterBody2D
+	player.position = Vector2(120.0, 256.0)
+	arena.add_child(player)
+	await physics_frame
+
+	var spr := player.get_node("VisualPivot/AnimatedSprite2D") as AnimatedSprite2D
+
+	# Verify Player ground slide animation & hitbox (14x16)
+	var p_state: Variant = player.get("_state")
+	p_state.state = _PlayerStateMachine.State.DODGE
+	p_state.state_elapsed = 0.02
+	player.call("_set_slide_hitbox", true)
+	player.call("_update_visuals", _PlayerStateMachine.StepResult.new())
+	_assert_eq(str(spr.animation), "slide", "§25.12 Ground DODGE plays slide animation", logs)
+	_assert_eq(player.call("get_body_collider_size"), Vector2(14.0, 16.0), "§25.12 Ground DODGE uses 14x16 body hitbox", logs)
+	player.call("_set_slide_hitbox", false)
+	p_state.state = _PlayerStateMachine.State.IDLE
+
+	# Ledge Grab: stays hanging (no auto-climb), plays ledge_hang
+	player.global_position = Vector2(232.0, 224.0)
+	player.velocity = Vector2(0.0, 10.0)
+	player.get("_state").facing = 1
+	await physics_frame
+	_assert_eq(bool(player.call("_try_enter_ledge_grab")), true, "§25.12 Enters ledge grab", logs)
+	_assert_eq(str(spr.animation), "ledge_hang", "§25.12 Ledge hang plays ledge_hang animation", logs)
+	for _i in range(5):
+		await physics_frame
+	_assert_eq(bool(player.get("is_ledge_grabbing")), true, "§25.12 Ledge grab waits without auto-climbing", logs)
+
+	# Ledge release (move_down) -> FALL + cooldown 0.22
+	player.call("release_ledge_grab")
+	_assert_eq(bool(player.get("is_ledge_grabbing")), false, "§25.12 release_ledge_grab exits ledge grab", logs)
+	_assert_eq(int(player.get("_state").state), _PlayerStateMachine.State.FALL, "§25.12 release_ledge_grab enters FALL", logs)
+	_assert_approx(float(player.get("_ledge_grab_cooldown")), 0.22, 0.01, "§25.12 release_ledge_grab cooldown == 0.22s", logs)
+
+	# Ledge grab-cancel (jump neutral & jump away) -> JUMP, vy == -318, keeps air_jumps_left
+	player.set("_ledge_grab_cooldown", 0.0)
+	player.global_position = Vector2(232.0, 224.0)
+	player.get("_state").facing = 1
+	player.get("_state").air_jumps_left = 1
+	_assert_eq(bool(player.call("_try_enter_ledge_grab")), true, "§25.12 Re-enters ledge grab for grab-cancel", logs)
+	var pre_cancel_y := player.global_position.y
+	player.call("grab_cancel_from_ledge", 0.0)
+	_assert_eq(bool(player.get("is_ledge_grabbing")), false, "§25.12 Neutral grab-cancel exits ledge grab", logs)
+	_assert_eq(int(player.get("_state").state), _PlayerStateMachine.State.JUMP, "§25.12 Neutral grab-cancel enters JUMP", logs)
+	_assert_approx(player.velocity.y, -318.0, 0.01, "§25.12 Neutral grab-cancel vy == -318.0", logs)
+	_assert_approx(player.velocity.x, -95.0, 0.01, "§25.12 Neutral grab-cancel vx == -wall_dir * 95.0", logs)
+	_assert_eq(int(player.get("_state").air_jumps_left), 1, "§25.12 Grab-cancel preserves double-jump", logs)
+	_assert_approx(player.global_position.y, pre_cancel_y, 0.01, "§25.12 Grab-cancel does NOT climb up onto ledge", logs)
+
+	player.set("_ledge_grab_cooldown", 0.0)
+	player.global_position = Vector2(232.0, 224.0)
+	player.get("_state").facing = 1
+	_assert_eq(bool(player.call("_try_enter_ledge_grab")), true, "§25.12 Re-enters ledge grab for away grab-cancel", logs)
+	player.call("grab_cancel_from_ledge", -1.0)
+	_assert_approx(player.velocity.x, -165.0, 0.01, "§25.12 Away grab-cancel vx == -wall_dir * 165.0", logs)
+	_assert_approx(player.velocity.y, -318.0, 0.01, "§25.12 Away grab-cancel vy == -318.0", logs)
+
+	# Ledge climb up (move_up) -> plays ledge_climb and moves (+12 * wall_dir, -28)
+	player.set("_ledge_grab_cooldown", 0.0)
+	player.global_position = Vector2(232.0, 224.0)
+	player.get("_state").facing = 1
+	_assert_eq(bool(player.call("_try_enter_ledge_grab")), true, "§25.12 Re-enters ledge grab for climb_up", logs)
+	var pre_up_pos := player.global_position
+	player.call("climb_up_from_ledge")
+	_assert_approx(player.global_position.x, pre_up_pos.x + 12.0, 0.01, "§25.12 climb_up_from_ledge dx == +12 * wall_dir", logs)
+	_assert_approx(player.global_position.y, pre_up_pos.y - 28.0, 0.01, "§25.12 climb_up_from_ledge dy == -28", logs)
+	_assert_approx(float(player.get("_ledge_grab_cooldown")), 0.16, 0.01, "§25.12 climb_up_from_ledge cooldown == 0.16s", logs)
+	_assert_eq(str(spr.animation), "ledge_climb", "§25.12 climb_up_from_ledge plays ledge_climb animation", logs)
+
+	# Wall Climb: wall jump higher (-342.0, vx -205.0) & wall_jump anim
+	player.global_position = Vector2(416.0, 190.0)
+	player.set("_wall_climb_cooldown", 0.0)
+	await physics_frame
+	_assert_eq(bool(player.call("try_enter_wall_climb")), true, "§25.12 Enters wall climb on climbable_walls", logs)
+	player.call("wall_jump_from_climb")
+	_assert_eq(bool(player.get("is_wall_climbing")), false, "§25.12 Wall jump exits wall climb", logs)
+	_assert_approx(player.velocity.y, -342.0, 0.01, "§25.12 Wall jump vy == -342.0 (higher than normal jump)", logs)
+	_assert_approx(player.velocity.x, -205.0, 0.01, "§25.12 Wall jump vx == -wall_dir * 205.0", logs)
+	_assert_approx(float(player.get("_wall_climb_cooldown")), 0.18, 0.01, "§25.12 Wall jump cooldown == 0.18s", logs)
+	_assert_eq(str(spr.animation), "wall_jump", "§25.12 Wall jump plays wall_jump animation", logs)
+
+	# Wall Climb: getting hit while climbing exits to HURT and does NOT lock out re-climbing (wall_climb_cooldown == 0.0)
+	player.set("_wall_climb_cooldown", 0.0)
+	player.get("_state").invuln_timer = 0.0
+	player.global_position = Vector2(416.0, 190.0)
+	_assert_eq(bool(player.call("try_enter_wall_climb")), true, "§25.12 Re-enters wall climb before hurt test", logs)
+	var hit_ok := bool(player.call("receive_hit", 10, Vector2(390.0, 190.0)))
+	_assert_eq(hit_ok, true, "§25.12 Player takes hit during wall climb", logs)
+	_assert_eq(bool(player.get("is_wall_climbing")), false, "§25.12 Hit during wall climb exits wall climb", logs)
+	_assert_eq(int(player.get("_state").state), _PlayerStateMachine.State.HURT, "§25.12 Hit during wall climb enters HURT", logs)
+	_assert_approx(float(player.get("_wall_climb_cooldown")), 0.0, 0.001, "§25.12 Hit during wall climb keeps wall_climb_cooldown == 0.0", logs)
+
+	arena.free()
+	logs.append("[PASS] GĐ5 Moveset Fix (§25.12: ground-only slide, air dodge blocked, ledge hang/up/down/cancel, wall jump -342, hurt no lockout, coyote)")

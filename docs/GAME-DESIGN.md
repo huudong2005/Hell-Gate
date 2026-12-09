@@ -1272,6 +1272,84 @@ Tham chiếu trực tiếp từ sprite chuẩn nhân vật chính (`knight_red_c
   5. **Chuông đồng lớn rạn nứt** treo vòm trần hoặc vỡ trên sàn.
   6. **Lư hương treo xích** thả khói tro mảnh (`#6A6068`).
 
+---
+
+### 25.12. Chuẩn Moveset Blasphemous (GĐ5 Moveset Fix) `[CẦN XÁC MINH]`
+
+*(Mục này cập nhật và chốt lại toàn bộ thông số moveset từ §25.9 theo chuẩn nặng/chắc của Blasphemous; không thay đổi hệ kỹ năng kiếm, Prayers, Beads, Hearts, Boss hay bố cục 3 biome. Ghi chú kiểm tra mã nguồn: không có file `docs/Hell-Gate-Blasphemous-Research-Notes.md`; đã đối chiếu trực tiếp `godot/scripts/player_state_machine.gd` và `godot/scripts/player.gd`.)*
+
+#### 1. Trượt / Né (`DODGE` / `SLIDE`) — CHỈ DƯỚI ĐẤT
+
+- **Điều kiện vào `DODGE` (bắt buộc trên mặt đất):**
+  - Mọi đường vào `DODGE` — bao gồm đường kích hoạt thường (từ `IDLE` / `RUN`) **và** đường hủy đòn tấn công bằng né (`dodge-cancel` từ `ATTACK`) — đều **bắt buộc `sensors.is_on_floor == true`** và `dodge_cooldown <= 0.0`.
+  - **Trên không bấm `dodge`:** Hoàn toàn **không làm gì cả** — không chuyển sang `DODGE`, không phát animation `slide`, không thay đổi vận tốc `vx`/`vy`, không trừ `dodge_cooldown`, không cấp `invuln_timer`; giữ nguyên trạng thái `JUMP` hoặc `FALL`.
+- **Rơi khỏi mép nền trong lúc đang `DODGE` (`not sensors.is_on_floor`):**
+  - **Không ép `vy = 0.0`** khi mất mặt đất.
+  - Ngay khi nhân vật trượt vượt mép nền (`not sensors.is_on_floor`), kết thúc pha trượt mặt đất và chuyển sang `FALL`: trả hitbox về chuẩn đứng (`14 × 30 px`), giữ quán tính ngang nhẹ `vx = facing * max_run_speed * 0.85`, và áp dụng trọng lực rơi tự nhiên `gravity_fall` (không lơ lửng trên không).
+- **Trượt xuyên qua quái (dưới đất):**
+  - Trong pha trượt chủ động dưới đất (`state_elapsed < dodge_iframes`), bật i-frames và tắt va chạm đẩy thân với quái để nhân vật trượt xuyên ra sau lưng mục tiêu và phản công (giữ `post_dodge_crit_window = 0.60 s` và hạ hitbox `14 × 16 px` như §25.9).
+- **Bảng thông số Trượt / Né (`DODGE` / `SLIDE`):**
+
+| Thông số | Giá trị chốt | Ghi chú hành vi |
+|---|---:|---|
+| `dodge_speed` | **`265 px/s`** | Tốc độ lao-trượt (`~2.25×` tốc độ chạy), tạo độ vọt từ trượt thay vì chạy nhanh |
+| `dodge_duration` | **`0.30 s`** | Tổng thời lượng trượt (`0.24 s` pha lao + `0.06 s` hồi); quãng trượt `~68–72 px` (`~4.3–4.5 tiles`) |
+| `dodge_iframes` | **`0.22 s`** | Bắt đầu ngay từ frame 0; tắt va chạm quái & miễn nhiễm sát thương trong pha lao |
+| `dodge_recovery` | **`0.06 s`** | ~4 frames cuối trượt (`0.24 s → 0.30 s`): hết i-frames, hãm tốc về `facing * max_run_speed * 0.35` *(vẫn cho phép hủy bằng `dash_strike` nếu đã mở kỹ năng)* |
+| `dodge_cooldown` | **`0.45 s`** | Tính từ thời điểm bắt đầu trượt (`0.15 s` nghỉ sau khi kết thúc `dodge_duration`) |
+| `post_dodge_crit_window` | **`0.60 s`** | Giữ nguyên từ §25.9 cho phản công sau lưng |
+
+#### 2. Chạy & Nhảy Nặng / Chắc Có Đà Kiểu Blasphemous
+
+- **Triết lý cảm giác:** Chạy vừa phải, đầm nặng, có gia tốc khởi bước và giảm tốc dừng chân rõ rệt; cơ động nhanh đến từ **trượt-lao dưới đất** chứ không phải chạy nhanh.
+- **Bảo toàn Level Design 3 Biome:** Vẫn giữ **double-jump (`air_jumps_max = 1`) + bổ nhào (`plunge_attack`)** trên không; **không có air-dash / air-slide**. Tổ hợp `gravity_up` + `jump_velocity` + `double_jump_velocity` giữ nguyên trần nhảy đơn **`~49.6 px` (`3.10 tiles`)** và tổng nhảy đôi **`~89.7 px` (`5.60 tiles`)**, khớp 100% bục `48 px` / `88 px` của cả 3 biome.
+
+| Thông số (`PlayerStateMachine.Config`) | §25.9 (Cũ) | §25.12 (Chốt mới) | Tác động cảm giác & Kiểm chứng toán học |
+|---|---:|---:|---|
+| `max_run_speed` | `130 px/s` | **`118 px/s`** | Bước chạy nặng, đầm (`~130 px/s` khi đeo `bead_move_speed`) |
+| `ground_accel` | `1600 px/s²` | **`1200 px/s²`** | Mất `~0.098 s` (~6 frames) để lên tốc tối đa — có đà khởi bước rõ |
+| `ground_decel` | `2000 px/s²` | **`1600 px/s²`** | Mất `~0.074 s` (~4.5 frames) để dừng hẳn — chắc chân, có trọng lượng giáp |
+| `air_accel` | `780 px/s²` | **`720 px/s²`** | Quỹ đạo nhảy cam kết hơn, cần tính trước hướng nhảy |
+| `air_decel` | `450 px/s²` | **`420 px/s²`** | Giữ quán tính ngang tự nhiên trên không |
+| `gravity_up` | `980 px/s²` | **`1020 px/s²`** | Lên đỉnh dứt khoát (`0.312 s` tới đỉnh nhảy đơn) |
+| `gravity_fall` | `1480 px/s²` | **`1550 px/s²`** | Rơi nặng và gọn kiểu Blasphemous |
+| `jump_velocity` | `-312 px/s` | **`-318 px/s`** | Đỉnh nhảy đơn $H_1 = 318^2 / (2 \times 1020) = \mathbf{49.57\text{ px}}$ (`3.10 tiles`) |
+| `double_jump_velocity` | `-280 px/s` | **`-286 px/s`** | Đỉnh nhảy 2 $H_2 = 286^2 / (2 \times 1020) = \mathbf{40.10\text{ px}}$ → Tổng **`89.67 px` (`5.60 tiles`)** |
+| `max_fall_speed` | `460 px/s` | **`480 px/s`** | Hỗ trợ cảm giác đâm mạnh của `plunge_attack` |
+| `jump_cut_gravity_multiplier` | `2.6` | **`2.6`** | Nhả nút nhảy sớm cắt độ cao gọn |
+| `air_jumps_max` | `1` | **`1`** | Giữ double-jump; cấm air-dash / air-slide |
+
+#### 3. Coyote Time & Jump Buffer
+
+- **Kết quả kiểm tra `player_state_machine.gd`:** Đã có sẵn `coyote_time = 0.10` (dòng 33) và `jump_buffer_time = 0.10` (dòng 34) cùng logic `coyote_timer` / `jump_buffer_timer` hoàn chỉnh.
+- **Thông số chốt:**
+  - `coyote_time`: **`0.10 s`** (`~6 frames` ở 60 FPS) — cho phép bấm nhảy thường trong 6 frames sau khi chạy rời mép nền.
+  - `jump_buffer_time`: **`0.10 s`** (`~6 frames` ở 60 FPS) — đệm phím nhảy trước khi chạm đất.
+  - Khi nhảy đã kích hoạt (tiêu thụ coyote) hoặc khi trượt `DODGE` rơi khỏi mép nền, reset `coyote_timer = 0.0` để tránh nhảy đúp lỗi.
+
+#### 4. Bám Mép (`LEDGE_GRAB`)
+
+- **Tư thế treo chờ:** Khi bắt được mép nền đặc (`FALL` hoặc `JUMP` với `vy > -60`), nhân vật giữ tư thế treo cố định (`vx = 0, vy = 0`, mặt hướng vào tường, animation `ledge_grab`), **không tự leo lên**.
+- **Quy tắc thoát bám mép (tách bạch 3 phím — tránh leo nhầm):**
+
+| Thao tác người chơi | Hành vi chốt | Thông số |
+|---|---|---|
+| **Bấm Lên (`move_up` / `W` / `↑`)** | **CHỈ phím này kích hoạt leo lên (`LEDGE_CLIMB`)** | Dịch chuyển lên bục `(+12 * wall_dir, -28) px`, `ledge_climb_cooldown = 0.16 s`, hồi `air_jumps_left = air_jumps_max` |
+| **Bấm Xuống (`move_down` / `S` / `↓`)** | Buông tay rơi xuống ngay (`FALL`) | `ledge_grab_cooldown = 0.22 s` (tránh dính lại mép cũ) |
+| **Bấm Nhảy (`jump`) hoặc hướng ngược + `jump`** | **Grab-cancel**: bật nhảy khỏi mép ngay lập tức (`JUMP`), **KHÔNG leo lên** | `vy = -318 px/s`; `vx = -wall_dir * 165 px/s` (nếu giữ hướng ngược) hoặc `-wall_dir * 95 px/s` (nếu `jump` trung lập); `ledge_grab_cooldown = 0.22 s`; giữ quyền dùng double-jump |
+
+#### 5. Leo Tường Có Đánh Dấu (`WALL_CLIMB`)
+
+- **Bề mặt hợp lệ:** Chỉ kích hoạt trên tường thuộc nhóm **`climbable_walls`** (bám bằng mũi kiếm, animation `wall_climb`). Tường thường không thể leo.
+- **Đạp tường nhảy cao hơn nhảy thường (`WALL_JUMP`):**
+  - `wall_climb_speed`: **`75 px/s`** (`82.5 px/s` khi có `bead_move_speed`).
+  - `wall_jump_vx`: **`205 px/s`** (đẩy ngang ra khỏi tường dứt khoát theo hướng `-wall_dir`).
+  - `wall_jump_vy`: **`-342 px/s`** (khỏe/cao hơn nhảy thường `-318 px/s` khoảng `+7.5%` → đạt độ cao `~57.3 px` / `~3.58 tiles`, tạo cảm giác đạp tường bật mạnh).
+  - `wall_climb_cooldown` sau khi đạp tường nhảy: **`0.18 s`** (đủ để tách tường khi bật nhảy; khi bám tường hồi `air_jumps_left = air_jumps_max`).
+- **Bị đánh lúc đang leo KHÔNG cấm leo tiếp:**
+  - Nếu nhận sát thương trong lúc đang `WALL_CLIMB`: nhân vật thoát `WALL_CLIMB`, vào `HURT` nhận sát thương + giật nhẹ bình thường (`hurt_knockback_duration = 0.12 s`, `hurt_iframes = 0.65 s`), **tuyệt đối KHÔNG đặt cờ khóa cấm leo** và **đặt `wall_climb_cooldown = 0.0`** ngay khi kết thúc `HURT` để người chơi có thể bám/leo lại tường `climbable_walls` ngay lập tức.
+
+
 
 
 

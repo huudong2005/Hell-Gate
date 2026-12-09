@@ -2,9 +2,9 @@ extends SceneTree
 
 ## Headless verification tests for GĐ4 Art & Atmosphere Dark Fantasy:
 ## - 17 new pixelfx load cleanly via AtmosphereFxBuilder / PixelfxLoader with shared SpriteFrames cache
-## - dark_fantasy_props.json (24 props across 3 biomes) & player_lantern_prop.png
+## - dark_fantasy_props.json (24 props across 3 biomes) & player_lantern_prop.png removed
 ## - Biome 1/2/3 atmosphere props + ambient FX caps & zero colliders on props
-## - Player LanternSprite facing sync & torch_tier (2/1/0) visual states
+## - Player has NO LanternSprite; TorchLight (PointLight2D + torch_flicker.gd) responds to torch_tier (2/1/0)
 ## - GameData biome1_intro exact Vietnamese copy & no typos
 ## - HUD BannerAnchor / Brazier PromptPanel positioning + anti-overlap when banner is visible
 ## - RuneDoor (RUNE_LOCK) rune-circle FX & ExitGate portal FX
@@ -47,10 +47,10 @@ func _run_deferred() -> void:
 	var logs: Array[String] = []
 
 	_test_17_pixelfx_and_cache(logs)
-	_test_dark_fantasy_props_and_lantern_tex(logs)
+	_test_dark_fantasy_props_and_no_lantern_asset(logs)
 	_test_biome1_intro_copy(logs)
 	await _test_hud_and_brazier_anti_overlap(logs)
-	await _test_player_lantern_and_combat_fx(logs)
+	await _test_player_torch_light_and_combat_fx(logs)
 	await _test_rune_door_and_exit_gate_fx(logs)
 	await _test_biome_atmosphere_builders(logs)
 
@@ -133,7 +133,7 @@ func _test_17_pixelfx_and_cache(logs: Array[String]) -> void:
 	logs.append("[PASS] All 17 pixelfx valid + shared static SpriteFrames cache")
 
 
-func _test_dark_fantasy_props_and_lantern_tex(logs: Array[String]) -> void:
+func _test_dark_fantasy_props_and_no_lantern_asset(logs: Array[String]) -> void:
 	var catalog := _AtmosphereFxBuilder.load_props_catalog()
 	_assert_eq(bool(catalog.get("ok", false)), true, "dark_fantasy_props.json loads cleanly", logs)
 	_assert_eq(int(catalog.get("prop_count", 0)), 24, "dark_fantasy_props.json defines 24 props", logs)
@@ -146,11 +146,9 @@ func _test_dark_fantasy_props_and_lantern_tex(logs: Array[String]) -> void:
 			_assert_eq(spr.get_child_count(), 0, "Decorative prop Sprite2D has no colliders/children", logs)
 			spr.free()
 
-	var lantern_tex := load("res://art/player_lantern_prop.png") as Texture2D
-	_assert_true(lantern_tex != null, "player_lantern_prop.png loads cleanly", logs)
-	if lantern_tex != null:
-		_assert_eq(lantern_tex.get_size(), Vector2(16, 16), "player_lantern_prop.png size == 16x16", logs)
-	logs.append("[PASS] dark_fantasy_props.json (24 props, 3 biomes) & player_lantern_prop.png")
+	_assert_eq(FileAccess.file_exists("res://art/player_lantern_prop.png"), false, "player_lantern_prop.png file no longer exists", logs)
+	_assert_eq(ResourceLoader.exists("res://art/player_lantern_prop.png"), false, "player_lantern_prop.png resource no longer exists", logs)
+	logs.append("[PASS] dark_fantasy_props.json (24 props, 3 biomes) & player_lantern_prop.png removed")
 
 
 func _test_biome1_intro_copy(logs: Array[String]) -> void:
@@ -209,7 +207,7 @@ func _test_hud_and_brazier_anti_overlap(logs: Array[String]) -> void:
 	logs.append("[PASS] HUD BannerAnchor + Brazier PromptPanel anti-overlap")
 
 
-func _test_player_lantern_and_combat_fx(logs: Array[String]) -> void:
+func _test_player_torch_light_and_combat_fx(logs: Array[String]) -> void:
 	var rm := root.get_node_or_null("RunManager")
 	rm.call("start_run", 402)
 	rm.call("select_weapon", 0)
@@ -223,44 +221,54 @@ func _test_player_lantern_and_combat_fx(logs: Array[String]) -> void:
 	arena.add_child(player)
 	await physics_frame
 
-	# 1. LanternSprite checks (strictly 1 lantern node in Player subtree — §24.6 C)
+	# 1. Confirm LanternSprite is completely removed from Player subtree
 	var lantern_nodes: Array[Node] = []
 	var stack: Array[Node] = [player]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
-		if cur is Sprite2D:
+		if cur.name.to_lower().contains("lantern"):
+			lantern_nodes.append(cur)
+		elif cur is Sprite2D:
 			var s := cur as Sprite2D
-			var is_lantern_name := cur.name.to_lower().contains("lantern")
-			var is_lantern_tex := s.texture != null and s.texture.resource_path == "res://art/player_lantern_prop.png"
-			if is_lantern_name or is_lantern_tex:
+			if s.texture != null and s.texture.resource_path == "res://art/player_lantern_prop.png":
 				lantern_nodes.append(cur)
 		for child in cur.get_children():
 			stack.append(child)
-	_assert_eq(lantern_nodes.size(), 1, "Player has strictly 1 LanternSprite node (no duplicates)", logs)
+	_assert_eq(lantern_nodes.size(), 0, "Player has 0 LanternSprite nodes", logs)
+	_assert_true(player.get_node_or_null("VisualPivot/LanternSprite") == null, "Player VisualPivot/LanternSprite is null", logs)
 
-	var lantern := player.get_node_or_null("VisualPivot/LanternSprite") as Sprite2D
-	_assert_true(lantern != null, "Player has VisualPivot/LanternSprite", logs)
-	if lantern != null:
-		_assert_true(lantern.texture != null and lantern.texture.resource_path == "res://art/player_lantern_prop.png", "LanternSprite uses player_lantern_prop.png", logs)
-		var st: Variant = player.get("_state")
-		st.facing = 1
-		player.call("_update_lantern_visual")
-		var pos_r := lantern.position.x
-		st.facing = -1
-		player.call("_update_lantern_visual")
-		var pos_l := lantern.position.x
-		_assert_true(pos_r * pos_l < 0.0, "LanternSprite X flips with facing (R=%.1f, L=%.1f)" % [pos_r, pos_l], logs)
+	# 1b. Confirm TorchLight (PointLight2D + torch_flicker.gd) remains intact and responds to torch_tier (2 -> 1 -> 0)
+	var torch_light := player.get_node_or_null("TorchLight") as PointLight2D
+	_assert_true(torch_light != null, "Player retains TorchLight (PointLight2D)", logs)
+	if torch_light != null:
+		var torch_script: Script = torch_light.get_script() as Script
+		_assert_true(torch_script != null and torch_script.resource_path == "res://scripts/torch_flicker.gd", "TorchLight uses torch_flicker.gd", logs)
 
-		rm.call("debug_set_torch", 100.0) # tier 2
-		player.call("_update_lantern_visual")
-		var lum_strong := lantern.modulate.r + lantern.modulate.g
-		rm.call("debug_set_torch", 30.0) # tier 1
-		player.call("_update_lantern_visual")
-		var lum_dim := lantern.modulate.r + lantern.modulate.g
-		rm.call("debug_set_torch", 0.0) # tier 0
-		player.call("_update_lantern_visual")
-		var lum_out := lantern.modulate.r + lantern.modulate.g
-		_assert_true(lum_strong > lum_dim and lum_dim > lum_out, "LanternSprite brightness decreases across torch tiers 2 -> 1 -> 0", logs)
+		rm.call("debug_set_torch", 100.0) # tier 2 (STRONG)
+		torch_light.call("_refresh_target_profile", true)
+		torch_light.call("_process", 0.016)
+		_assert_eq(int(torch_light.call("get_torch_tier")), 2, "TorchLight tier == 2 at 100% fuel", logs)
+		_assert_eq(torch_light.enabled, true, "TorchLight enabled at tier 2 (STRONG)", logs)
+		var energy_strong := torch_light.energy
+		var scale_strong := torch_light.texture_scale
+
+		rm.call("debug_set_torch", 30.0) # tier 1 (DIM)
+		torch_light.call("_refresh_target_profile", true)
+		torch_light.call("_process", 0.016)
+		_assert_eq(int(torch_light.call("get_torch_tier")), 1, "TorchLight tier == 1 at 30% fuel", logs)
+		_assert_eq(torch_light.enabled, true, "TorchLight enabled at tier 1 (DIM)", logs)
+		var energy_dim := torch_light.energy
+		var scale_dim := torch_light.texture_scale
+
+		rm.call("debug_set_torch", 0.0) # tier 0 (OUT)
+		torch_light.call("_refresh_target_profile", true)
+		torch_light.call("_process", 0.016)
+		_assert_eq(int(torch_light.call("get_torch_tier")), 0, "TorchLight tier == 0 at 0% fuel", logs)
+		_assert_eq(torch_light.enabled, false, "TorchLight disabled at tier 0 (OUT)", logs)
+		_assert_approx(torch_light.energy, 0.0, 0.001, "TorchLight energy == 0.0 at tier 0 (OUT)", logs)
+
+		_assert_true(energy_strong > energy_dim and energy_dim > 0.0, "TorchLight energy decreases across tiers 2 -> 1 -> 0 (%.2f > %.2f > 0)" % [energy_strong, energy_dim], logs)
+		_assert_true(scale_strong > scale_dim and scale_dim > 0.0, "TorchLight texture_scale decreases across tiers 2 -> 1 (%.2f > %.2f)" % [scale_strong, scale_dim], logs)
 
 	# 2. Combat FX: sword-combo on warden_blade combo6
 	var children_before := arena.get_child_count()
@@ -294,7 +302,7 @@ func _test_player_lantern_and_combat_fx(logs: Array[String]) -> void:
 
 	arena.free()
 	rm.call("reset_run", false)
-	logs.append("[PASS] Player LanternSprite & 4 combat Pixelfx bursts")
+	logs.append("[PASS] Player TorchLight (no LanternSprite) & 4 combat Pixelfx bursts")
 
 
 func _test_rune_door_and_exit_gate_fx(logs: Array[String]) -> void:
