@@ -27,7 +27,8 @@
 - **Nghiệm thu QA (GĐ3 close-out trước đợt nối sprite):** **PASS KIỂM TRA HEADLESS** — `1338/1338` assertions PASS qua 11 bộ test (`823/823` GĐ0–GĐ2 + `515/515` GĐ3) + `4/4` smoke test scene (`MainMenu`, `Biome1`, `Biome2`, `Biome3` exit `0`). Chi tiết và các mục chờ anh Đông playtest GUI thật trên máy xem [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md).
 - **Nghiệm thu QA mới nhất (sau nối sprite hiệp sĩ áo choàng đỏ):** **PASS** — **`1,374/1,374` assertions PASS**, **`4/4` smoke test scene exit `0`**, **`14/14` sheet PNG sạch alpha**.
 - **Nghiệm thu QA (sau chốt 3 quyết định GĐ3 & vá God Mode):** **PASS KIỂM TRA HEADLESS** — `1,402/1,402` assertions PASS (`11/11` bộ test: `823/823` GĐ0–GĐ2 + `579/579` GĐ3), `4/4` smoke test scene exit `0` (chi tiết tại [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md)).
-- **Nghiệm thu QA mới nhất (cập nhật animation nhân vật, combo kiếm 6 đòn & căn lại `SlashFxSprite`):** **PASS KIỂM TRA HEADLESS** — **`1,484/1,484` assertions PASS** (`11/11` bộ test), **`4/4` smoke test scene exit `0`**, **`17/17` sheet PNG sạch alpha**.
+- **Nghiệm thu QA (cập nhật animation nhân vật, combo kiếm 6 đòn & căn lại `SlashFxSprite`):** **PASS KIỂM TRA HEADLESS** — `1,484/1,484` assertions PASS (`11/11` bộ test), `4/4` smoke test scene exit `0`, `17/17` sheet PNG sạch alpha.
+- **Nghiệm thu QA mới nhất (sửa lỗi soft-lock phòng `COMBAT_LOCK` & `RuneDoor`):** **PASS KIỂM TRA HEADLESS** — **`1,505/1,505` assertions PASS** (`11/11` bộ test, gồm **21 assertions mới** trong `test_gd2_gameplay.gd`), **`4/4` smoke test scene exit `0`**, **0 lỗi chặn**.
 
 ### 3 Quyết định GĐ3 đã chốt
 
@@ -52,6 +53,24 @@
   - `godot/scripts/player.gd`, `player_state_machine.gd`, `game_data.gd`, `hit_sparks.gd`: nạp ưu tiên `res://art/knight/knight_red_cape.json` (fallback `player_sheet_artpass.json` -> `player_sheet.png`), map chuỗi combo mặt đất `combo1` -> `combo2` -> `combo3` -> `combo4` -> `combo5` -> `combo6` và đòn không trung `air_attack`.
   - `godot/scripts/combat/brazier.gd`: kích hoạt animation `interact` trên Player khi tương tác Đài Lửa `[E]`.
   - `godot/scripts/run/run_manager.gd` + `player.gd`: phát signal `player_healed` để kích hoạt animation `injured_recover` khi hồi máu lần đầu trong mỗi run (reset cờ mỗi run mới).
+
+### Sửa lỗi quái lọt qua cửa phòng khóa `COMBAT_LOCK` & `RuneDoor` (Soft-lock Biome 2/3) — Đã hoàn thành
+
+- **Trạng thái:** **Đã hoàn thành & QA PASS** — **`1,505/1,505` assertions PASS** trên `11/11` bộ test (gồm **21 assertions mới** trong `godot/scripts/tests/test_gd2_gameplay.gd`), **`4/4` smoke test scene exit `0`**, **0 lỗi chặn**.
+- **Nguyên nhân đã đối chiếu trong code:**
+  - `godot/scenes/props/RuneDoor.tscn` dùng chung một sub-resource `RectangleShape2D` (`size = Vector2(16, 224)`) và `RuneDoor._build_visuals()` (`godot/scripts/map/rune_door.gd`) sửa trực tiếp `col_shape.shape.size` mà chưa `.duplicate()`, khiến cửa có `gate_height_px` thấp hơn (vd `128px` ở cửa phải phòng `hosts_secret` trong `godot/scripts/map/map_generator.gd`) ghi đè kích thước va chạm của các cửa `224px` khác, tạo khe hở phía trên cho quái bay lọt qua.
+  - `RoomRuntimeController` (`godot/scripts/map/room_runtime_controller.gd`) chưa lưu vị trí spawn/home của quái và chưa kéo quái đi lạc hoặc bị knockback ra ngoài `tile_rect` về lại phòng khi khóa hoặc trong lúc phòng đang khóa.
+- **Nội dung đã triển khai (chỉ sửa logic giữ biên phòng & va chạm cửa, không đổi luật mở cửa / số lượng quái / độ khó):**
+  1. **Khi phòng khóa (`RoomRuntimeController._lock_room` trong `godot/scripts/map/room_runtime_controller.gd`):**
+     - Lưu vị trí spawn/home của từng quái khi gọi `register_enemy(room_id, enemy_node)`.
+     - Khi gọi `_lock_room(room_id)`, kiểm tra mọi quái đã đăng ký còn sống của phòng; nếu vị trí nằm ngoài `tile_rect` của phòng (có margin an toàn vào trong để tránh mép cửa hai đầu phòng), kéo ngay về vị trí spawn/home trong phòng và reset `velocity = Vector2.ZERO` nếu quái có thuộc tính `velocity`.
+  2. **Trong lúc phòng đang khóa (`RoomRuntimeController._process` trong `godot/scripts/map/room_runtime_controller.gd`):**
+     - Kiểm tra định kỳ theo failsafe `~0.25s` đối với mọi quái còn sống của các phòng đang nằm trong `_locked_rooms`.
+     - Con nào bị knockback hoặc bay lọt ra ngoài `tile_rect` (tính kèm margin an toàn tránh mép cửa) thì kéo ngay về lại vị trí spawn/home trong phòng và reset `velocity = Vector2.ZERO`.
+  3. **Co giãn va chạm cửa (`RuneDoor.configure` / `_build_visuals` trong `godot/scripts/map/rune_door.gd`):**
+     - Mỗi `RuneDoor` tự tách bản sao riêng (`col_shape.shape = col_shape.shape.duplicate()`) cho `RectangleShape2D` của `CollisionShape2D` để không ghi đè lẫn nhau giữa các cửa trong cùng màn.
+     - Co giãn `CollisionShape2D` khớp đúng `gate_height_px` (`size = Vector2(16.0, gate_height_px)`, `position = Vector2(0.0, -gate_height_px * 0.5)`) để bịt kín toàn bộ chiều cao cửa, không để khe hở phía trên cho dơi/quái bay lọt.
+  4. **Giữ nguyên luật mở cửa & độ khó:** giữ nguyên cơ chế mở cửa khi giết hết quái đã đăng ký của phòng (`_on_room_enemy_died`), không thay đổi số lượng quái, loại quái hay độ khó.
 
 ## Trạng thái đối chiếu `project.godot` hiện tại
 
@@ -102,7 +121,7 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome2.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome3.tscn
     ```
-- Chạy 11 bộ unit test GĐ0–GĐ3 (kết quả mới nhất: **`1,484/1,484` assertions PASS**, `11/11` bộ test, `4/4` smoke test scene exit `0`; mốc trước đó tại [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) là `1,402/1,402` trước khi bổ sung combo 6 đòn & kiểm thử mới):
+- Chạy 11 bộ unit test GĐ0–GĐ3 (kết quả mới nhất: **`1,505/1,505` assertions PASS**, `11/11` bộ test — gồm 21 assertions mới trong `test_gd2_gameplay.gd`, `4/4` smoke test scene exit `0`; mốc tham chiếu chi tiết từng bộ test trước đó tại [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) là `1,402/1,402` trước khi bổ sung combo 6 đòn & vá `COMBAT_LOCK`/`RuneDoor`):
   - **GĐ0 + GĐ1 (`323/323`):**
     - `test_seams.gd` (`74/74 assertions`)
     - `test_gd1_seams.gd` (`117/117 assertions`)

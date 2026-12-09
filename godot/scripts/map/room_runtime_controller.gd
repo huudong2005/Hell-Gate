@@ -5,14 +5,19 @@ extends Node
 ## and unlocks them when all enemies assigned to that room_id have died.
 
 const _GameData := preload("res://scripts/run/game_data.gd")
+const TILE_SIZE_PX := 16.0
+const DOOR_MARGIN_X_PX := 24.0
+const CONTAINMENT_CHECK_INTERVAL := 0.25
 
 signal room_cleared(room_id: String)
 
 var _rooms_by_id: Dictionary = {} # room_id -> room dict
 var _room_enemies: Dictionary = {} # room_id -> Array[Node]
 var _room_doors: Dictionary = {} # room_id -> Array[Node]
+var _enemy_home_pos: Dictionary = {} # instance_id -> Vector2
 var _locked_rooms: Dictionary = {} # room_id -> bool
 var _cleared_rooms: Dictionary = {} # room_id -> bool
+var _containment_timer: float = 0.0
 var _player: Node2D = null
 var _hud: Node = null
 
@@ -21,8 +26,10 @@ func setup(rooms: Array, player: Node2D, hud: Node) -> void:
 	_rooms_by_id.clear()
 	_room_enemies.clear()
 	_room_doors.clear()
+	_enemy_home_pos.clear()
 	_locked_rooms.clear()
 	_cleared_rooms.clear()
+	_containment_timer = 0.0
 	_player = player
 	_hud = hud
 
@@ -44,18 +51,35 @@ func register_door(lock_id: String, door_node: Node) -> void:
 
 
 func register_enemy(room_id: String, enemy_node: Node) -> void:
-	if room_id.is_empty():
+	if room_id.is_empty() or enemy_node == null:
 		return
 	if not _room_enemies.has(room_id):
 		_room_enemies[room_id] = []
-	(_room_enemies[room_id] as Array).append(enemy_node)
+	var arr: Array = _room_enemies[room_id]
+	if enemy_node in arr:
+		return
+	arr.append(enemy_node)
+	if enemy_node is Node2D:
+		var home := (enemy_node as Node2D).global_position
+		var bounds := _get_room_bounds_px(room_id)
+		if bounds.size != Vector2.ZERO and not _is_point_in_bounds(home, bounds):
+			home = _clamp_point_to_bounds(home, bounds)
+		_enemy_home_pos[enemy_node.get_instance_id()] = home
 	if enemy_node.has_signal("died"):
 		enemy_node.connect("died", func(_eid: String, _is_elite: bool) -> void:
 			_on_room_enemy_died(room_id, enemy_node)
 		)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not _locked_rooms.is_empty():
+		_containment_timer += delta
+		if _containment_timer >= CONTAINMENT_CHECK_INTERVAL:
+			_containment_timer = 0.0
+			for locked_rid in _locked_rooms.keys():
+				if _locked_rooms.get(locked_rid, false):
+					_pull_outside_enemies_into_room(str(locked_rid))
+
 	if _player == null or not is_instance_valid(_player):
 		return
 	var px := _player.global_position.x
@@ -65,7 +89,7 @@ func _process(_delta: float) -> void:
 		var rd: Dictionary = _rooms_by_id[rid]
 		var trig_x := float(rd.get("trigger_x", INF))
 		var rect: Rect2i = rd.get("tile_rect", Rect2i())
-		var max_x := float(rect.position.x + rect.size.x) * 16.0
+		var max_x := float(rect.position.x + rect.size.x) * TILE_SIZE_PX
 		if px >= trig_x and px <= max_x:
 			var alive := _prune_alive(_room_enemies.get(rid, []))
 			_room_enemies[rid] = alive
@@ -80,6 +104,7 @@ func _lock_room(room_id: String) -> void:
 	for door in _room_doors.get(room_id, []):
 		if is_instance_valid(door) and door.has_method("lock"):
 			door.call("lock")
+	_pull_outside_enemies_into_room(room_id)
 
 	# Engage HUD boss/elite bar if this room holds Boss or Elite
 	if _hud != null and is_instance_valid(_hud):
@@ -137,6 +162,8 @@ func _get_method_arg_count(obj: Object, method_name: String) -> int:
 
 
 func _on_room_enemy_died(room_id: String, enemy_node: Node) -> void:
+	if is_instance_valid(enemy_node):
+		_enemy_home_pos.erase(enemy_node.get_instance_id())
 	if not _room_enemies.has(room_id):
 		return
 	var list: Array = _room_enemies[room_id]
@@ -163,6 +190,73 @@ func _on_room_enemy_died(room_id: String, enemy_node: Node) -> void:
 				if _hud.has_method("set_elite_engaged"):
 					_hud.call("set_elite_engaged", false)
 		room_cleared.emit(room_id)
+
+
+func _get_room_bounds_px(room_id: String) -> Rect2:
+	if not _rooms_by_id.has(room_id):
+		return Rect2()
+	var rd: Dictionary = _rooms_by_id[room_id]
+	var rect: Rect2i = rd.get("tile_rect", Rect2i())
+	if rect.size.x <= 0 or rect.size.y <= 0:
+		return Rect2()
+	var x0 := float(rect.position.x) * TILE_SIZE_PX
+	var y0 := float(rect.position.y) * TILE_SIZE_PX
+	var w := float(rect.size.x) * TILE_SIZE_PX
+	var h := float(rect.size.y) * TILE_SIZE_PX
+	var margin_x := DOOR_MARGIN_X_PX if w > DOOR_MARGIN_X_PX * 2.0 + TILE_SIZE_PX else 0.0
+	return Rect2(x0 + margin_x, y0, w - margin_x * 2.0, h)
+
+
+func _is_point_in_bounds(pos: Vector2, bounds: Rect2) -> bool:
+	if bounds.size == Vector2.ZERO:
+		return true
+	return (
+		pos.x >= bounds.position.x
+		and pos.x <= bounds.end.x
+		and pos.y >= bounds.position.y
+		and pos.y <= bounds.end.y
+	)
+
+
+func _clamp_point_to_bounds(pos: Vector2, bounds: Rect2) -> Vector2:
+	var pad_x := minf(TILE_SIZE_PX, bounds.size.x * 0.25)
+	var pad_y := minf(TILE_SIZE_PX, bounds.size.y * 0.25)
+	return Vector2(
+		clampf(pos.x, bounds.position.x + pad_x, bounds.end.x - pad_x),
+		clampf(pos.y, bounds.position.y + pad_y, bounds.end.y - pad_y)
+	)
+
+
+func _pull_outside_enemies_into_room(room_id: String) -> void:
+	var bounds := _get_room_bounds_px(room_id)
+	if bounds.size == Vector2.ZERO:
+		return
+	for raw_enemy in _room_enemies.get(room_id, []):
+		var enemy := raw_enemy as Node
+		if enemy == null or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+			continue
+		if enemy.get("is_dead") == true:
+			continue
+		if not (enemy is Node2D):
+			continue
+		var e2d := enemy as Node2D
+		if _is_point_in_bounds(e2d.global_position, bounds):
+			continue
+		var iid: int = enemy.get_instance_id()
+		var target_pos: Vector2 = _enemy_home_pos.get(iid, bounds.get_center())
+		if not _is_point_in_bounds(target_pos, bounds):
+			target_pos = _clamp_point_to_bounds(target_pos, bounds)
+			if not _is_point_in_bounds(target_pos, bounds):
+				target_pos = bounds.get_center()
+		e2d.global_position = target_pos
+		if enemy is CharacterBody2D:
+			(enemy as CharacterBody2D).velocity = Vector2.ZERO
+		elif enemy.get("velocity") is Vector2:
+			enemy.set("velocity", Vector2.ZERO)
+		if enemy.get("_knockback_vel") is Vector2:
+			enemy.set("_knockback_vel", Vector2.ZERO)
+		if enemy.get("_knockback_timer") != null:
+			enemy.set("_knockback_timer", 0.0)
 
 
 func _prune_alive(list: Array) -> Array:

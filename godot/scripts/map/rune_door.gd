@@ -21,11 +21,13 @@ const RUNE_DOOR_TEX := "res://art/rune_door.png"
 @onready var rune_light: PointLight2D = get_node_or_null("RuneLight") as PointLight2D
 
 var _activated_switches: Dictionary = {}
+var _unique_shape: RectangleShape2D = null
 
 
 func _ready() -> void:
 	add_to_group("rune_doors")
 	add_to_group("lockable_doors")
+	_sync_collision_shape()
 	_build_visuals()
 	_apply_lock_state(is_locked)
 
@@ -36,7 +38,8 @@ func configure(p_door_id: String, p_mode: String, p_lock_id: String, p_starts_lo
 	lock_id = p_lock_id
 	is_locked = p_starts_locked
 	required_switches = maxi(1, p_required_switches)
-	gate_height_px = p_height_px
+	gate_height_px = maxf(32.0, p_height_px)
+	_sync_collision_shape()
 	if is_inside_tree():
 		_build_visuals()
 		_apply_lock_state(is_locked)
@@ -80,10 +83,24 @@ func _apply_lock_state(locked: bool) -> void:
 		rune_light.enabled = locked and lock_mode == "RUNE_LOCK"
 
 
+func _sync_collision_shape() -> void:
+	var cs := col_shape if col_shape != null else (get_node_or_null("CollisionShape2D") as CollisionShape2D)
+	if cs == null:
+		return
+	var h := maxf(32.0, gate_height_px)
+	if _unique_shape == null or cs.shape != _unique_shape:
+		if cs.shape is RectangleShape2D:
+			_unique_shape = (cs.shape as RectangleShape2D).duplicate() as RectangleShape2D
+		else:
+			_unique_shape = RectangleShape2D.new()
+		cs.shape = _unique_shape
+	_unique_shape.size = Vector2(16.0, h)
+	cs.position = Vector2(0.0, -h * 0.5)
+
+
 func _build_visuals() -> void:
-	if col_shape != null and col_shape.shape is RectangleShape2D:
-		(col_shape.shape as RectangleShape2D).size = Vector2(16.0, gate_height_px)
-		col_shape.position = Vector2(0.0, -gate_height_px * 0.5)
+	_sync_collision_shape()
+	var h := maxf(32.0, gate_height_px)
 
 	var props_tex := load(PROPS_TEX) as Texture2D
 	var rune_tex := load(RUNE_DOOR_TEX) as Texture2D
@@ -102,8 +119,8 @@ func _build_visuals() -> void:
 			door_spr.offset = Vector2(0.0, -30.0)
 			closed_visual.add_child(door_spr)
 			# Stone seal bars above the 64px rune door frame up to corridor ceiling
-			if props_tex != null and gate_height_px > 64.0:
-				var top_bars := int(round((gate_height_px - 64.0) / 16.0))
+			if props_tex != null and h > 64.0:
+				var top_bars := int(round((h - 64.0) / 16.0))
 				for i in range(top_bars):
 					var bar := Sprite2D.new()
 					var atlas := AtlasTexture.new()
@@ -114,7 +131,7 @@ func _build_visuals() -> void:
 					bar.modulate = Color(0.55, 0.85, 0.80, 1.0)
 					closed_visual.add_child(bar)
 		elif props_tex != null:
-			var bar_count := maxi(4, int(round(gate_height_px / 16.0)))
+			var bar_count := maxi(4, int(round(h / 16.0)))
 			for i in range(bar_count):
 				var spr := Sprite2D.new()
 				var atlas := AtlasTexture.new()

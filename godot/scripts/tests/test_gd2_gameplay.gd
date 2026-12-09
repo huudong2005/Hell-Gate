@@ -57,6 +57,7 @@ func _run_deferred() -> void:
 	await _test_props_cells_and_boss_integration(logs)
 	await _test_biome1_procedural_and_biome2_flow(logs)
 	await _test_gd2_integration_fixes(logs)
+	await _test_room_lock_containment_and_rune_door_heights(logs)
 
 	if FileAccess.file_exists(TEST_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE_PATH))
@@ -621,3 +622,112 @@ func _test_gd2_integration_fixes(logs: Array[String]) -> void:
 	b2.free()
 	rm.call("reset_run", false)
 	logs.append("[PASS] GD2 integration fixes (BossBarBox, ExitGate->Biome2 transition, Biome2 ambient, occluders, SecretWall)")
+
+
+func _test_room_lock_containment_and_rune_door_heights(logs: Array[String]) -> void:
+	var rm := root.get_node_or_null("RunManager")
+	rm.call("start_run", 7701)
+
+	var arena := Node2D.new()
+	root.add_child(arena)
+	_add_test_floor(arena, 256.0, 1400.0)
+
+	# Test 4: Independent RuneDoor CollisionShape2D heights (320.0 vs 128.0, plus pre-add_child 192.0)
+	var door_scene := load("res://scenes/props/RuneDoor.tscn") as PackedScene
+	var door_tall := door_scene.instantiate()
+	door_tall.position = Vector2(216.0, 256.0)
+	arena.add_child(door_tall)
+	door_tall.call("configure", "d_tall", "COMBAT_LOCK", "room_combat_0", false, 0, 320.0)
+
+	var door_short := door_scene.instantiate()
+	door_short.position = Vector2(584.0, 256.0)
+	arena.add_child(door_short)
+	door_short.call("configure", "d_short", "COMBAT_LOCK", "room_combat_0", false, 0, 128.0)
+
+	var door_pre := door_scene.instantiate()
+	door_pre.call("configure", "d_pre", "RUNE_LOCK", "r_pre", true, 1, 192.0)
+	door_pre.position = Vector2(700.0, 256.0)
+	arena.add_child(door_pre)
+
+	var cs_tall := door_tall.get_node("CollisionShape2D") as CollisionShape2D
+	var cs_short := door_short.get_node("CollisionShape2D") as CollisionShape2D
+	var cs_pre := door_pre.get_node("CollisionShape2D") as CollisionShape2D
+	var rect_tall := cs_tall.shape as RectangleShape2D
+	var rect_short := cs_short.shape as RectangleShape2D
+	var rect_pre := cs_pre.shape as RectangleShape2D
+
+	_assert_true(rect_tall != null and rect_short != null and rect_tall != rect_short, "RuneDoor instances duplicate RectangleShape2D independently", logs)
+	_assert_approx(rect_tall.size.y, 320.0, 0.01, "Tall RuneDoor keeps height 320.0 after short door configured", logs)
+	_assert_approx(cs_tall.position.y, -160.0, 0.01, "Tall RuneDoor CollisionShape2D.position.y == -160.0", logs)
+	_assert_approx(rect_short.size.y, 128.0, 0.01, "Short RuneDoor has height 128.0", logs)
+	_assert_approx(cs_short.position.y, -64.0, 0.01, "Short RuneDoor CollisionShape2D.position.y == -64.0", logs)
+	_assert_approx(rect_pre.size.y, 192.0, 0.01, "Pre-add_child configured RuneDoor has height 192.0", logs)
+	_assert_approx(cs_pre.position.y, -96.0, 0.01, "Pre-add_child configured RuneDoor CollisionShape2D.position.y == -96.0", logs)
+
+	# RoomRuntimeController setup: room_combat_0 spans x=[200..600] (cols 12..37, width 25 tiles -> 192..592)
+	var player := (load("res://scenes/Player.tscn") as PackedScene).instantiate() as CharacterBody2D
+	player.position = Vector2(140.0, 256.0)
+	arena.add_child(player)
+
+	var ctrl: Node = (load("res://scripts/map/room_runtime_controller.gd") as GDScript).new()
+	arena.add_child(ctrl)
+	var room_def := {
+		"room_id": "room_combat_0",
+		"locked_on_enter": true,
+		"tile_rect": Rect2i(12, 0, 25, 20), # x: 192..592, y: 0..320 (inner bounds x: 216..568)
+		"trigger_x": 240.0,
+	}
+	ctrl.call("setup", [room_def], player, null)
+	ctrl.call("register_door", "room_combat_0", door_tall)
+	ctrl.call("register_door", "room_combat_0", door_short)
+
+	# Test 1: Enemy registered (one spawned inside then wandered outside; one registered outside) -> pulled inside on _lock_room
+	var husk := (load("res://scenes/enemies/ShackledHusk.tscn") as PackedScene).instantiate() as CharacterBody2D
+	var home_pos := Vector2(360.0, 256.0)
+	husk.position = home_pos
+	arena.add_child(husk)
+	ctrl.call("register_enemy", "room_combat_0", husk)
+
+	# Simulate enemy chasing player outside room before room locks
+	husk.global_position = Vector2(120.0, 256.0)
+	husk.velocity = Vector2(-140.0, 0.0)
+
+	var bat := (load("res://scenes/enemies/NightbloodBat.tscn") as PackedScene).instantiate() as CharacterBody2D
+	bat.position = Vector2(680.0, 180.0) # registered outside right bound
+	arena.add_child(bat)
+	ctrl.call("register_enemy", "room_combat_0", bat)
+
+	# Player enters trigger_x -> _process locks room and pulls outside enemies back inside
+	player.global_position = Vector2(250.0, 256.0)
+	ctrl.call("_process", 0.016)
+	_assert_eq(bool(door_tall.get("is_locked")), true, "COMBAT_LOCK left door locks on room enter", logs)
+	_assert_eq(bool(door_short.get("is_locked")), true, "COMBAT_LOCK right door locks on room enter", logs)
+	_assert_approx(husk.global_position.x, home_pos.x, 0.1, "Enemy pulled back to registered home_pos.x on room lock", logs)
+	_assert_eq(husk.velocity, Vector2.ZERO, "Enemy velocity reset to ZERO on room lock pullback", logs)
+	_assert_true(bat.global_position.x >= 216.0 and bat.global_position.x <= 568.0, "Outside-registered bat clamped inside room x bounds on lock", logs)
+
+	# Test 2: While locked, enemy gets knocked/flies outside tile_rect -> periodic _process check pulls back + velocity ZERO
+	husk.global_position = Vector2(760.0, 256.0)
+	husk.velocity = Vector2(280.0, -45.0)
+	bat.global_position = Vector2(640.0, -40.0)
+	bat.velocity = Vector2(180.0, -120.0)
+	ctrl.call("_process", 0.26)
+	_assert_approx(husk.global_position.x, home_pos.x, 0.1, "Locked room periodic check pulls escaped husk back to home_pos", logs)
+	_assert_eq(husk.velocity, Vector2.ZERO, "Locked room periodic check resets husk velocity to ZERO", logs)
+	_assert_true(bat.global_position.x >= 216.0 and bat.global_position.x <= 568.0, "Locked room periodic check pulls escaped bat back into x bounds", logs)
+	_assert_true(bat.global_position.y >= 0.0 and bat.global_position.y <= 320.0, "Locked room periodic check pulls escaped bat back into y bounds", logs)
+	_assert_eq(bat.velocity, Vector2.ZERO, "Locked room periodic check resets bat velocity to ZERO", logs)
+
+	# Test 3: Killing all enemies unlocks doors and emits room_cleared
+	var cleared_ids: Array[String] = []
+	ctrl.connect("room_cleared", func(rid: String) -> void: cleared_ids.append(rid))
+	husk.call("take_hit", {"damage": 9999, "source_pos": player.global_position})
+	_assert_eq(bool(door_tall.get("is_locked")), true, "Door remains locked while 1 enemy alive", logs)
+	bat.call("take_hit", {"damage": 9999, "source_pos": player.global_position})
+	_assert_eq(bool(door_tall.get("is_locked")), false, "Left COMBAT_LOCK door unlocks when all enemies die", logs)
+	_assert_eq(bool(door_short.get("is_locked")), false, "Right COMBAT_LOCK door unlocks when all enemies die", logs)
+	_assert_true("room_combat_0" in cleared_ids, "room_cleared signal emitted for room_combat_0", logs)
+
+	arena.free()
+	rm.call("reset_run", false)
+	logs.append("[PASS] COMBAT_LOCK enemy containment pullback & independent RuneDoor heights")
