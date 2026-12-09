@@ -15,7 +15,7 @@
 | **Repo Git** | Repo Git riêng tại `D:\Job\web-factory\projects\Hell_Gate\` | Không dùng chung repo web |
 | **Thư viện VFX** | `tools/pixelfx/` (MIT, `pixelfx` v0.3.1, đã clone sẵn) | Xuất PNG + JSON kiểu Aseprite sang `godot/fx/` |
 
-## Trạng thái hiện tại — GĐ4 Hoàn thành (Close-out Headless)
+## Trạng thái hiện tại — GĐ4 + GĐ4 Polish Hoàn thành (Close-out Headless)
 
 - **Giai đoạn hoàn thành:** **GĐ4 — Art & Atmosphere Dark Fantasy** *(tiếp sau mốc GĐ1 `gd1` tại `b424adb`, GĐ2 `gd2` tại `18d1a10`, và GĐ3 `gd3` tại `4bb1b2e` / `2686b12`)*.
 - **Nội dung GĐ4 đã triển khai & nghiệm thu:**
@@ -30,7 +30,21 @@
     - **4 combat bursts:** `soul-rise` (`enemy_base.gd`), `collect-burst` (`cell_pickup.gd`), `heal` (`player.gd`), `sword-combo` (`player.gd` cho `warden_blade` combo 6), phát qua `PixelfxBurst` & `PixelfxLoader`.
   - **`Player` & Đèn lồng (`godot/scenes/Player.tscn`, `godot/scripts/player.gd`):** thêm `VisualPivot/LanternSprite` dùng `player_lantern_prop.png`, tự đổi bên theo hướng quay và thay đổi độ sáng theo `torch_tier`.
   - **Chính tả `biome1_intro` & Chống chồng khung `[E]` Đài Lửa:** chuẩn hóa chính tả `biome1_intro` trong `game_data.gd` & `docs/COPY-GD1.md`; chỉnh vị trí `HUD/BannerPanel` (`HUD.tscn`) và `Brazier/PromptPanel` (`Brazier.tscn`, `brazier.gd`) để không chồng nhau khi banner intro hiển thị.
-- **Nghiệm thu QA GĐ4 ([QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md)):** **PASS KIỂM TRA HEADLESS** — **`1,661/1,661` assertions PASS** qua **12/12 bộ test** (`1,505/1,505` qua 11 bộ GĐ0–GĐ3 + `156/156` trong `test_gd4_atmosphere.gd`), **`4/4` smoke test scene** (`MainMenu`, `Biome1`, `Biome2`, `Biome3`) exit `0`, **`0` lỗi chặn** (chờ anh Đông nghiệm thu thị giác khi chơi GUI thật).
+- **Nghiệm thu QA GĐ4 ban đầu ([QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md)):** PASS kiểm tra headless (`1,661/1,661` assertions PASS qua 12/12 bộ test, `4/4` smoke test scene exit `0`).
+
+### GĐ4 Polish — Hoàn thành & Nghiệm thu (`docs/GAME-DESIGN.md §24.6`)
+
+- **1 đèn lồng duy nhất (chống vẽ trùng):**
+  - Bỏ đèn lồng vẽ sẵn trên cả **17/17 sheet `godot/art/knight/*.png`** (`0` pixel bán trong suốt, `0` pixel khung/đèn hông; riêng `combo6.png` giữ nguyên vệt chém lửa).
+  - Giữ duy nhất `1` node `VisualPivot/LanternSprite` (`res://art/player_lantern_prop.png`) nhún theo nhân vật và đổi sáng / mờ / tắt theo `torch_tier`.
+- **Props sàn chạm đất & hiển thị trước địa hình:**
+  - Vẽ lại cụm cỏ / rêu / lá nhiều cỡ có gốc chạm sát đáy (`14/14` prop sàn có `bottom_pad == 0` trong `godot/art/dark_fantasy_props.png` & `dark_fantasy_props.json`).
+  - Sửa `AtmosphereFxBuilder` (`godot/scripts/art/atmosphere_fx_builder.gd`) neo đáy props chạm đúng `floor_y` theo chiều cao thật của atlas (`compute_floor_prop_y`), đồng thời đưa prop sàn lên `z_index = 1` (hiển thị trước lớp địa hình `z = 0`, giữ prop trần/tường ở `z_index = -2`).
+- **Quy tắc chọn lọc FX & props theo phòng/biome:**
+  - `MAX_FX_PER_ROOM = 2` (`START <= 1`, `EXIT = 0` FX nền phụ ngoài `ExitGate/portal`, `COMBAT`/khác `<= 1`, `BOSS`/`ELITE`/`SECRET <= 2`), `MAX_FX_PER_BIOME = 14`.
+  - `MAX_PROPS_PER_ROOM = 3`, `MAX_PROPS_PER_BIOME = 24`.
+  - `MAX_FIREFLIES_PER_BIOME = 3` (alpha dịu `0.40–0.48`, speed chậm `0.60–0.70`).
+- **Kết quả QA mới nhất ([QA-REPORT-GD4.md §4](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md#L73)):** **PASS KIỂM TRA HEADLESS** — **`1,861/1,861` assertions PASS** qua **12/12 bộ test** (`1,505/1,505` qua 11 bộ GĐ0–GĐ3 + **`356/356`** trong `test_gd4_atmosphere.gd`), **`4/4` smoke test scene** (`MainMenu`, `Biome1`, `Biome2`, `Biome3`) exit `0`, **`0` lỗi chặn** (chờ anh Đông nghiệm thu thị giác khi chơi GUI thật).
 
 ---
 
@@ -140,7 +154,7 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome2.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome3.tscn
     ```
-- Chạy 12 bộ unit test GĐ0–GĐ4 (kết quả mới nhất tại [QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md): **`1,661/1,661` assertions PASS**, `12/12` bộ test, `4/4` smoke test scene exit `0`):
+- Chạy 12 bộ unit test GĐ0–GĐ4 (kết quả mới nhất sau GĐ4 Polish tại [QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md): **`1,861/1,861` assertions PASS**, `12/12` bộ test, `4/4` smoke test scene exit `0`):
   - **GĐ0 + GĐ1 (`324/324`):**
     - `test_seams.gd` (`74/74 assertions`)
     - `test_gd1_seams.gd` (`118/118 assertions`)
@@ -155,8 +169,8 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     - `test_gd3_frontend.gd` (`81/81 assertions`)
     - `test_gd3_gameplay.gd` (`309/309 assertions`)
     - `test_gd3_audio.gd` (`109/109 assertions`)
-  - **GĐ4 (`156/156`):**
-    - `test_gd4_atmosphere.gd` (`156/156 assertions`)
+  - **GĐ4 + GĐ4 Polish (`356/356`):**
+    - `test_gd4_atmosphere.gd` (`356/356 assertions`)
   ```powershell
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_seams.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd1_seams.gd

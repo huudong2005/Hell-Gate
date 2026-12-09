@@ -27,7 +27,10 @@
           ],
           "anchor": "wall",
           "z_layer": "bg_decor",
-          "description": "Damp dark moss patch on prison stone wall"
+          "description": "Damp dark moss patch on prison stone wall",
+          "content_height": 22,
+          "bottom_pad": 7,
+          "top_pad": 3
         },
         {
           "id": "b1_ceiling_vines",
@@ -41,7 +44,10 @@
           ],
           "anchor": "ceiling",
           "z_layer": "bg_decor",
-          "description": "Hanging damp vines from ceiling"
+          "description": "Hanging damp vines from ceiling",
+          "content_height": 30,
+          "bottom_pad": 2,
+          "top_pad": 0
         },
         {
           "id": "b1_wall_crack",
@@ -55,7 +61,10 @@
           ],
           "anchor": "wall",
           "z_layer": "bg_decor",
-          "description": "Large fractured stone wall crack"
+          "description": "Large fractured stone wall crack",
+          "content_height": 28,
+          "bottom_pad": 2,
+          "top_pad": 2
         },
         {
           "id": "b1_cobweb_corner",
@@ -69,7 +78,10 @@
           ],
           "anchor": "ceiling_corner",
           "z_layer": "bg_decor",
-          "description": "Corner cobweb under ceiling arch"
+          "description": "Corner cobweb under ceiling arch",
+          "content_height": 29,
+          "bottom_pad": 3,
+          "top_pad": 0
         },
         {
           "id": "b1_water_puddle",
@@ -83,7 +95,10 @@
           ],
           "anchor": "floor",
           "z_layer": "floor_decor",
-          "description": "Reflective cold water puddle on prison floor"
+          "description": "Reflective cold water puddle on prison floor",
+          "content_height": 7,
+          "bottom_pad": 0,
+          "top_pad": 25
         },
         {
           "id": "b1_prisoner_bones",
@@ -97,7 +112,10 @@
           ],
           "anchor": "floor",
           "z_layer": "floor_decor",
-          "description": "Prisoner skull, bones, and broken shackle"
+          "description": "Prisoner skull, bones, and broken shackle",
+          "content_height": 13,
+          "bottom_pad": 0,
+          "top_pad": 19
         },
         {
           "id": "b1_floor_rubble",
@@ -111,7 +129,10 @@
           ],
           "anchor": "floor",
           "z_layer": "floor_decor",
-          "description": "Scattered broken stone bricks on floor"
+          "description": "Scattered broken stone bricks on floor",
+          "content_height": 10,
+          "bottom_pad": 0,
+          "top_pad": 22
         },
         {
           "id": "b1_glowing_moss",
@@ -126,7 +147,10 @@
           "anchor": "floor",
           "z_layer": "floor_decor",
           "emissive_hex": "#4BE3B0",
-          "description": "Soft glowing jade-emerald moss cluster"
+          "description": "Soft glowing jade-emerald moss cluster",
+          "content_height": 20,
+          "bottom_pad": 0,
+          "top_pad": 12
         }
       ]
     },
@@ -146,7 +170,10 @@
           ],
           "anchor": "floor",
           "z_layer": "floor_decor",
-          "description": "Cracked funerary urn spilling cold ash"
+          "description": "Cracked funerary urn spilling cold ash",
+          "content_height": 21,
+          "bottom_pad": 0,
+          "top_pad": 11
         },
         {
           "id": "b2_melted_candles",
@@ -161,7 +188,10 @@
           "anchor": "floor",
           "z_layer": "floor_decor",
           "emissive_hex": "#FFB84D",
-          "description": "Cluster of melted wax candles with warm flames"
+          "description": "Cluster of melted wax candles with warm flames",
+          "content_height": 24,
+          "bottom_pad": 0,
+          "top_pad": 8
         },
         {
           "id": "b2_cracked_tombstone",
@@ -175,7 +205,10 @@
           ],
           "anchor": "floor",
           "z_layer": "floor_decor",
-          "description": "Ancient cracked tombstone dusted with ash"
+          "description": "Ancient cracked tombstone dusted with ash",
+          "content_height": 27,
+          "bottom_pad": 0,
+          "top_pad": 5
         },
         {
           "id": "b2_thick_cobweb",
@@ -189,7 +222,10 @@
           ],
           "anchor": "ceiling_corner",
           "z_layer": "bg_decor",
-          "description": "Thick dusty cobweb for catacomb corners"
+          "description": "Thick dusty cobweb for catacomb corners",
+          "content_height": 31,
+          "bottom_pad": 1,
+          "top_pad": 0
         },
         {
           "id": "b2_crypt_rubble",
@@ -203,7 +239,10 @@
           ],
           "anchor": "floor",
           "z_layer": "floor_decor",
-          "description": "Broken crypt stone blocks and relief shards"
+          "description": "Broken crypt stone blocks and relief shards",
+          "content_height": 9,
+          "bottom_pad": 0,
+          "top_pad": 23
         },
         {
           "id": "b2_bone_pile",
@@ -217,7 +256,10 @@
           ],
           "anchor": "floor",
           "z_layer": "floor_decor",
-          "description": "Ossuary mound of aged yellow skulls and bones"
+          "description": "Ossuary mound of aged yellow skulls and bones",
+          "content_height": 16,
+          "bottom_pad": 0,
+          "top_pad": 16
         },
         {
           "id": "b2_rusted_chain",
@@ -231,7 +273,10 @@
           ],
           "anchor": "ceiling",
           "z_layer": "bg_decor",
-          "description": "Short rusted hanging chain from ceiling"
+          "description": "Short rusted hanging chain from ceiling",
+          "content_height": 26,
+          "bottom_pad": 6,
+          "top_pad": 0
         },
         {
           "id": "b2_ash_crack",
@@ -245,7 +290,10 @@
           ],
           "anchor": "wall",
           "z_layer": "bg_decor",
-          "description": "Ancient wall fissure dusted with cold ash"
+          "description": "Ancient wall fissure dusted with cold ash",
+          "content_height": 27,
+          "bottom_pad": 2,
+          "top_pad": 3
         }
       ]
     },
@@ -265,7 +313,10 @@
           ],
           "anchor": "ceiling",
           "z_layer": "bg_decor",
-          "description": "Heavy forged iron chain hanging from sanctum ceiling"
+          "description": "Heavy forged iron chain hanging from sanctum ceiling",
+          "content_height": 31,
+          "bottom_pad": 1,
+          "top_pad": 0
         },
         {
           "id": "b3_lava_fissure",
@@ -280,7 +331,10 @@
           "anchor": "floor",
           "z_layer": "floor_decor",
           "emissive_hex": "#FF9A2E",
-          "description": "Decorative glowing floor lava fissure (non-hazard)"
+          "description": "Decorative glowing floor lava fissure (non-hazard)",
+          "content_height": 13,
+          "bottom_pad": 0,
+          "top_pad": 19
         },
         {
           "id": "b3_broken_obsidian_pillar",
@@ -294,7 +348,10 @@
           ],
           "anchor": "floor",
           "z_layer": "bg_decor",
-          "description": "Jagged broken obsidian pillar with glowing fracture"
+          "description": "Jagged broken obsidian pillar with glowing fracture",
+          "content_height": 32,
+          "bottom_pad": 0,
+          "top_pad": 0
         },
         {
           "id": "b3_scorch_mark",
@@ -308,7 +365,10 @@
           ],
           "anchor": "wall",
           "z_layer": "bg_decor",
-          "description": "Soot and scorch blast mark on sanctum wall"
+          "description": "Soot and scorch blast mark on sanctum wall",
+          "content_height": 25,
+          "bottom_pad": 3,
+          "top_pad": 4
         },
         {
           "id": "b3_obsidian_rubble",
@@ -322,7 +382,10 @@
           ],
           "anchor": "floor",
           "z_layer": "floor_decor",
-          "description": "Sharp obsidian shards and heated iron slag"
+          "description": "Sharp obsidian shards and heated iron slag",
+          "content_height": 9,
+          "bottom_pad": 0,
+          "top_pad": 23
         },
         {
           "id": "b3_wall_rune_circle",
@@ -337,7 +400,10 @@
           "anchor": "wall",
           "z_layer": "bg_decor",
           "emissive_hex": "#FF9A2E",
-          "description": "Ancient carved infernal rune circle on wall"
+          "description": "Ancient carved infernal rune circle on wall",
+          "content_height": 25,
+          "bottom_pad": 3,
+          "top_pad": 4
         },
         {
           "id": "b3_charred_skull",
@@ -352,7 +418,10 @@
           "anchor": "floor",
           "z_layer": "floor_decor",
           "emissive_hex": "#FF9A2E",
-          "description": "Charred blackened skull with glowing ember eye sockets"
+          "description": "Charred blackened skull with glowing ember eye sockets",
+          "content_height": 16,
+          "bottom_pad": 0,
+          "top_pad": 16
         },
         {
           "id": "b3_ember_crystals",
@@ -367,7 +436,10 @@
           "anchor": "floor",
           "z_layer": "floor_decor",
           "emissive_hex": "#FF9A2E",
-          "description": "Cluster of glowing ember crystals"
+          "description": "Cluster of glowing ember crystals",
+          "content_height": 22,
+          "bottom_pad": 0,
+          "top_pad": 10
         }
       ]
     }

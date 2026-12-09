@@ -992,5 +992,49 @@ Tham chiếu trực tiếp từ sprite chuẩn nhân vật chính (`knight_red_c
 
 > **Ghi chú phối hợp với VFX GĐ0–GĐ3 hiện có:** `17` hiệu ứng GĐ4 trên bổ sung hoàn chỉnh cho bộ `8` VFX đã có trong `godot/fx/` (`torch`, `sword-slash`, `heavy-cleave`, `ground-slam`, `fire-ring`, `flame-pillar`, `double-slash`, `scythe-reap`), giữ nguyên toàn bộ timing `windup` / `hit-stop` / `recovery` đang chạy ổn định trong gameplay.
 
+---
+
+### 24.6. Quy tắc Chọn lọc Môi trường, Props & Đèn Lồng (GĐ4 Polish)
+
+> **Ràng buộc GĐ4 Polish:** Mục này chỉ siết **mật độ chọn lọc thị giác** cho FX môi trường, props sàn và đèn lồng nhân vật để màn chơi sạch, dễ đọc combat và giữ đúng không khí Dark Fantasy. Giữ nguyên toàn bộ §1–§24.5; **KHÔNG** thay đổi luật chơi, số liệu cân bằng, độ khó, số vũ khí (`5` vũ khí), không thêm biome, quái hay hiệu ứng mới.
+
+#### A. Quy tắc Chọn lọc FX Bối cảnh theo Loại phòng
+
+- **Giới hạn cứng (Cap):**
+  - **Mỗi phòng:** tối đa **`1–2` FX nền** (tuyệt đối không dồn `3+` FX nền chồng cùng lúc trong một phòng).
+  - **Toàn biome:** **`MAX_FX_PER_BIOME <= 14`** (áp dụng cho FX nền đặt theo phòng; không tính VFX combat phát sinh động lúc giao chiến).
+- **Bảng phân bổ FX nền theo loại phòng:**
+
+| Loại phòng | Số FX nền tối đa | Quy tắc chọn lọc & Ví dụ áp dụng |
+|---|---:|---|
+| **`START`** | **`0–1`** *(nhẹ)* | Giữ khung hình mở đầu thoáng, tập trung vào nhân vật & ánh đèn lồng; tối đa `1` FX nhẹ (`weather/god-rays` hoặc `weather/fog` mỏng). |
+| **`EXIT`** | **`0–1` phụ** *(+ `portal`)* | Ưu tiên **`arcane/portal`** gắn trên `ExitGate` làm điểm neo duy nhất; chỉ kèm tối đa `1` FX phụ nhẹ (hoặc `0` FX phụ). |
+| **`COMBAT` / `TRANSIT` / `SHOP` / `REST`** | **`1`** *(chủ đạo)* | Chọn đúng `1` FX chủ đạo phù hợp biome, không chồng nhiều lớp gây nhiễu khi né đòn hoặc đọc telegraph quái (vd: B1 `water/drip` + `ripples` tại vũng nước hoặc `fog`; B2 `fire/candle` hoặc `spirit-flame`; B3 `rune-circle` hoặc `fireflies` dịu). |
+| **`BOSS` / `ELITE` / `SECRET`** | **`2`** *(có chủ đích)* | Giàu không khí nhất trong giới hạn cho phép: tối đa `2` FX bổ trợ chiều sâu mà không che silhouette chiến đấu (vd: `shadow-tendrils` + `spirit-flame`, hoặc `fog` + `spore-burst` / `rune-circle`). Chỉ dùng FX có sẵn, không thêm effect mới. |
+
+- **Mật độ Đom đóm / Tàn lửa (`weather/fireflies`):**
+  - **Giảm một nửa (`-50%`)** mật độ xuất hiện so với mức rải cũ: giảm số điểm đặt trên toàn biome (tối đa **`2–3` điểm/biome**, không rải liên tiếp nhiều phòng liền kề).
+  - Hạ độ nổi thị giác: **`alpha / opacity` dịu (`0.35–0.50`)** và **`speed_scale` chậm (`0.55–0.75`)** `[CẦN XÁC MINH khi playtest]` để tạo chiều sâu êm mắt, không gây rối màn hình hay lẫn với đạn/tia lửa combat.
+
+#### B. Quy tắc Đặt Cỏ/Lá & Props Sàn
+
+- **Mật độ & Cap:**
+  - Đặt **thưa theo cụm có chủ đích**: **`1–3` cụm / phòng**.
+  - Tổng cap toàn biome: **`MAX_FLOOR_PROPS_PER_BIOME <= 24`** (tính cho cỏ/lá, bụi rêu & props sàn trang trí).
+- **Vị trí đặt:**
+  - Tập trung tại các điểm neo kiến trúc: **gần góc tường**, **chân cột**, **mép bục** hoặc **quanh Đài Lửa (`Brazier`)**.
+  - **Tuyệt đối không rải đều thành dải liên tục** phủ kín dọc mặt sàn.
+- **Kích thước, Neo sàn & Thứ tự lớp (`z_index`):**
+  - **Đa dạng cỡ:** Mỗi cụm phối hợp nhiều kích cỡ khác nhau (nhỏ / vừa / lớn, biến thể cao–thấp) để phá cảm giác lặp tile.
+  - **Chạm sát mặt sàn:** Gốc prop phải rõ ràng và căn chuẩn **`bottom = floor_y`** (không lơ lửng, không chìm nửa gốc vào gạch).
+  - **Hiển thị trước địa hình:** Đặt ở **`z_index >= 1`** (trước lớp tileset địa hình) để không bị gạch sàn tối che chân prop, đồng thời giữ phía sau nhân vật, quái và VFX combat để không che tầm nhìn chiến đấu.
+
+#### C. Quy tắc Đèn Lồng Nhân vật (Chống Vẽ Trùng)
+
+- **Đúng `1` đèn lồng duy nhất:** Nhân vật chính chỉ hiển thị **đúng `1` đèn lồng** tại mọi thời điểm.
+- **Nguồn hiển thị chuẩn:** Dùng duy nhất node **`VisualPivot/LanternSprite`** với asset **`res://art/player_lantern_prop.png`**, tự nhún theo nhịp chuyển động của nhân vật và điều chỉnh độ sáng / mờ / tắt theo **`torch_tier`** (đồng bộ 4 nấc Đuốc tại §4).
+- **Cấm vẽ trùng trên sprite sheet:** **Không vẽ đèn lồng thứ 2** lên các sprite sheet nhân vật trong **`godot/art/knight/*.png`** để tránh lỗi chồng hai đèn lồng hoặc còn hình đèn sáng khi Đuốc đã tắt (`0%`).
+
+
 
 

@@ -67,3 +67,28 @@ Do QA GĐ4 kiểm chứng hoàn toàn bằng đọc code + script/test headless,
    - Vào `Biome 1` đứng cạnh Đài Lửa đầu màn: kiểm tra banner intro đọc rõ chính tả mới và `PromptPanel` (`[E] Châm lại đuốc`) không chồng lên banner.
 5. **Độ mượt khung hình (60 FPS):**
    - Di chuyển qua các phòng nhiều hiệu ứng và đấu Boss để xác nhận không giật khựng hay rớt frame.
+
+---
+
+## 4. Kết quả Re-check GĐ4 Polish (§24.6)
+
+> **Ngày kiểm thử:** 2026-12-09 *(QA headless + đọc code/diff + kiểm tra PNG bằng script; KHÔNG mở game chơi, KHÔNG chụp ảnh, KHÔNG sửa code game)*  
+> **Trạng thái repo đối chiếu:** Branch `main` tại `8583471` + working tree GĐ4 Polish (`docs/GAME-DESIGN.md`, `godot/art/dark_fantasy_props.*`, `godot/art/knight/*.png`, `godot/scripts/art/atmosphere_fx_builder.gd`, `godot/scripts/tests/test_gd4_atmosphere.gd`).  
+> **Kết luận GĐ4 Polish:** **PASS (`1,861/1,861` assertions PASS qua 12 bộ test + `4/4` smoke test scene exit `0`, `0` lỗi chặn).**
+
+### 4.1. Bảng Kiểm tra 3 Hạng mục Polish
+
+| # | Hạng mục GĐ4 Polish | Kết quả | Bằng chứng kiểm chứng thực tế |
+|---|---|---|---|
+| **1** | **1 đèn lồng duy nhất (`VisualPivot/LanternSprite` + sạch 17 sheet `knight/`)** | **ĐẠT** | - Kiểm tra pixel `17/17` PNG trong `godot/art/knight/`: **`0` pixel bán trong suốt** (`alpha` `1..254`).<br>- `16/16` sheet (`air_attack`, `combo1`–`combo5`, `dash`, `die`, `fall`, `hurt`, `idle`, `injured_recover`, `interact`, `jump`, `run`, `walk`): `0` pixel màu đèn lồng (`#FFE066`, `#FF8C24`, `#C95218`) và `0` pixel khung (`#241C1E`, `#3A2E32`).<br>- `combo6.png` (`728×64`): `0` pixel khung đèn lồng hông (`#241C1E=0`, `#3A2E32=0`), vẫn giữ nguyên vệt chém lửa (`#FFE066`: `961` px, `#FF8C24`: `810` px).<br>- [Player.tscn](file:///D:/Job/web-factory/projects/Hell_Gate/godot/scenes/Player.tscn#L55-L60): có đúng `1` node `VisualPivot/LanternSprite` (`res://art/player_lantern_prop.png`). |
+| **2** | **Neo đáy props sàn (`bottom_pad == 0`) & `z_index >= 1`** | **ĐẠT** | - [dark_fantasy_props.json](file:///D:/Job/web-factory/projects/Hell_Gate/godot/art/dark_fantasy_props.json): toàn bộ `14/14` prop `anchor == "floor"` đều có `"bottom_pad": 0` (khớp `14/14` vùng pixel thực tế trong `dark_fantasy_props.png`).<br>- [atmosphere_fx_builder.gd](file:///D:/Job/web-factory/projects/Hell_Gate/godot/scripts/art/atmosphere_fx_builder.gd#L161-L196): `compute_floor_prop_y` căn `floor_y - (region_h * 0.5 - bottom_pad) * scale_y` khớp `floor_y` với `centered = true`; `create_prop_sprite` gán `spr.z_index = 1 if anchor == "floor" else -2` (`>= 1`, trước địa hình `z = 0`). |
+| **3** | **Chọn lọc FX & props (§24.6) và giữ nguyên gameplay** | **ĐẠT** | - [atmosphere_fx_builder.gd](file:///D:/Job/web-factory/projects/Hell_Gate/godot/scripts/art/atmosphere_fx_builder.gd#L51-L55): `MAX_PROPS_PER_ROOM == 3`, `MAX_PROPS_PER_BIOME == 24`, `MAX_FX_PER_ROOM == 2`, `MAX_FX_PER_BIOME == 14`, `MAX_FIREFLIES_PER_BIOME == 3`.<br>- `_room_fx_cap_for_type` (L317–L326): `START` `<= 1` (`1`), `EXIT` `<= 1` (`0`), `COMBAT`/khác `<= 1` (`1`), `BOSS`/`ELITE`/`SECRET` `<= 2` (`2`).<br>- Đối chiếu `git diff --stat`: không thay đổi `game_data.gd`, luật chơi, số liệu cân bằng, độ khó, `5` vũ khí, số biome/quái hay danh sách effect. |
+
+### 4.2. Kết quả Re-run 12 Bộ Test Headless & 4 Smoke Test
+
+| Script test / Scene | Giai đoạn | Kết quả | Exit code | Ghi chú |
+|---|---|---|---:|---|
+| 11 bộ test cũ (`test_seams` .. `test_gd3_audio`) | GĐ0–GĐ3 | **`1,505/1,505 PASS`** | `0` | Không regression *(lẻ tẻ ObjectDB leak warning ở 4 script cũ)* |
+| `test_gd4_atmosphere.gd` | GĐ4 + Polish | **`356/356 PASS`** | `0` | Warning: 6 ObjectDB leaks at exit |
+| **TỔNG TOÀN BỘ SUITE (12 bộ)** | **GĐ0–GĐ4 Polish** | **`1,861/1,861 PASS`** | **`0`** | **`0` FAIL** |
+| Smoke test `MainMenu`, `Biome1`, `Biome2`, `Biome3` | `--quit-after 30` | **`4/4 PASS`** | **`0`** | `Biome1` & `Biome3` sạch; `MainMenu` & `Biome2` warning 2 ObjectDB leaks |

@@ -223,7 +223,21 @@ func _test_player_lantern_and_combat_fx(logs: Array[String]) -> void:
 	arena.add_child(player)
 	await physics_frame
 
-	# 1. LanternSprite checks
+	# 1. LanternSprite checks (strictly 1 lantern node in Player subtree — §24.6 C)
+	var lantern_nodes: Array[Node] = []
+	var stack: Array[Node] = [player]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Sprite2D:
+			var s := cur as Sprite2D
+			var is_lantern_name := cur.name.to_lower().contains("lantern")
+			var is_lantern_tex := s.texture != null and s.texture.resource_path == "res://art/player_lantern_prop.png"
+			if is_lantern_name or is_lantern_tex:
+				lantern_nodes.append(cur)
+		for child in cur.get_children():
+			stack.append(child)
+	_assert_eq(lantern_nodes.size(), 1, "Player has strictly 1 LanternSprite node (no duplicates)", logs)
+
 	var lantern := player.get_node_or_null("VisualPivot/LanternSprite") as Sprite2D
 	_assert_true(lantern != null, "Player has VisualPivot/LanternSprite", logs)
 	if lantern != null:
@@ -317,6 +331,12 @@ func _test_rune_door_and_exit_gate_fx(logs: Array[String]) -> void:
 
 
 func _test_biome_atmosphere_builders(logs: Array[String]) -> void:
+	_assert_eq(_AtmosphereFxBuilder.MAX_FX_PER_ROOM, 2, "GĐ4 Polish MAX_FX_PER_ROOM == 2", logs)
+	_assert_eq(_AtmosphereFxBuilder.MAX_FX_PER_BIOME, 14, "GĐ4 Polish MAX_FX_PER_BIOME == 14", logs)
+	_assert_eq(_AtmosphereFxBuilder.MAX_PROPS_PER_ROOM, 3, "GĐ4 Polish MAX_PROPS_PER_ROOM == 3", logs)
+	_assert_eq(_AtmosphereFxBuilder.MAX_PROPS_PER_BIOME, 24, "GĐ4 Polish MAX_PROPS_PER_BIOME == 24", logs)
+	_assert_eq(_AtmosphereFxBuilder.MAX_FIREFLIES_PER_BIOME, 3, "GĐ4 Polish MAX_FIREFLIES_PER_BIOME == 3", logs)
+
 	for bid in [1, 2, 3]:
 		var layout := _MapGenerator.generate_biome_layout(bid, 8100 + bid)
 		var holder := Node2D.new()
@@ -324,10 +344,74 @@ func _test_biome_atmosphere_builders(logs: Array[String]) -> void:
 		var stats := _AtmosphereFxBuilder.build_biome_atmosphere(holder, layout, bid)
 		var props_count := int(stats.get("props_count", 0))
 		var fx_count := int(stats.get("fx_count", 0))
-		_assert_true(props_count > 0 and props_count <= _AtmosphereFxBuilder.MAX_PROPS_PER_BIOME, "Biome %d props_count (%d) within cap" % [bid, props_count], logs)
-		_assert_true(fx_count > 0 and fx_count <= _AtmosphereFxBuilder.MAX_FX_PER_BIOME, "Biome %d fx_count (%d) within cap" % [bid, fx_count], logs)
-		_assert_true(holder.get_node_or_null("AtmosphereProps") != null, "Biome %d creates AtmosphereProps container" % bid, logs)
-		_assert_true(holder.get_node_or_null("AtmosphereFx") != null, "Biome %d creates AtmosphereFx container" % bid, logs)
+		var fireflies_count := int(stats.get("fireflies_count", 0))
+		_assert_true(props_count > 0 and props_count <= 24, "Biome %d props_count (%d) <= 24" % [bid, props_count], logs)
+		_assert_true(fx_count > 0 and fx_count <= 14, "Biome %d fx_count (%d) <= 14" % [bid, fx_count], logs)
+		_assert_true(fireflies_count <= 3, "Biome %d fireflies_count (%d) <= 3" % [bid, fireflies_count], logs)
+
+		var props_container := holder.get_node_or_null("AtmosphereProps")
+		var fx_container := holder.get_node_or_null("AtmosphereFx")
+		_assert_true(props_container != null, "Biome %d creates AtmosphereProps container" % bid, logs)
+		_assert_true(fx_container != null, "Biome %d creates AtmosphereFx container" % bid, logs)
+
+		# Verify every floor prop has z_index >= 1 and exact floor_y bottom alignment
+		var floor_props_checked := 0
+		var room_prop_tallies: Dictionary = {}
+		if props_container != null:
+			for child in props_container.get_children():
+				if not (child is Sprite2D):
+					continue
+				var spr := child as Sprite2D
+				var anchor := str(spr.get_meta("anchor", ""))
+				var rid := str(spr.get_meta("room_id", "unknown"))
+				room_prop_tallies[rid] = int(room_prop_tallies.get(rid, 0)) + 1
+				var reg_h := float(spr.get_meta("region_height", 32.0))
+				if anchor == "floor":
+					floor_props_checked += 1
+					_assert_true(spr.z_index >= 1, "Biome %d floor prop %s z_index (%d) >= 1" % [bid, spr.name, spr.z_index], logs)
+					var bottom_pad := float(spr.get_meta("bottom_pad", 0.0))
+					var floor_y := float(spr.get_meta("floor_y", 256.0))
+					var computed_bottom := spr.position.y + (reg_h * 0.5 - bottom_pad) * spr.scale.y
+					_assert_approx(computed_bottom, floor_y, 0.5, "Biome %d floor prop %s bottom == floor_y" % [bid, spr.name], logs)
+				elif anchor == "ceiling" or anchor == "ceiling_corner":
+					var top_pad := float(spr.get_meta("top_pad", 0.0))
+					var ceil_y := float(spr.get_meta("ceil_y", 32.0))
+					var computed_top := spr.position.y - (reg_h * 0.5 - top_pad) * spr.scale.y
+					_assert_approx(computed_top, ceil_y, 0.5, "Biome %d ceiling prop %s top == ceil_y" % [bid, spr.name], logs)
+		_assert_true(floor_props_checked > 0, "Biome %d verified >= 1 floor prop" % bid, logs)
+		for rid in room_prop_tallies.keys():
+			_assert_true(int(room_prop_tallies[rid]) <= 3, "Biome %d room %s props (%d) <= 3" % [bid, rid, int(room_prop_tallies[rid])], logs)
+
+		# Verify per-room FX caps by room_type & fireflies visual tuning
+		var room_fx_tallies: Dictionary = {}
+		var room_types_by_id: Dictionary = {}
+		var firefly_room_indices: Array[int] = []
+		if fx_container != null:
+			for child in fx_container.get_children():
+				if not (child is AnimatedSprite2D):
+					continue
+				var fx_spr := child as AnimatedSprite2D
+				var rid := str(fx_spr.get_meta("room_id", "unknown"))
+				var rtype := str(fx_spr.get_meta("room_type", "COMBAT")).to_upper()
+				room_fx_tallies[rid] = int(room_fx_tallies.get(rid, 0)) + 1
+				room_types_by_id[rid] = rtype
+				if str(fx_spr.get_meta("fx_path", "")) == _AtmosphereFxBuilder.FX_FIREFLIES:
+					firefly_room_indices.append(int(fx_spr.get_meta("room_idx", -99)))
+					_assert_true(fx_spr.modulate.a >= 0.39 and fx_spr.modulate.a <= 0.49, "Biome %d fireflies alpha (%.2f) in [0.40, 0.48]" % [bid, fx_spr.modulate.a], logs)
+					_assert_true(fx_spr.speed_scale >= 0.59 and fx_spr.speed_scale <= 0.71, "Biome %d fireflies speed_scale (%.2f) in [0.60, 0.70]" % [bid, fx_spr.speed_scale], logs)
+
+		for rid in room_fx_tallies.keys():
+			var cnt := int(room_fx_tallies[rid])
+			var rtype := str(room_types_by_id.get(rid, "COMBAT"))
+			_assert_true(cnt <= 2, "Biome %d room %s FX (%d) <= 2" % [bid, rid, cnt], logs)
+			if rtype == "START" or rtype == "EXIT" or rtype == "COMBAT" or rtype == "TRANSIT" or rtype == "SHOP" or rtype == "REST" or rtype == "RUNE_LOCK":
+				_assert_true(cnt <= 1, "Biome %d %s room %s FX (%d) <= 1" % [bid, rtype, rid, cnt], logs)
+			elif rtype == "BOSS" or rtype == "ELITE" or rtype == "SECRET":
+				_assert_true(cnt <= 2, "Biome %d %s room %s FX (%d) <= 2" % [bid, rtype, rid, cnt], logs)
+
+		for i in range(1, firefly_room_indices.size()):
+			_assert_true(abs(firefly_room_indices[i] - firefly_room_indices[i - 1]) > 1, "Biome %d fireflies not placed in consecutive rooms" % bid, logs)
+
 		holder.free()
 
-	logs.append("[PASS] Biome 1/2/3 AtmosphereFxBuilder props + FX caps")
+	logs.append("[PASS] Biome 1/2/3 AtmosphereFxBuilder §24.6 caps, floor anchoring & z_index >= 1")

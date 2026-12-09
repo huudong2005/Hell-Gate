@@ -31,15 +31,30 @@ const FX_HEAL := "res://fx/heal.json"
 const FX_SWORD_COMBO := "res://fx/sword-combo.json"
 
 const BIOME_AMBIENT_FX := {
-	1: [FX_FOG, FX_GOD_RAYS, FX_DRIP, FX_SPORE_BURST, FX_BAT],
-	2: [FX_FOG, FX_FIREFLIES, FX_SPIRIT_FLAME, FX_WISP, FX_GHOST, FX_SHADOW_TENDRILS],
-	3: [FX_FIREFLIES, FX_SPIRIT_FLAME, FX_SHADOW_TENDRILS, FX_GRASPING_HANDS],
+	1: [FX_DRIP, FX_FOG, FX_BAT, FX_SPORE_BURST],
+	2: [FX_SPIRIT_FLAME, FX_FOG, FX_WISP, FX_GHOST, FX_FIREFLIES],
+	3: [FX_SPIRIT_FLAME, FX_SHADOW_TENDRILS, FX_GRASPING_HANDS, FX_FIREFLIES],
 }
 
-const MAX_PROPS_PER_ROOM: int = 6
-const MAX_PROPS_PER_BIOME: int = 44
-const MAX_FX_PER_ROOM: int = 3
-const MAX_FX_PER_BIOME: int = 24
+const BIOME_START_FX := {
+	1: [FX_GOD_RAYS, FX_FOG],
+	2: [FX_FOG, FX_GOD_RAYS],
+	3: [FX_FOG],
+}
+
+const BIOME_FEATURE_FX := {
+	1: [FX_FOG, FX_SPORE_BURST],
+	2: [FX_SHADOW_TENDRILS, FX_SPIRIT_FLAME],
+	3: [FX_SHADOW_TENDRILS, FX_SPIRIT_FLAME],
+}
+
+const MAX_PROPS_PER_ROOM: int = 3
+const MAX_PROPS_PER_BIOME: int = 24
+const MAX_FX_PER_ROOM: int = 2
+const MAX_FX_PER_BIOME: int = 14
+const MAX_FIREFLIES_PER_BIOME: int = 3
+const CEILING_SURFACE_Y: float = 32.0
+const PROP_SCALE_VARIANTS: Array[float] = [0.85, 1.0, 1.15]
 
 static var _fx_cache: Dictionary = {}
 static var _fx_cache_hits: int = 0
@@ -143,20 +158,49 @@ static func get_prop_atlas(prop_id: String) -> AtlasTexture:
 	return _prop_atlas_cache.get(prop_id, null) as AtlasTexture
 
 
-static func create_prop_sprite(prop_def: Dictionary, flip_x: bool = false) -> Sprite2D:
+static func compute_floor_prop_y(floor_y: float, prop_def: Dictionary, scale_y: float = 1.0) -> float:
+	var reg: Array = prop_def.get("region", [0, 0, 32, 32])
+	var region_h := float(reg[3]) if reg.size() >= 4 else 32.0
+	var bottom_pad := float(prop_def.get("bottom_pad", 0.0))
+	return floor_y - (region_h * 0.5 - bottom_pad) * scale_y
+
+
+static func compute_ceiling_prop_y(ceil_y: float, prop_def: Dictionary, scale_y: float = 1.0) -> float:
+	var reg: Array = prop_def.get("region", [0, 0, 32, 32])
+	var region_h := float(reg[3]) if reg.size() >= 4 else 32.0
+	var top_pad := float(prop_def.get("top_pad", 0.0))
+	return ceil_y + (region_h * 0.5 - top_pad) * scale_y
+
+
+static func create_prop_sprite(prop_def: Dictionary, flip_x: bool = false, scale_factor: float = 1.0) -> Sprite2D:
 	var pid := str(prop_def.get("id", ""))
 	var atlas := get_prop_atlas(pid)
 	if atlas == null:
 		return null
+
+	var reg: Array = prop_def.get("region", [0, 0, 32, 32])
+	var region_h := float(reg[3]) if reg.size() >= 4 else 32.0
+	var bottom_pad := float(prop_def.get("bottom_pad", 0.0))
+	var top_pad := float(prop_def.get("top_pad", 0.0))
+	var content_h := float(prop_def.get("content_height", region_h))
+	var anchor := str(prop_def.get("anchor", "floor"))
 
 	var spr := Sprite2D.new()
 	spr.name = "Prop_%s" % pid
 	spr.texture = atlas
 	spr.centered = true
 	spr.flip_h = flip_x
+	spr.scale = Vector2(scale_factor, scale_factor)
 
-	var z_layer := str(prop_def.get("z_layer", "bg_decor"))
-	spr.z_index = -1 if z_layer == "floor_decor" else -2
+	# Floor props render at z_index = 1 (in front of z=0 terrain tiles, behind player/enemies/combat VFX).
+	spr.z_index = 1 if anchor == "floor" else -2
+
+	spr.set_meta("prop_id", pid)
+	spr.set_meta("anchor", anchor)
+	spr.set_meta("region_height", region_h)
+	spr.set_meta("content_height", content_h)
+	spr.set_meta("bottom_pad", bottom_pad)
+	spr.set_meta("top_pad", top_pad)
 
 	var emissive_hex := str(prop_def.get("emissive_hex", ""))
 	if not emissive_hex.is_empty():
@@ -201,6 +245,8 @@ static func create_fx_sprite(json_path: String, config: Dictionary = {}) -> Anim
 
 	if config.has("modulate"):
 		spr.modulate = config["modulate"]
+	if config.has("speed_scale"):
+		spr.speed_scale = float(config["speed_scale"])
 	if bool(config.get("additive", false)):
 		spr.material = _get_additive_material()
 	elif bool(config.get("unshaded", false)):
@@ -268,9 +314,28 @@ static func spawn_burst(
 	return fx
 
 
+static func _room_fx_cap_for_type(room_type: String) -> int:
+	match room_type.to_upper():
+		"START":
+			return 1
+		"EXIT":
+			return 0
+		"BOSS", "ELITE", "SECRET":
+			return mini(2, MAX_FX_PER_ROOM)
+		_:
+			return 1
+
+
 static func build_biome_atmosphere(level_root: Node2D, layout: Dictionary, biome_id: int) -> Dictionary:
 	if level_root == null:
-		return {"props_count": 0, "fx_count": 0}
+		return {
+			"props_count": 0,
+			"floor_props_count": 0,
+			"fx_count": 0,
+			"fireflies_count": 0,
+			"room_fx_counts": {},
+			"room_prop_counts": {},
+		}
 
 	for old_name in ["AtmosphereProps", "AtmosphereFx"]:
 		var old_node := level_root.get_node_or_null(old_name)
@@ -290,6 +355,8 @@ static func build_biome_atmosphere(level_root: Node2D, layout: Dictionary, biome
 	var rooms: Array = layout.get("rooms", [])
 	var floor_spans: Array = layout.get("floor_spans", [])
 	var windows: Array = layout.get("windows", [])
+	var platforms: Array = layout.get("platforms", [])
+	var braziers: Array = (layout.get("spawns", {}) as Dictionary).get("braziers", [])
 	var reserved_x := _collect_reserved_x_positions(layout)
 
 	var rng := RandomNumberGenerator.new()
@@ -312,100 +379,209 @@ static func build_biome_atmosphere(level_root: Node2D, layout: Dictionary, biome
 				corner_props.append(p)
 
 	var total_props := 0
+	var total_floor_props := 0
 	var total_fx := 0
+	var fireflies_count := 0
+	var last_firefly_room_idx := -10
 	var ambient_list: Array = BIOME_AMBIENT_FX.get(safe_biome, [])
+	var start_fx_list: Array = BIOME_START_FX.get(safe_biome, [FX_FOG])
+	var feature_fx_list: Array = BIOME_FEATURE_FX.get(safe_biome, ambient_list)
 	var fx_cursor := 0
+	var room_fx_counts: Dictionary = {}
+	var room_prop_counts: Dictionary = {}
 
 	for r_idx in range(rooms.size()):
 		var room: Dictionary = rooms[r_idx]
 		var rect: Rect2i = room.get("tile_rect", Rect2i())
 		if rect.size.x < 8:
 			continue
-		var room_type := str(room.get("room_type_name", "COMBAT"))
+		var room_type := str(room.get("room_type_name", room.get("type", "COMBAT"))).to_upper()
+		var room_id := str(room.get("room_id", "room_%d_%s" % [r_idx, room_type]))
 		var x_start := rect.position.x * 16 + 32
 		var x_end := (rect.position.x + rect.size.x) * 16 - 32
 		if x_end <= x_start:
 			continue
 
-		# --- 1. Place Dark Fantasy Props (capped per room & biome) ---
+		# --- 1. Place Dark Fantasy Props (sparse purposeful clusters, capped per room & biome) ---
 		var room_props := 0
 		var used_prop_x: Array[float] = []
 
-		if not corner_props.is_empty() and room_props < MAX_PROPS_PER_ROOM and total_props < MAX_PROPS_PER_BIOME:
-			var cp: Dictionary = corner_props[r_idx % corner_props.size()]
-			var left_corner := create_prop_sprite(cp, false)
-			if left_corner != null:
-				left_corner.position = Vector2(float(rect.position.x * 16 + 24), 48.0)
-				props_container.add_child(left_corner)
-				room_props += 1
-				total_props += 1
-			if room_props < MAX_PROPS_PER_ROOM and total_props < MAX_PROPS_PER_BIOME and room_type != "SECRET":
-				var right_corner := create_prop_sprite(cp, true)
-				if right_corner != null:
-					right_corner.position = Vector2(float((rect.position.x + rect.size.x) * 16 - 24), 48.0)
-					props_container.add_child(right_corner)
-					room_props += 1
-					total_props += 1
-
-		if not ceil_props.is_empty() and room_props < MAX_PROPS_PER_ROOM and total_props < MAX_PROPS_PER_BIOME:
-			var c_prop: Dictionary = ceil_props[rng.randi_range(0, ceil_props.size() - 1)]
-			var cx := rng.randf_range(float(x_start + 16), float(x_end - 16))
-			var c_spr := create_prop_sprite(c_prop, rng.randf() < 0.5)
-			if c_spr != null:
-				c_spr.position = Vector2(cx, 48.0)
-				props_container.add_child(c_spr)
-				room_props += 1
-				total_props += 1
-
-		if not wall_props.is_empty() and room_props < MAX_PROPS_PER_ROOM and total_props < MAX_PROPS_PER_BIOME:
-			var w_prop: Dictionary = wall_props[rng.randi_range(0, wall_props.size() - 1)]
-			var wx := _pick_non_window_x(rng, float(x_start), float(x_end), windows)
-			var w_spr := create_prop_sprite(w_prop, rng.randf() < 0.5)
-			if w_spr != null:
-				w_spr.position = Vector2(wx, rng.randf_range(168.0, 212.0))
-				props_container.add_child(w_spr)
-				room_props += 1
-				total_props += 1
-
-		var floor_prop_target := 2 if (room_type == "START" or room_type == "EXIT" or room_type == "SECRET") else 3
+		# 1a. Floor props clustered near corners / braziers / platform edges (1-2 per room, varied sizes)
+		var floor_prop_target := 1 if (room_type == "START" or room_type == "EXIT" or room_type == "SECRET") else 2
+		var anchor_xs := _collect_room_prop_anchors(rng, float(x_start), float(x_end), braziers, platforms)
+		var anchor_idx := 0
 		for _fp_i in range(floor_prop_target):
 			if room_props >= MAX_PROPS_PER_ROOM or total_props >= MAX_PROPS_PER_BIOME or floor_props.is_empty():
 				break
 			var f_prop: Dictionary = floor_props[(r_idx + _fp_i + rng.randi_range(0, floor_props.size() - 1)) % floor_props.size()]
-			var fx_pos_x := _pick_clear_floor_x(rng, float(x_start), float(x_end), reserved_x, used_prop_x, 26.0)
+			var fx_pos_x := -1.0
+			while anchor_idx < anchor_xs.size():
+				var cand := anchor_xs[anchor_idx]
+				anchor_idx += 1
+				if _is_floor_x_clear(cand, reserved_x, used_prop_x, 22.0):
+					fx_pos_x = cand
+					break
+			if fx_pos_x < 0.0:
+				fx_pos_x = _pick_clear_floor_x(rng, float(x_start), float(x_end), reserved_x, used_prop_x, 24.0)
 			if fx_pos_x < 0.0:
 				continue
 			used_prop_x.append(fx_pos_x)
-			var fy := _resolve_floor_y_at(fx_pos_x, floor_spans) - 16.0
-			var f_spr := create_prop_sprite(f_prop, rng.randf() < 0.5)
+			var floor_y := _resolve_floor_y_at(fx_pos_x, floor_spans)
+			var scale_val: float = PROP_SCALE_VARIANTS[(r_idx + _fp_i) % PROP_SCALE_VARIANTS.size()]
+			var f_spr := create_prop_sprite(f_prop, rng.randf() < 0.5, scale_val)
 			if f_spr != null:
+				var fy := compute_floor_prop_y(floor_y, f_prop, scale_val)
 				f_spr.position = Vector2(fx_pos_x, fy)
+				f_spr.set_meta("room_id", room_id)
+				f_spr.set_meta("room_type", room_type)
+				f_spr.set_meta("floor_y", floor_y)
 				props_container.add_child(f_spr)
 				room_props += 1
 				total_props += 1
+				total_floor_props += 1
 
-		# --- 2. Place Ambient Pixelfx (capped per room & biome) ---
-		if ambient_list.is_empty() or total_fx >= MAX_FX_PER_BIOME:
-			continue
-		var room_fx_cap := 2 if (room_type == "START" or room_type == "EXIT" or room_type == "SECRET") else MAX_FX_PER_ROOM
+		# 1b. At most 1 architectural ceiling/corner/wall accent per room (within MAX_PROPS_PER_ROOM = 3)
+		if room_props < MAX_PROPS_PER_ROOM and total_props < MAX_PROPS_PER_BIOME:
+			var accent_kind := r_idx % 3
+			if accent_kind == 0 and not corner_props.is_empty():
+				var cp: Dictionary = corner_props[r_idx % corner_props.size()]
+				var place_right := (r_idx % 2 == 1) and room_type != "SECRET"
+				var corner_spr := create_prop_sprite(cp, place_right, 1.0)
+				if corner_spr != null:
+					var corner_x := float((rect.position.x + rect.size.x) * 16 - 24) if place_right else float(rect.position.x * 16 + 24)
+					var corner_y := compute_ceiling_prop_y(CEILING_SURFACE_Y, cp, 1.0)
+					corner_spr.position = Vector2(corner_x, corner_y)
+					corner_spr.set_meta("room_id", room_id)
+					corner_spr.set_meta("room_type", room_type)
+					corner_spr.set_meta("ceil_y", CEILING_SURFACE_Y)
+					props_container.add_child(corner_spr)
+					room_props += 1
+					total_props += 1
+			elif accent_kind == 1 and not ceil_props.is_empty():
+				var c_prop: Dictionary = ceil_props[rng.randi_range(0, ceil_props.size() - 1)]
+				var cx := rng.randf_range(float(x_start + 16), float(x_end - 16))
+				var c_spr := create_prop_sprite(c_prop, rng.randf() < 0.5, 1.0)
+				if c_spr != null:
+					var cy := compute_ceiling_prop_y(CEILING_SURFACE_Y, c_prop, 1.0)
+					c_spr.position = Vector2(cx, cy)
+					c_spr.set_meta("room_id", room_id)
+					c_spr.set_meta("room_type", room_type)
+					c_spr.set_meta("ceil_y", CEILING_SURFACE_Y)
+					props_container.add_child(c_spr)
+					room_props += 1
+					total_props += 1
+			elif not wall_props.is_empty():
+				var w_prop: Dictionary = wall_props[rng.randi_range(0, wall_props.size() - 1)]
+				var wx := _pick_non_window_x(rng, float(x_start), float(x_end), windows)
+				var w_spr := create_prop_sprite(w_prop, rng.randf() < 0.5, 1.0)
+				if w_spr != null:
+					w_spr.position = Vector2(wx, rng.randf_range(168.0, 212.0))
+					w_spr.set_meta("room_id", room_id)
+					w_spr.set_meta("room_type", room_type)
+					props_container.add_child(w_spr)
+					room_props += 1
+					total_props += 1
+
+		room_prop_counts[room_id] = room_props
+
+		# --- 2. Place Selective Ambient Pixelfx (§24.6: 0-2/room, <= 14/biome, fireflies <= 3/biome) ---
+		var room_fx_cap := _room_fx_cap_for_type(room_type)
 		var room_fx_count := 0
-		for _fxi in range(room_fx_cap):
-			if total_fx >= MAX_FX_PER_BIOME or room_fx_count >= MAX_FX_PER_ROOM:
+		if room_fx_cap <= 0 or ambient_list.is_empty() or total_fx >= MAX_FX_PER_BIOME:
+			room_fx_counts[room_id] = 0
+			continue
+
+		var selected_fx: Array[String] = []
+		if room_type == "START":
+			selected_fx.append(str(start_fx_list[r_idx % start_fx_list.size()]))
+		elif room_type == "BOSS" or room_type == "ELITE" or room_type == "SECRET":
+			for i in range(mini(room_fx_cap, feature_fx_list.size())):
+				selected_fx.append(str(feature_fx_list[i]))
+		else:
+			var picked := ""
+			for _try in range(ambient_list.size()):
+				var cand_fx := str(ambient_list[fx_cursor % ambient_list.size()])
+				fx_cursor += 1
+				if cand_fx == FX_FIREFLIES:
+					if fireflies_count >= MAX_FIREFLIES_PER_BIOME or (r_idx - last_firefly_room_idx) <= 1:
+						continue
+				picked = cand_fx
 				break
-			var fx_path: String = str(ambient_list[fx_cursor % ambient_list.size()])
-			fx_cursor += 1
+			if not picked.is_empty():
+				selected_fx.append(picked)
+
+		for _fxi in range(selected_fx.size()):
+			if total_fx >= MAX_FX_PER_BIOME or room_fx_count >= room_fx_cap or room_fx_count >= MAX_FX_PER_ROOM:
+				break
+			var fx_path: String = selected_fx[_fxi]
+			if fx_path == FX_FIREFLIES:
+				if fireflies_count >= MAX_FIREFLIES_PER_BIOME or (r_idx - last_firefly_room_idx) <= 1:
+					continue
 			var pos_x := rng.randf_range(float(x_start + 16), float(x_end - 16))
 			var floor_y := _resolve_floor_y_at(pos_x, floor_spans)
 			var fx_node := _spawn_room_ambient_fx(fx_path, pos_x, floor_y, r_idx * 7 + _fxi, rng)
 			if fx_node != null:
+				fx_node.set_meta("fx_path", fx_path)
+				fx_node.set_meta("room_id", room_id)
+				fx_node.set_meta("room_type", room_type)
+				fx_node.set_meta("room_idx", r_idx)
 				fx_container.add_child(fx_node)
 				room_fx_count += 1
 				total_fx += 1
+				if fx_path == FX_FIREFLIES:
+					fireflies_count += 1
+					last_firefly_room_idx = r_idx
+
+		room_fx_counts[room_id] = room_fx_count
 
 	return {
 		"props_count": total_props,
+		"floor_props_count": total_floor_props,
 		"fx_count": total_fx,
+		"fireflies_count": fireflies_count,
+		"room_fx_counts": room_fx_counts,
+		"room_prop_counts": room_prop_counts,
 	}
+
+
+static func _collect_room_prop_anchors(
+	rng: RandomNumberGenerator,
+	x_min: float,
+	x_max: float,
+	braziers: Array,
+	platforms: Array
+) -> Array[float]:
+	var anchors: Array[float] = []
+	# 1. Near left & right architectural wall corners
+	anchors.append(clampf(x_min + rng.randf_range(4.0, 26.0), x_min, x_max))
+	anchors.append(clampf(x_max - rng.randf_range(4.0, 26.0), x_min, x_max))
+	# 2. Around Braziers inside this room
+	for b in braziers:
+		if b is Dictionary and b.get("pos", null) is Vector2:
+			var bx := (b["pos"] as Vector2).x
+			if bx >= x_min and bx <= x_max:
+				var side := -1.0 if rng.randf() < 0.5 else 1.0
+				anchors.append(clampf(bx + side * rng.randf_range(28.0, 40.0), x_min, x_max))
+	# 3. Near platform edges inside this room
+	for plat in platforms:
+		if plat is Dictionary:
+			var p_left := float(int(plat.get("col_start", 0)) * 16)
+			var p_right := float((int(plat.get("col_end", 0)) + 1) * 16)
+			if p_left >= x_min and p_left <= x_max:
+				anchors.append(clampf(p_left + rng.randf_range(-8.0, 12.0), x_min, x_max))
+			if p_right >= x_min and p_right <= x_max:
+				anchors.append(clampf(p_right + rng.randf_range(-12.0, 8.0), x_min, x_max))
+	return anchors
+
+
+static func _is_floor_x_clear(cand: float, reserved_x: Array[float], used_x: Array[float], min_gap: float) -> bool:
+	for rx in reserved_x:
+		if absf(cand - rx) < min_gap:
+			return false
+	for ux in used_x:
+		if absf(cand - ux) < min_gap:
+			return false
+	return true
 
 
 static func _spawn_room_ambient_fx(
@@ -457,7 +633,8 @@ static func _spawn_room_ambient_fx(
 			cfg["scale"] = Vector2(0.85, 0.75)
 			cfg["z_index"] = 2
 			cfg["unshaded"] = true
-			cfg["modulate"] = Color(1.0, 0.86, 0.55, 0.82)
+			cfg["modulate"] = Color(1.0, 0.86, 0.55, rng.randf_range(0.40, 0.48))
+			cfg["speed_scale"] = rng.randf_range(0.60, 0.70)
 			pos_y = floor_y - 10.0
 		FX_SPIRIT_FLAME:
 			cfg["scale"] = 0.48
