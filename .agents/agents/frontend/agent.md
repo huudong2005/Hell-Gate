@@ -3,7 +3,7 @@ name: frontend
 description: "Frontend web: code giao diện theo DESIGN.md và API đã có, đúng stack commander đã chốt trong PROJECT.md."
 subagent: true
 mainAgent: false
-model: flash
+model: inherit
 tools:
   - grep_search
   - find_by_name

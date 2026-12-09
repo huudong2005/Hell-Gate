@@ -3,7 +3,7 @@ name: gameplay
 description: "Gameplay: code choi duoc trong engine da chot (PROJECT.md) — di chuyen, combat, quai AI, boss, cam giac danh (hit-stop, rung man hinh)."
 subagent: true
 mainAgent: false
-model: flash
+model: inherit
 tools:
   - grep_search
   - find_by_name

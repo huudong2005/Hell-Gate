@@ -3,7 +3,7 @@ name: backend
 description: "Backend: API, form và database theo PROJECT.md, đúng stack và database đã chốt theo host. Không đổi schema khi chưa có lệnh."
 subagent: true
 mainAgent: false
-model: flash
+model: inherit
 tools:
   - grep_search
   - find_by_name

@@ -3,7 +3,7 @@ name: game-design
 description: "Thiet ke game: luat choi, biome, quai, vu khi, boss, so lieu can bang theo BRIEF.md va docs/GAME-DESIGN.md. Khong code, khong ve art."
 subagent: true
 mainAgent: false
-model: flash
+model: inherit
 tools:
   - grep_search
   - find_by_name
