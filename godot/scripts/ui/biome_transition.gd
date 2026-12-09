@@ -51,11 +51,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func play_intro(biome_id: int = 2, duration: float = 2.4) -> void:
 	var info := _GameData.get_biome_info(biome_id)
-	var default_title := "HẦM MỘ TRO TÀN" if biome_id == 2 else "NGỤC TỐI"
-	var default_sub := "THE ASHEN CATACOMBS" if biome_id == 2 else "THE FORSAKEN GAOL"
+	var default_title := "NGỤC TỐI"
+	var default_sub := "THE FORSAKEN GAOL"
+	if biome_id == 2:
+		default_title = "HẦM MỘ TRO TÀN"
+		default_sub = "THE ASHEN CATACOMBS"
+	elif biome_id >= 3:
+		default_title = "THÁNH ĐIỆN LÒ NGỤC"
+		default_sub = "THE INFERNAL SANCTUM"
 	var title_str := str(info.get("name_vi", default_title)).to_upper()
 	var sub_str := str(info.get("name_en", default_sub)).to_upper()
-	var body_str := _GameData.get_copy("biome2_intro" if biome_id == 2 else "biome1_intro", "")
+	var body_key := "biome%d_intro" % clampi(biome_id, 1, _GameData.MAX_BIOME)
+	var body_str := _GameData.get_copy(body_key, _GameData.get_copy("biome1_intro", ""))
 
 	floor_label.text = "TẦNG %d" % biome_id
 	title_label.text = title_str

@@ -9,6 +9,7 @@ const _RoomRuntimeController := preload("res://scripts/map/room_runtime_controll
 
 const PRISON_TILESET_PATH := "res://art/prison_tileset.png"
 const CATACOMBS_TILESET_PATH := "res://art/catacombs_tileset.png"
+const INFERNAL_TILESET_PATH := "res://art/infernal_tileset.png"
 const PRISON_PROPS_PATH := "res://art/prison_props.png"
 const BARRED_WINDOW_TEX := "res://art/barred_window.png"
 const GODRAY_CONE_TEX := "res://art/light_godray_cone.png"
@@ -22,6 +23,8 @@ const SECRET_WALL_SCENE := preload("res://scenes/props/SecretWall.tscn")
 const REWARD_CHEST_SCENE := preload("res://scenes/props/RewardChest.tscn")
 const SHOP_ALTAR_SCENE := preload("res://scenes/props/ShopAltar.tscn")
 const MUTATION_ALTAR_SCENE := preload("res://scenes/props/MutationAltar.tscn")
+const EMBER_GRATE_SCENE := preload("res://scenes/props/EmberGrate.tscn")
+const LORE_TABLET_SCENE := preload("res://scenes/props/LoreTablet.tscn")
 
 const ENEMY_SCENES := {
 	"shackled_husk": "res://scenes/enemies/ShackledHusk.tscn",
@@ -33,6 +36,12 @@ const ENEMY_SCENES := {
 	"lantern_wraith": "res://scenes/enemies/LanternWraith.tscn",
 	"cursed_bell_bearer": "res://scenes/enemies/BellCursed.tscn",
 	"ashen_inquisitor": "res://scenes/enemies/AshenJudge.tscn",
+	"cinder_knight": "res://scenes/enemies/CinderKnight.tscn",
+	"wick_leech_imp": "res://scenes/enemies/WickLeechImp.tscn",
+	"blood_sigil_acolyte": "res://scenes/enemies/BloodSigilAcolyte.tscn",
+	"obsidian_goliath": "res://scenes/enemies/ObsidianGoliath.tscn",
+	"obsidian_gatekeeper": "res://scenes/enemies/ObsidianGatekeeper.tscn",
+	"azrael": "res://scenes/enemies/AzraelBoss.tscn",
 }
 
 
@@ -54,7 +63,12 @@ static func build_from_layout(
 	if bg_layer != null:
 		bg_layer.modulate = Color.WHITE
 	if props_layer != null:
-		props_layer.modulate = Color(0.84, 0.80, 0.94, 1.0) if biome_id == 2 else Color.WHITE
+		if biome_id == 3:
+			props_layer.modulate = Color(0.92, 0.72, 0.72, 1.0)
+		elif biome_id == 2:
+			props_layer.modulate = Color(0.84, 0.80, 0.94, 1.0)
+		else:
+			props_layer.modulate = Color.WHITE
 	if terrain_layer != null:
 		terrain_layer.modulate = Color.WHITE
 
@@ -168,6 +182,22 @@ static func build_from_layout(
 		alt.position = spawns.get("mutation_altar", Vector2.ZERO)
 		level_root.add_child(alt)
 
+	# Spawn Ember Grates (Biome 3 floor hazards)
+	for eg_cfg in spawns.get("ember_grates", []):
+		var eg := EMBER_GRATE_SCENE.instantiate()
+		eg.position = eg_cfg.get("pos", Vector2.ZERO)
+		level_root.add_child(eg)
+		if eg.has_method("configure"):
+			eg.call("configure", str(eg_cfg.get("grate_id", "ember_grate")), int(eg_cfg.get("width_tiles", 3)), float(eg_cfg.get("phase_offset", 0.0)))
+
+	# Spawn Lore Tablets
+	for lt_cfg in spawns.get("lore_tablets", []):
+		var lt := LORE_TABLET_SCENE.instantiate()
+		lt.position = lt_cfg.get("pos", Vector2.ZERO)
+		level_root.add_child(lt)
+		if lt.has_method("configure"):
+			lt.call("configure", str(lt_cfg.get("lore_id", "lore_b3_sanctum")))
+
 	# Spawn Enemies
 	for e_cfg in spawns.get("enemies", []):
 		var eid := str(e_cfg.get("enemy_id", ""))
@@ -176,8 +206,23 @@ static func build_from_layout(
 			continue
 		var enemy := e_scene.instantiate()
 		enemy.position = e_cfg.get("pos", Vector2.ZERO)
+		if e_cfg.has("arena_x_min") and enemy.get("arena_x_min_override") != null:
+			enemy.set("arena_x_min_override", float(e_cfg["arena_x_min"]))
+		if e_cfg.has("arena_x_max") and enemy.get("arena_x_max_override") != null:
+			enemy.set("arena_x_max_override", float(e_cfg["arena_x_max"]))
 		level_root.add_child(enemy)
 		runtime_ctrl.register_enemy(str(e_cfg.get("room_id", "")), enemy)
+		if enemy.get("is_elite") == true:
+			if enemy.has_signal("hp_changed") and hud != null and hud.has_method("update_elite_hp"):
+				enemy.connect("hp_changed", func(cur: int, mx: int) -> void:
+					if is_instance_valid(hud) and hud.has_method("update_elite_hp"):
+						hud.call("update_elite_hp", cur, mx)
+				)
+			if enemy.has_signal("died") and hud != null and hud.has_method("set_elite_engaged"):
+				enemy.connect("died", func(_eid: String, _is_el: bool) -> void:
+					if is_instance_valid(hud) and hud.has_method("set_elite_engaged"):
+						hud.call("set_elite_engaged", false)
+				)
 
 	# Spawn Boss / Elite
 	var b_spawn: Dictionary = spawns.get("boss", {})
@@ -198,7 +243,7 @@ static func build_from_layout(
 			level_root.add_child(boss)
 			runtime_ctrl.register_enemy(str(b_spawn.get("room_id", "")), boss)
 
-			if beid == "malakor" or boss.is_in_group("bosses"):
+			if beid == "malakor" or beid == "azrael" or boss.is_in_group("bosses"):
 				if boss.has_signal("boss_hp_changed") and hud != null and hud.has_method("update_boss_hp"):
 					boss.connect("boss_hp_changed", func(cur: int, mx: int, ph: int) -> void:
 						if is_instance_valid(hud) and hud.has_method("update_boss_hp"):
@@ -207,7 +252,11 @@ static func build_from_layout(
 				if boss.has_signal("boss_phase_changed") and hud != null and hud.has_method("set_boss_phase"):
 					boss.connect("boss_phase_changed", func(new_p: int, _max_p: int) -> void:
 						if is_instance_valid(hud) and hud.has_method("set_boss_phase"):
-							hud.call("set_boss_phase", new_p)
+							if beid == "azrael":
+								var quote := GameData.get_copy("boss_azrael_quote_phase%d" % new_p, "")
+								hud.call("set_boss_phase", new_p, quote)
+							else:
+								hud.call("set_boss_phase", new_p)
 					)
 				if boss.has_signal("boss_defeated") and hud != null and hud.has_method("set_boss_engaged"):
 					boss.connect("boss_defeated", func(_eid: String) -> void:
@@ -239,9 +288,14 @@ static func build_from_layout(
 		if biome_id == 1:
 			gate.set("gate_mode", "NEXT_BIOME")
 			gate.set("next_biome_scene", "res://scenes/Biome2.tscn")
+		elif biome_id == 2:
+			gate.set("gate_mode", "NEXT_BIOME")
+			gate.set("next_biome_scene", "res://scenes/Biome3.tscn")
 		else:
 			gate.set("gate_mode", "VICTORY")
 			gate.set("next_biome_scene", "")
+			gate.set("use_final_gate_art", true)
+			gate.set("requires_boss_defeated", true)
 		level_root.add_child(gate)
 
 	return runtime_ctrl
@@ -257,7 +311,11 @@ static func _load_enemy_scene(enemy_id: String) -> PackedScene:
 
 
 static func create_terrain_tileset(biome_id: int = 1) -> TileSet:
-	var ts_path := CATACOMBS_TILESET_PATH if biome_id == 2 else PRISON_TILESET_PATH
+	var ts_path := PRISON_TILESET_PATH
+	if biome_id == 2:
+		ts_path = CATACOMBS_TILESET_PATH
+	elif biome_id == 3:
+		ts_path = INFERNAL_TILESET_PATH
 	var tex := load(ts_path) as Texture2D
 	if tex == null:
 		return null
@@ -397,8 +455,14 @@ static func _rebuild_windows_and_godrays(layout: Dictionary, windows_parent: Nod
 
 	var win_tex := load(BARRED_WINDOW_TEX) as Texture2D
 	var cone_tex := load(GODRAY_CONE_TEX) as Texture2D
-	var ray_color := Color(1.0, 0.56, 0.28, 1.0) if biome_id == 2 else Color(0.611765, 0.737255, 1.0, 1.0)
-	var shadow_col := Color(0.04, 0.02, 0.04, 0.85) if biome_id == 2 else Color(0.02, 0.03, 0.06, 0.85)
+	var ray_color := Color(0.611765, 0.737255, 1.0, 1.0)
+	var shadow_col := Color(0.02, 0.03, 0.06, 0.85)
+	if biome_id == 2:
+		ray_color = Color(1.0, 0.56, 0.28, 1.0)
+		shadow_col = Color(0.04, 0.02, 0.04, 0.85)
+	elif biome_id == 3:
+		ray_color = Color(1.0, 0.619608, 0.40, 1.0) # #ff9e66
+		shadow_col = Color(0.05, 0.02, 0.02, 0.85)
 
 	var occ_defs := [
 		{"name": "OccluderBar1", "poly": PackedVector2Array([Vector2(15, 10), Vector2(17, 10), Vector2(17, 55), Vector2(15, 55)]), "mask": 1},

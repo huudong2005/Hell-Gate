@@ -1,0 +1,63 @@
+{
+  "image": "lantern_wraith_sheet.png",
+  "sheet_size": [
+    192,
+    192
+  ],
+  "frame_size": [
+    48,
+    48
+  ],
+  "pivot": [
+    24,
+    24
+  ],
+  "offset": [
+    0,
+    0
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "move": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "attack": {
+      "row": 1,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "phase_drift": {
+      "row": 2,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 8,
+      "loop": true
+    },
+    "hurt": {
+      "row": 2,
+      "col_start": 2,
+      "frames": 2,
+      "fps": 8,
+      "loop": false
+    },
+    "death": {
+      "row": 3,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}

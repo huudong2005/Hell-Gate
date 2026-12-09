@@ -1,4 +1,4 @@
-extends SceneTree
+﻿extends SceneTree
 
 ## Headless verification tests for GD2 Frontend scenes & scripts:
 ## - PauseMenu (Esc toggle, process_mode = PROCESS_MODE_ALWAYS, get_tree().paused, 4 buttons)
@@ -261,7 +261,7 @@ func _test_shop_overlay(logs: Array[String]) -> void:
 	var bp_btn := shop.call("get_blueprint_button") as Button
 	_assert_eq(vial_btn.text, "Không đủ Cells", "crimson_vial shows 'Không đủ Cells' at 0 Cells", logs)
 	_assert_eq(vial_btn.disabled, true, "crimson_vial button disabled at 0 Cells", logs)
-	_assert_eq(elixir_btn.text, "TẦNG 2", "elixir_of_ember shows TẦNG 2 in Biome 1", logs)
+	_assert_eq(elixir_btn.text, "TẦNG 2/3", "elixir_of_ember shows TẦNG 2/3 in Biome 1", logs)
 	_assert_eq(bp_btn.text, "Không đủ Cells", "Blueprint button shows 'Không đủ Cells' at 0 Cells", logs)
 
 	# Give 25 run_cells -> buy crimson_vial (20 Cells)

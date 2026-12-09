@@ -1,0 +1,35 @@
+{
+  "image": "fx_blood_sigil.png",
+  "sheet_size": [
+    192,
+    24
+  ],
+  "frame_size": [
+    48,
+    24
+  ],
+  "pivot": [
+    24,
+    22
+  ],
+  "offset": [
+    0,
+    -10
+  ],
+  "animations": {
+    "warning": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 8,
+      "loop": true
+    },
+    "burst": {
+      "row": 0,
+      "col_start": 2,
+      "frames": 2,
+      "fps": 14,
+      "loop": false
+    }
+  }
+}

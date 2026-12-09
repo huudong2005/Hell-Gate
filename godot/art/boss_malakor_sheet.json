@@ -1,0 +1,84 @@
+{
+  "image": "boss_malakor_sheet.png",
+  "sheet_size": [
+    576,
+    864
+  ],
+  "frame_size": [
+    96,
+    96
+  ],
+  "pivot": [
+    48,
+    92
+  ],
+  "offset": [
+    0,
+    -46
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "row": 1,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "windup": {
+      "row": 2,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "cleave": {
+      "row": 3,
+      "col_start": 0,
+      "frames": 5,
+      "fps": 12,
+      "loop": false
+    },
+    "slam": {
+      "row": 4,
+      "col_start": 0,
+      "frames": 5,
+      "fps": 12,
+      "loop": false
+    },
+    "chain": {
+      "row": 5,
+      "col_start": 0,
+      "frames": 5,
+      "fps": 12,
+      "loop": false
+    },
+    "phase": {
+      "row": 6,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": false
+    },
+    "hurt": {
+      "row": 7,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 6,
+      "loop": false
+    },
+    "death": {
+      "row": 8,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "image": "blood_acolyte_sheet.png",
+  "sheet_size": [
+    192,
+    336
+  ],
+  "frame_size": [
+    48,
+    48
+  ],
+  "pivot": [
+    24,
+    46
+  ],
+  "offset": [
+    0,
+    -22
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "move": {
+      "row": 1,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "cast_bolt": {
+      "row": 2,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "cast_sigil": {
+      "row": 3,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "retreat": {
+      "row": 4,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 12,
+      "loop": false
+    },
+    "hurt": {
+      "row": 5,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 8,
+      "loop": false
+    },
+    "death": {
+      "row": 6,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}

@@ -64,11 +64,21 @@ const BANNER_FADE_DURATION := 0.45
 @onready var weapon_slots_row: HBoxContainer = $RootControl/BottomLeftMargin/WeaponVBox/WeaponSlotsRow
 @onready var weapon_slot5_holder: Control = $RootControl/WeaponSlot5Holder
 
-# Top-center banner
+# Top-center banner & Lore popup
 @onready var banner_anchor: Control = $RootControl/BannerAnchor
 @onready var banner_panel: PanelContainer = $RootControl/BannerAnchor/BannerPanel
 @onready var banner_title_label: Label = $RootControl/BannerAnchor/BannerPanel/MarginContainer/VBoxContainer/BannerTitle
 @onready var banner_body_label: Label = $RootControl/BannerAnchor/BannerPanel/MarginContainer/VBoxContainer/BannerBody
+
+@onready var lore_panel: PanelContainer = $RootControl/LorePanel
+@onready var lore_tag_label: Label = $RootControl/LorePanel/MarginContainer/VBoxContainer/HeaderRow/LoreTagLabel
+@onready var lore_title_label: Label = $RootControl/LorePanel/MarginContainer/VBoxContainer/HeaderRow/LoreTitleLabel
+@onready var lore_close_button: Button = $RootControl/LorePanel/MarginContainer/VBoxContainer/HeaderRow/LoreCloseButton
+@onready var lore_divider: ColorRect = $RootControl/LorePanel/MarginContainer/VBoxContainer/LoreDivider
+@onready var lore_body_label: Label = $RootControl/LorePanel/MarginContainer/VBoxContainer/LoreBodyLabel
+
+@onready var boss_death_quote_panel: PanelContainer = $RootControl/BossDeathQuotePanel
+@onready var boss_death_quote_label: Label = $RootControl/BossDeathQuotePanel/MarginContainer/BossDeathQuoteLabel
 
 # Interaction prompt
 @onready var prompt_panel: PanelContainer = $RootControl/PromptPanel
@@ -100,6 +110,7 @@ const BANNER_FADE_DURATION := 0.45
 @onready var settings_menu: Control = $RootControl/SettingsMenu
 @onready var death_screen: Control = $RootControl/DeathScreen
 @onready var victory_screen: Control = $RootControl/VictoryScreen
+@onready var debug_overlay: Control = $RootControl/DebugOverlay
 
 var _slot_panels: Array[Panel] = []
 var _slot_key_labels: Array[Label] = []
@@ -113,6 +124,10 @@ var _flash_elapsed: float = 0.0
 
 var _banner_hold_left: float = 0.0
 var _banner_fade_left: float = 0.0
+var _lore_hold_left: float = 0.0
+var _lore_fade_left: float = 0.0
+var _boss_death_quote_hold_left: float = 0.0
+var _boss_death_quote_fade_left: float = 0.0
 
 var _custom_prompt_active: bool = false
 var _custom_prompt_text: String = ""
@@ -126,14 +141,16 @@ var _elite_frenzy: bool = false
 var _elite_name_override: String = ""
 
 var _boss_engaged: bool = false
+var _boss_id: String = "malakor"
 var _boss_hp: int = 650
 var _boss_max_hp: int = 650
 var _boss_phase: int = 1
+var _boss_phase_thresholds: Array[float] = [0.65, 0.30]
 var _boss_quote_timer: float = 0.0
 
 var _current_biome_id: int = 1
 var _room_suffix: String = ""
-var _played_biome2_entry_transition: bool = false
+var _played_biome_transition_id: int = 0
 var _run_manager: Node = null
 var _save_manager: Node = null
 
@@ -158,7 +175,9 @@ func _process(delta: float) -> void:
 	_flash_elapsed += delta
 	_update_torch_warning_flash()
 	_update_banner_timer(delta)
+	_update_lore_timer(delta)
 	_update_boss_quote_timer(delta)
+	_update_boss_death_quote_timer(delta)
 	_update_prompt_display()
 
 
@@ -206,10 +225,21 @@ func set_run_manager(rm: Node) -> void:
 		mutation_overlay.call("set_run_manager", rm)
 	if pause_menu != null and pause_menu.has_method("set_run_manager"):
 		pause_menu.call("set_run_manager", rm)
+	if victory_screen != null and victory_screen.has_method("set_run_manager"):
+		victory_screen.call("set_run_manager", rm)
 	if is_inside_tree():
 		_connect_run_manager()
 		_build_weapon_slots()
 		_sync_from_run_manager()
+
+
+func set_debug_manager(dm: Node) -> void:
+	if debug_overlay != null and debug_overlay.has_method("set_debug_manager"):
+		debug_overlay.call("set_debug_manager", dm)
+
+
+func get_debug_overlay() -> Control:
+	return debug_overlay
 
 
 func set_save_manager(sm: Node) -> void:
@@ -273,6 +303,45 @@ func _setup_static_styles() -> void:
 	banner_body_label.add_theme_color_override("font_color", _Theme.COL_SLASH_PEAK)
 	banner_body_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
 	banner_body_label.add_theme_constant_override("outline_size", 1)
+
+	if lore_panel != null:
+		lore_panel.visible = false
+		lore_panel.modulate = Color.WHITE
+		lore_panel.add_theme_stylebox_override(
+			"panel",
+			_Theme.make_panel_style(Color(_Theme.COL_STONE_VOID, 0.92), _Theme.COL_JADE_DEEP, 1, 8, 5)
+		)
+	if lore_tag_label != null:
+		lore_tag_label.text = "CỔ TỰ"
+		lore_tag_label.add_theme_color_override("font_color", _Theme.COL_JADE_BRIGHT)
+		lore_tag_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+		lore_tag_label.add_theme_constant_override("outline_size", 1)
+	if lore_title_label != null:
+		lore_title_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
+		lore_title_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+		lore_title_label.add_theme_constant_override("outline_size", 1)
+	if lore_close_button != null:
+		_Theme.apply_secondary_button(lore_close_button, 4, 1)
+		if not lore_close_button.pressed.is_connected(hide_lore):
+			lore_close_button.pressed.connect(hide_lore)
+	if lore_divider != null:
+		lore_divider.color = _Theme.COL_STONE_RIM
+	if lore_body_label != null:
+		lore_body_label.add_theme_color_override("font_color", _Theme.COL_SLASH_PEAK)
+		lore_body_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+		lore_body_label.add_theme_constant_override("outline_size", 1)
+
+	if boss_death_quote_panel != null:
+		boss_death_quote_panel.visible = false
+		boss_death_quote_panel.modulate = Color.WHITE
+		boss_death_quote_panel.add_theme_stylebox_override(
+			"panel",
+			_Theme.make_panel_style(Color(_Theme.COL_STONE_VOID, 0.88), _Theme.COL_TORCH_CORE, 1, 8, 3)
+		)
+	if boss_death_quote_label != null:
+		boss_death_quote_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
+		boss_death_quote_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+		boss_death_quote_label.add_theme_constant_override("outline_size", 1)
 
 	prompt_panel.visible = false
 	prompt_panel.add_theme_stylebox_override(
@@ -554,8 +623,11 @@ func _sync_from_run_manager() -> void:
 
 	var biome_id := maxi(1, int(rm.get("current_biome")))
 	_current_biome_id = biome_id
-	if biome_id != 2:
-		_played_biome2_entry_transition = false
+	_boss_id = "azrael" if biome_id >= 3 else "malakor"
+	_boss_phase_thresholds = _get_boss_phase_thresholds(_boss_id)
+	_apply_boss_phase_marks(_boss_phase_thresholds)
+	if biome_id < 2:
+		_played_biome_transition_id = 0
 		_elite_name_override = ""
 	_refresh_biome_room_label(biome_id)
 
@@ -574,9 +646,9 @@ func _sync_from_run_manager() -> void:
 	var state := int(rm.get("run_state"))
 	_apply_run_state_overlays(state)
 
-	if state == 1 and biome_id == 2 and not _played_biome2_entry_transition:
-		_played_biome2_entry_transition = true
-		play_biome_transition(2)
+	if state == 1 and biome_id >= 2 and _played_biome_transition_id != biome_id:
+		_played_biome_transition_id = biome_id
+		play_biome_transition(biome_id)
 	# When MainMenu calls RunManager.start_run() before changing scene to Biome1,
 	# HUD mounts right after banner_requested fired. Show the intro banner cleanly.
 	elif state == 1 and biome_id == 1 and float(rm.get("run_time")) < 0.35:
@@ -682,14 +754,17 @@ func _on_biome_changed(biome_id: int) -> void:
 	_elite_name_override = ""
 	_elite_engaged = false
 	_boss_engaged = false
+	_boss_id = "azrael" if biome_id >= 3 else "malakor"
+	_boss_phase_thresholds = _get_boss_phase_thresholds(_boss_id)
+	_apply_boss_phase_marks(_boss_phase_thresholds)
 	_room_suffix = ""
 	_refresh_biome_room_label(biome_id)
 	_refresh_elite_status(_is_elite_defeated())
-	if biome_id == 2:
-		_played_biome2_entry_transition = true
-		play_biome_transition(2)
+	if biome_id >= 2:
+		_played_biome_transition_id = biome_id
+		play_biome_transition(biome_id)
 	else:
-		_played_biome2_entry_transition = false
+		_played_biome_transition_id = 0
 
 
 func _check_biome2_entry_transition() -> void:
@@ -702,11 +777,14 @@ func _check_biome2_entry_transition() -> void:
 	var biome_id := maxi(1, int(rm.get("current_biome")))
 	if biome_id != _current_biome_id:
 		_current_biome_id = biome_id
+		_boss_id = "azrael" if biome_id >= 3 else "malakor"
+		_boss_phase_thresholds = _get_boss_phase_thresholds(_boss_id)
+		_apply_boss_phase_marks(_boss_phase_thresholds)
 		_refresh_biome_room_label(biome_id)
 	_refresh_elite_status(_is_elite_defeated())
-	if state == 1 and biome_id == 2 and not _played_biome2_entry_transition:
-		_played_biome2_entry_transition = true
-		play_biome_transition(2)
+	if state == 1 and biome_id >= 2 and _played_biome_transition_id != biome_id:
+		_played_biome_transition_id = biome_id
+		play_biome_transition(biome_id)
 
 
 func set_room_info(room_label: String) -> void:
@@ -718,7 +796,12 @@ func _refresh_biome_room_label(biome_id: int) -> void:
 	if biome_room_label == null:
 		return
 	var info := _GameData.get_biome_info(biome_id)
-	var b_name := str(info.get("name_vi", "Ngục Tối" if biome_id == 1 else "Hầm Mộ Tro Tàn")).to_upper()
+	var fallback_name := "Ngục Tối"
+	if biome_id == 2:
+		fallback_name = "Hầm Mộ Tro Tàn"
+	elif biome_id >= 3:
+		fallback_name = "Thánh Điện Lò Ngục"
+	var b_name := str(info.get("name_vi", fallback_name)).to_upper()
 	var base := "TẦNG %d: %s" % [biome_id, b_name]
 	biome_room_label.text = "%s · %s" % [base, _room_suffix] if not _room_suffix.is_empty() else base
 
@@ -769,7 +852,10 @@ func _on_boss_defeated_changed(defeated: bool) -> void:
 	if not is_inside_tree():
 		return
 	if defeated:
+		var was_azrael := (_boss_id == "azrael") or (_current_biome_id >= 3)
 		set_boss_engaged(false)
+		if was_azrael:
+			_show_boss_death_quote("azrael")
 	else:
 		_refresh_elite_status(_is_elite_defeated())
 
@@ -793,6 +879,8 @@ func _is_procedural_biome1_boss() -> bool:
 func _get_elite_upper_name() -> String:
 	if not _elite_name_override.is_empty():
 		return _elite_name_override.to_upper()
+	if _current_biome_id >= 3:
+		return "KẺ GÁC CỔNG HẮC DIỆN"
 	if _current_biome_id == 2:
 		return "THẨM PHÁN TRO TÀN"
 	if _is_procedural_biome1_boss():
@@ -806,9 +894,19 @@ func _get_elite_display_name() -> String:
 		return "Cai Ngục Vô Diện"
 	if upper == "THẨM PHÁN TRO TÀN":
 		return "Thẩm Phán Tro Tàn"
+	if upper == "KẺ GÁC CỔNG HẮC DIỆN":
+		return "Kẻ Gác Cổng Hắc Diện"
 	if upper == "ĐẠI CAI NGỤC MALAKOR":
 		return "Đại Cai Ngục Malakor"
 	return _elite_name_override if not _elite_name_override.is_empty() else upper
+
+
+func _get_boss_display_name() -> String:
+	if _boss_id == "azrael":
+		return "Vua Nguyền Azrael"
+	if _boss_id == "malakor":
+		return "Đại Cai Ngục Malakor"
+	return "Vua Nguyền Azrael" if _current_biome_id >= 3 else "Đại Cai Ngục Malakor"
 
 
 func _refresh_elite_status(defeated: bool) -> void:
@@ -817,18 +915,20 @@ func _refresh_elite_status(defeated: bool) -> void:
 	if elite_name_label != null:
 		elite_name_label.text = elite_upper
 
-	if defeated:
-		elite_status_dot.color = _Theme.COL_JADE_BRIGHT
-		elite_status_label.text = "%s: Đã hạ gục" % elite_display
-		elite_status_label.add_theme_color_override("font_color", _Theme.COL_JADE_BRIGHT)
+	if _boss_engaged:
+		var boss_display := _get_boss_display_name()
+		var boss_frenzy := (_boss_phase >= 3) or (_torch_percent <= 0.0)
+		elite_status_dot.color = _Theme.COL_BLOOD_BRIGHT
+		elite_status_label.text = "%s: Cuồng Bạo!" % boss_display if boss_frenzy else "%s: Đấu trường" % boss_display
+		elite_status_label.add_theme_color_override("font_color", _Theme.COL_BLOOD_BRIGHT if boss_frenzy else _Theme.COL_TORCH_CORE)
 		elite_bar_box.visible = false
 		return
 
-	if _boss_engaged:
-		var boss_frenzy := (_boss_phase >= 3) or (_torch_percent <= 0.0)
-		elite_status_dot.color = _Theme.COL_BLOOD_BRIGHT
-		elite_status_label.text = "%s: Cuồng Bạo!" % elite_display if boss_frenzy else "%s: Đấu trường" % elite_display
-		elite_status_label.add_theme_color_override("font_color", _Theme.COL_BLOOD_BRIGHT if boss_frenzy else _Theme.COL_TORCH_CORE)
+	if defeated:
+		var defeated_display := _get_boss_display_name() if (_current_biome_id >= 3 and _is_boss_defeated()) else elite_display
+		elite_status_dot.color = _Theme.COL_JADE_BRIGHT
+		elite_status_label.text = "%s: Đã hạ gục" % defeated_display
+		elite_status_label.add_theme_color_override("font_color", _Theme.COL_JADE_BRIGHT)
 		elite_bar_box.visible = false
 		return
 
@@ -877,33 +977,97 @@ func update_elite_hp(current_hp: int, max_hp: int) -> void:
 	var ratio := clampf(float(_elite_hp) / float(_elite_max_hp), 0.0, 1.0)
 	elite_bar_fill.size.x = roundf(ELITE_BAR_INNER_W * ratio)
 	elite_bar_fill.visible = _elite_hp > 0
-	_elite_frenzy = (ratio < 0.40) or (_torch_percent <= 0.0)
+	var frenzy_thresh := 0.45 if _current_biome_id >= 2 else 0.40
+	_elite_frenzy = (ratio < frenzy_thresh) or (_torch_percent <= 0.0)
 	_refresh_elite_status(_is_elite_defeated())
+
+
+func _resolve_boss_id(boss_name: String = "") -> String:
+	var lower := boss_name.to_lower()
+	if lower.contains("azrael") or lower.contains("vua nguyền"):
+		return "azrael"
+	if lower.contains("malakor") or lower.contains("đại cai ngục"):
+		return "malakor"
+	if _current_biome_id >= 3:
+		return "azrael"
+	return "malakor"
+
+
+func _get_boss_phase_thresholds(boss_id: String) -> Array[float]:
+	var spec := _GameData.get_boss(boss_id)
+	var raw: Variant = spec.get("phase_thresholds", [])
+	if raw is Array and (raw as Array).size() >= 2:
+		return [float((raw as Array)[0]), float((raw as Array)[1])]
+	if boss_id == "azrael":
+		return [0.70, 0.35]
+	return [0.65, 0.30]
+
+
+func _apply_boss_phase_marks(thresholds: Array[float]) -> void:
+	var t_high := thresholds[0] if thresholds.size() > 0 else 0.65
+	var t_low := thresholds[1] if thresholds.size() > 1 else 0.30
+	if boss_phase_mark_65 != null:
+		boss_phase_mark_65.offset_left = 1.0 + roundf(BOSS_BAR_INNER_W * t_high)
+		boss_phase_mark_65.offset_right = boss_phase_mark_65.offset_left + 1.0
+	if boss_phase_mark_30 != null:
+		boss_phase_mark_30.offset_left = 1.0 + roundf(BOSS_BAR_INNER_W * t_low)
+		boss_phase_mark_30.offset_right = boss_phase_mark_30.offset_left + 1.0
+
+
+func get_boss_phase_quote(phase: int, boss_id: String = "") -> String:
+	var bid := boss_id if not boss_id.is_empty() else _boss_id
+	if bid == "azrael":
+		match phase:
+			1:
+				return _GameData.get_copy("boss_azrael_quote_intro", "")
+			2:
+				return _GameData.get_copy("boss_azrael_quote_phase2", "")
+			3:
+				return _GameData.get_copy("boss_azrael_quote_phase3", "")
+			0, 4:
+				return _GameData.get_copy("boss_azrael_quote_death", "")
+	return str(BOSS_PHASE_QUOTES.get(phase, ""))
 
 
 func set_boss_engaged(
 	engaged: bool,
-	boss_name: String = "ĐẠI CAI NGỤC MALAKOR",
-	current_hp: int = 650,
-	max_hp: int = 650,
+	boss_name: String = "",
+	current_hp: int = -1,
+	max_hp: int = -1,
 	phase: int = 1
 ) -> void:
+	var prev_boss_id := _boss_id
+	var prev_hp := _boss_hp
 	_boss_engaged = engaged
 	if not engaged:
 		boss_bar_box.visible = false
 		boss_quote_label.visible = false
 		_boss_quote_timer = 0.0
+		if prev_boss_id == "azrael" and (prev_hp <= 0 or _is_boss_defeated()):
+			_show_boss_death_quote("azrael")
 		_refresh_elite_status(_is_elite_defeated())
 		return
 
+	_boss_id = _resolve_boss_id(boss_name)
+	_boss_phase_thresholds = _get_boss_phase_thresholds(_boss_id)
+	_apply_boss_phase_marks(_boss_phase_thresholds)
+	var resolved_name := boss_name.strip_edges()
+	if resolved_name.is_empty():
+		resolved_name = _GameData.get_copy("boss_azrael_title", "VUA NGUYỀN AZRAEL") if _boss_id == "azrael" else _GameData.get_copy("boss_malakor_title", "ĐẠI CAI NGỤC MALAKOR")
+	var default_max := int(_GameData.get_boss(_boss_id).get("max_hp", 950 if _boss_id == "azrael" else 650))
+	var resolved_max := max_hp if max_hp > 0 else default_max
+	var resolved_cur := current_hp if current_hp >= 0 else resolved_max
+
+	if boss_death_quote_panel != null:
+		boss_death_quote_panel.visible = false
 	elite_bar_box.visible = false
-	boss_name_label.text = boss_name.to_upper()
-	_boss_max_hp = maxi(1, max_hp)
-	_boss_hp = clampi(current_hp, 0, _boss_max_hp)
+	boss_name_label.text = resolved_name.to_upper()
+	_boss_max_hp = maxi(1, resolved_max)
+	_boss_hp = clampi(resolved_cur, 0, _boss_max_hp)
 	_boss_phase = clampi(phase, 1, 3)
 	boss_bar_box.visible = true
 	_render_boss_bar()
-	set_boss_phase(_boss_phase, str(BOSS_PHASE_QUOTES.get(_boss_phase, "")))
+	set_boss_phase(_boss_phase, get_boss_phase_quote(_boss_phase, _boss_id))
 	_refresh_elite_status(_is_elite_defeated())
 
 
@@ -911,17 +1075,26 @@ func update_boss_hp(current_hp: int, max_hp: int, phase: int = -1) -> void:
 	_boss_max_hp = maxi(1, max_hp)
 	_boss_hp = clampi(current_hp, 0, _boss_max_hp)
 	var ratio := float(_boss_hp) / float(_boss_max_hp)
+	var t_high := _boss_phase_thresholds[0] if _boss_phase_thresholds.size() > 0 else 0.65
+	var t_low := _boss_phase_thresholds[1] if _boss_phase_thresholds.size() > 1 else 0.30
 	var target_phase := phase
 	if target_phase < 1:
-		if ratio < 0.30 or _torch_percent <= 0.0:
+		if ratio <= t_low or _torch_percent <= 0.0:
 			target_phase = 3
-		elif ratio <= 0.65:
+		elif ratio <= t_high:
 			target_phase = 2
 		else:
 			target_phase = 1
 	target_phase = clampi(target_phase, 1, 3)
 	if target_phase != _boss_phase:
-		set_boss_phase(target_phase, str(BOSS_PHASE_QUOTES.get(target_phase, "")))
+		set_boss_phase(target_phase, get_boss_phase_quote(target_phase, _boss_id))
+	if _boss_hp <= 0 and _boss_id == "azrael":
+		var death_q := get_boss_phase_quote(4, "azrael")
+		if not death_q.is_empty():
+			boss_quote_label.text = death_q
+			boss_quote_label.visible = true
+			_boss_quote_timer = 3.2
+			_show_boss_death_quote("azrael")
 	_render_boss_bar()
 
 
@@ -938,12 +1111,39 @@ func set_boss_phase(phase: int, quote: String = "") -> void:
 	boss_phase_label.text = roman
 	boss_phase_label.add_theme_color_override("font_color", phase_col)
 
-	var display_quote := quote if not quote.is_empty() else str(BOSS_PHASE_QUOTES.get(_boss_phase, ""))
+	var display_quote := quote if not quote.is_empty() else get_boss_phase_quote(_boss_phase, _boss_id)
 	if not display_quote.is_empty():
 		boss_quote_label.text = display_quote
 		boss_quote_label.visible = true
 		_boss_quote_timer = 3.2
 	_refresh_elite_status(_is_elite_defeated())
+
+
+func _show_boss_death_quote(boss_id: String = "") -> void:
+	var quote := get_boss_phase_quote(4, boss_id)
+	if quote.is_empty():
+		return
+	if boss_quote_label != null:
+		boss_quote_label.text = quote
+	if boss_death_quote_label != null and boss_death_quote_panel != null:
+		boss_death_quote_label.text = quote
+		boss_death_quote_panel.visible = true
+		boss_death_quote_panel.modulate = Color.WHITE
+		_boss_death_quote_hold_left = 3.2
+		_boss_death_quote_fade_left = BANNER_FADE_DURATION
+
+
+func _update_boss_death_quote_timer(delta: float) -> void:
+	if boss_death_quote_panel == null or not boss_death_quote_panel.visible:
+		return
+	if _boss_death_quote_hold_left > 0.0:
+		_boss_death_quote_hold_left = maxf(0.0, _boss_death_quote_hold_left - delta)
+		return
+	if _boss_death_quote_fade_left > 0.0:
+		_boss_death_quote_fade_left = maxf(0.0, _boss_death_quote_fade_left - delta)
+		boss_death_quote_panel.modulate = Color(1.0, 1.0, 1.0, _boss_death_quote_fade_left / BANNER_FADE_DURATION)
+		if _boss_death_quote_fade_left <= 0.0:
+			boss_death_quote_panel.visible = false
 
 
 func _render_boss_bar() -> void:
@@ -1211,6 +1411,73 @@ func _update_banner_timer(delta: float) -> void:
 			banner_panel.visible = false
 
 
+func show_lore(lore_or_id: Variant, duration: float = 6.0) -> bool:
+	if lore_panel == null or not is_inside_tree():
+		return false
+	var entry: Dictionary = {}
+	var lore_id := ""
+	if lore_or_id is String:
+		lore_id = str(lore_or_id).strip_edges()
+		entry = _GameData.get_lore_entry(lore_id)
+	elif lore_or_id is Dictionary:
+		entry = (lore_or_id as Dictionary).duplicate(true)
+		lore_id = str(entry.get("id", "")).strip_edges()
+		if (entry.get("title_vi", "") == "" or entry.get("body_vi", "") == "") and not lore_id.is_empty():
+			var fallback_entry := _GameData.get_lore_entry(lore_id)
+			if not fallback_entry.is_empty():
+				entry = fallback_entry
+	if entry.is_empty():
+		return false
+
+	var title_str := str(entry.get("title_vi", "Bia Cổ Tự"))
+	var body_str := str(entry.get("body_vi", ""))
+	if body_str.is_empty():
+		return false
+
+	if not lore_id.is_empty():
+		var sm := _get_save_manager()
+		if sm != null and sm.has_method("mark_lore_discovered"):
+			sm.call("mark_lore_discovered", lore_id)
+
+	lore_title_label.text = title_str
+	lore_body_label.text = body_str
+	lore_panel.visible = true
+	lore_panel.modulate = Color.WHITE
+	_lore_hold_left = maxf(0.8, duration)
+	_lore_fade_left = BANNER_FADE_DURATION
+	return true
+
+
+func show_lore_tablet(lore_or_id: Variant, duration: float = 6.0) -> bool:
+	return show_lore(lore_or_id, duration)
+
+
+func hide_lore() -> void:
+	if lore_panel == null:
+		return
+	lore_panel.visible = false
+	lore_panel.modulate = Color.WHITE
+	_lore_hold_left = 0.0
+	_lore_fade_left = 0.0
+
+
+func is_lore_visible() -> bool:
+	return lore_panel != null and lore_panel.visible
+
+
+func _update_lore_timer(delta: float) -> void:
+	if lore_panel == null or not lore_panel.visible:
+		return
+	if _lore_hold_left > 0.0:
+		_lore_hold_left = maxf(0.0, _lore_hold_left - delta)
+		return
+	if _lore_fade_left > 0.0:
+		_lore_fade_left = maxf(0.0, _lore_fade_left - delta)
+		lore_panel.modulate = Color(1.0, 1.0, 1.0, _lore_fade_left / BANNER_FADE_DURATION)
+		if _lore_fade_left <= 0.0:
+			hide_lore()
+
+
 func _on_run_state_changed(new_state: int, _prev_state: int) -> void:
 	if not is_inside_tree():
 		return
@@ -1224,6 +1491,10 @@ func _apply_run_state_overlays(state: int) -> void:
 	if state != 1:
 		prompt_panel.visible = false
 		banner_panel.visible = false
+		if lore_panel != null:
+			lore_panel.visible = false
+		if boss_death_quote_panel != null:
+			boss_death_quote_panel.visible = false
 		boss_bar_box.visible = false
 		elite_bar_box.visible = false
 		pause_menu.visible = false
@@ -1233,6 +1504,15 @@ func _apply_run_state_overlays(state: int) -> void:
 		biome_transition.visible = false
 		_banner_hold_left = 0.0
 		_banner_fade_left = 0.0
+		_lore_hold_left = 0.0
+		_lore_fade_left = 0.0
+		_boss_death_quote_hold_left = 0.0
+		_boss_death_quote_fade_left = 0.0
+
+
+func _is_boss_defeated() -> bool:
+	var rm := _get_run_manager()
+	return rm != null and bool(rm.get("boss_defeated"))
 
 
 func _is_elite_defeated() -> bool:

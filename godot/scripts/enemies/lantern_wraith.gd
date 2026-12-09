@@ -6,6 +6,7 @@ extends EnemyBase
 
 const _EnemyEmberScene := preload("res://scenes/enemies/EnemyEmber.tscn")
 const SHEET_PATH := "res://art/lantern_wraith_sheet.png"
+const SHEET_JSON_PATH := "res://art/lantern_wraith_sheet.json"
 
 enum AIState {
 	IDLE,
@@ -41,6 +42,9 @@ func _on_enemy_ready() -> void:
 
 func _setup_animations() -> void:
 	if sprite == null:
+		return
+	if _load_frames_from_json(sprite, SHEET_JSON_PATH):
+		sprite.play("idle")
 		return
 	var frames := _build_sheet_frames(SHEET_PATH, Vector2i(48, 48), [
 		{"name": "idle", "row": 0, "cols": 4, "fps": 8.0, "loop": true},

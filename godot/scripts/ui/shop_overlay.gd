@@ -232,7 +232,7 @@ func refresh_ui() -> void:
 				_Theme.make_panel_style(_Theme.COL_STONE_VOID, _Theme.COL_STONE_RIM, 1, 5, 2)
 			)
 		elif wrong_biome:
-			btn.text = "TẦNG 2"
+			btn.text = "TẦNG " + _format_allowed_biomes(item)
 			btn.disabled = true
 			_Theme.apply_secondary_button(btn, 5, 2)
 			cost_lbl.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
@@ -327,7 +327,7 @@ func buy_item(item_id: String) -> Dictionary:
 		if reason == "insufficient_cells":
 			_set_status(_GameData.get_copy("shop_insufficient_cells", "Không đủ Cells."), _Theme.COL_BLOOD_BRIGHT)
 		elif reason == "wrong_biome":
-			_set_status("Chỉ bán ở Tầng 2: Hầm Mộ Tro Tàn.", _Theme.COL_TORCH_MID)
+			_set_status("Chỉ bán ở Tầng %s." % _format_allowed_biomes(_GameData.get_shop_item(item_id)), _Theme.COL_TORCH_MID)
 		else:
 			_set_status("Không thể mua vật phẩm này.", _Theme.COL_TORCH_MID)
 	refresh_ui()
@@ -392,6 +392,11 @@ func get_item_button(item_id: String) -> Button:
 
 func get_blueprint_button() -> Button:
 	return blueprint_button
+
+
+func _format_allowed_biomes(item: Dictionary) -> String:
+	var allowed_biomes: Array = item.get("biomes", [1, 2])
+	return "/".join(allowed_biomes.map(func(b: Variant) -> String: return str(b)))
 
 
 func _set_status(msg: String, col: Color) -> void:

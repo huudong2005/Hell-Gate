@@ -32,6 +32,9 @@ func _ready() -> void:
 		settings_menu.visible = false
 	refresh_best_run()
 	start_button.grab_focus()
+	var am := get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+	if am != null and am.has_method("play_music"):
+		am.call("play_music", "main_menu")
 
 
 func set_save_manager(sm: Node) -> void:
@@ -61,7 +64,10 @@ func refresh_best_run() -> void:
 	var best_time := float(best.get("best_time", 0.0))
 	var best_kills := int(best.get("best_kills", 0))
 	var biomes := int(best.get("biomes_cleared", 0))
-	if best_time <= 0.0 and best_kills <= 0 and biomes <= 0:
+	var best_biome := int(best.get("best_biome", biomes))
+	var display_tier := maxi(biomes, best_biome)
+	var runs_won := int(best.get("runs_won", 0))
+	if best_time <= 0.0 and best_kills <= 0 and display_tier <= 0:
 		best_run_label.visible = false
 		best_run_label.text = ""
 		return
@@ -72,9 +78,14 @@ func refresh_best_run() -> void:
 		var secs := fmod(best_time, 60.0)
 		time_str = "%02d:%04.1f" % [mins, secs]
 	var cells := int(sm.call("get_cells")) if sm.has_method("get_cells") else 0
-	best_run_label.text = "Best Run: Tầng %d  |  Hạ: %d  |  Nhanh nhất: %s  |  Cells: %d" % [
-		biomes, best_kills, time_str, cells
-	]
+	if runs_won > 0:
+		best_run_label.text = "Best: Tầng %d | Hạ: %d | Thắng: %d | %s | Cells: %d" % [
+			display_tier, best_kills, runs_won, time_str, cells
+		]
+	else:
+		best_run_label.text = "Best Run: Tầng %d  |  Hạ: %d  |  Nhanh nhất: %s  |  Cells: %d" % [
+			display_tier, best_kills, time_str, cells
+		]
 	best_run_label.visible = true
 
 

@@ -1,0 +1,77 @@
+{
+  "image": "cinder_knight_sheet.png",
+  "sheet_size": [
+    288,
+    384
+  ],
+  "frame_size": [
+    48,
+    48
+  ],
+  "pivot": [
+    24,
+    46
+  ],
+  "offset": [
+    0,
+    -22
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "move": {
+      "row": 1,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": true
+    },
+    "shield_stance": {
+      "row": 2,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 6,
+      "loop": true
+    },
+    "shield_break": {
+      "row": 3,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 10,
+      "loop": false
+    },
+    "attack_bash": {
+      "row": 4,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": false
+    },
+    "attack_slash": {
+      "row": 5,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "hurt": {
+      "row": 6,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 8,
+      "loop": false
+    },
+    "death": {
+      "row": 7,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}

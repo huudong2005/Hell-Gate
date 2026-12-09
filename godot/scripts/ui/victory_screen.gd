@@ -18,6 +18,9 @@ const MAIN_MENU_SCENE_PATH := "res://scenes/MainMenu.tscn"
 @onready var main_menu_button: Button = $CenterContainer/CardPanel/MarginContainer/VBoxContainer/ButtonsRow/MainMenuButton
 
 
+var _run_manager_override: Node = null
+
+
 func _ready() -> void:
 	_apply_styles_and_copy()
 	refresh_stats()
@@ -28,26 +31,53 @@ func _ready() -> void:
 		replay_button.grab_focus()
 
 
+func set_run_manager(rm: Node) -> void:
+	_run_manager_override = rm
+	if is_inside_tree():
+		refresh_stats()
+
+
+func _get_run_manager() -> Node:
+	if is_instance_valid(_run_manager_override):
+		return _run_manager_override
+	if is_inside_tree():
+		return get_node_or_null("/root/RunManager")
+	return null
+
+
 func refresh_stats() -> void:
-	var rm := get_node_or_null("/root/RunManager")
+	var rm := _get_run_manager()
 	var total_sec := 0.0
 	var kills := 0
 	var biome_id := 1
+	var cleared := 0
 	if rm != null:
 		total_sec = float(rm.get("run_time"))
 		kills = int(rm.get("enemies_killed"))
 		biome_id = maxi(1, int(rm.get("current_biome")))
-	if biome_id >= 2:
+		if rm.get("biomes_cleared") != null:
+			cleared = int(rm.get("biomes_cleared"))
+	var mins := int(total_sec) / 60
+	var secs := fmod(total_sec, 60.0)
+	if biome_id >= 3 or cleared >= 3:
+		title_label.text = _GameData.get_copy("biome3_victory_title", "PHÁ TAN CỔNG ĐỊA NGỤC")
+		subtitle_label.text = _GameData.get_copy("biome3_victory_subtitle", "CURSE BROKEN — HELL GATE UNSEALED")
+		body_label.text = _GameData.get_copy("biome3_victory_body")
+		replay_button.text = _GameData.get_copy("biome3_victory_cta", "CHƠI LẠI")
+		var cleared_display := clampi(maxi(cleared, biome_id), 1, _GameData.MAX_BIOME)
+		stats_label.text = "Vượt: %d/%d Tầng   |   Thời gian: %02d:%04.1f   |   Quái đã hạ: %d" % [cleared_display, _GameData.MAX_BIOME, mins, secs, kills]
+	elif biome_id == 2:
 		title_label.text = _GameData.get_copy("biome2_victory_title")
 		subtitle_label.text = _GameData.get_copy("biome2_victory_subtitle")
 		body_label.text = _GameData.get_copy("biome2_victory_body")
+		replay_button.text = _GameData.get_copy("victory_cta")
+		stats_label.text = "Thời gian: %02d:%04.1f   |   Quái đã hạ: %d" % [mins, secs, kills]
 	else:
 		title_label.text = _GameData.get_copy("victory_title")
 		subtitle_label.text = _GameData.get_copy("victory_subtitle")
 		body_label.text = _GameData.get_copy("victory_body")
-	var mins := int(total_sec) / 60
-	var secs := fmod(total_sec, 60.0)
-	stats_label.text = "Thời gian: %02d:%04.1f   |   Quái đã hạ: %d" % [mins, secs, kills]
+		replay_button.text = _GameData.get_copy("victory_cta")
+		stats_label.text = "Thời gian: %02d:%04.1f   |   Quái đã hạ: %d" % [mins, secs, kills]
 
 
 func _apply_styles_and_copy() -> void:

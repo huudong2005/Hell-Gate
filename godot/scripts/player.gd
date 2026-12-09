@@ -7,11 +7,14 @@ const _PlayerStateMachine := preload("res://scripts/player_state_machine.gd")
 const _PixelfxLoader := preload("res://scripts/pixelfx_loader.gd")
 const _CombatTimingData := preload("res://scripts/combat_timing_data.gd")
 const _GameData := preload("res://scripts/run/game_data.gd")
+const _SpriteSheetLoader := preload("res://scripts/art/sprite_sheet_loader.gd")
+const _JuiceEffects := preload("res://scripts/art/juice_effects.gd")
 const _PlayerBoltScene := preload("res://scenes/combat/PlayerBolt.tscn")
 const _DamageNumberScene := preload("res://scenes/combat/DamageNumber.tscn")
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
 const _PixelfxBurstScene := preload("res://scenes/combat/PixelfxBurst.tscn")
 
+const PLAYER_ARTPASS_JSON_PATH := "res://art/player_sheet_artpass.json"
 const PLAYER_SHEET_PATH := "res://art/player_sheet.png"
 const SLASH_JSON_PATH := "res://fx/sword-slash.json"
 const SLASH_PNG_PATH := "res://fx/sword-slash.png"
@@ -27,7 +30,9 @@ const AXE_FX_PATH := "res://art/fx_axe_cleave.png"
 @export var camera_limit_bottom: int = 270
 @export var show_debug_hud: bool = true
 
-@onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var visual_pivot: Node2D = $VisualPivot
+@onready var animated_sprite: AnimatedSprite2D = $VisualPivot/AnimatedSprite2D
+@onready var cape_trail: Line2D = $VisualPivot/CapeTrail
 @onready var soft_shadow: Sprite2D = $SoftShadow
 @onready var floor_ray: RayCast2D = $FloorRayCast
 @onready var slash_fx_sprite: AnimatedSprite2D = $SlashFxSprite
@@ -68,10 +73,26 @@ var _bloodlust_speed_timer: float = 0.0
 var _retaliation_cd: float = 0.0
 var _retaliation_empower_timer: float = 0.0
 
+# GĐ3 Art Pass & Juice state
+var _visual_squash: Vector2 = Vector2.ONE
+var _was_on_floor: bool = true
+var _prev_vy: float = 0.0
+var _prev_facing: int = 1
+var _land_anim_timer: float = 0.0
+var _jump_anticipation_timer: float = 0.0
+var _run_dust_timer: float = 0.0
+var _dodge_afterimage_timer: float = 0.0
+var _cape_elapsed: float = 0.0
+var _attack_squash_phase: String = ""
+var _last_torch_tier: int = 2
+var _torch_tier_ready: bool = false
+
 
 func _ready() -> void:
 	_rng.randomize()
 	_base_max_run_speed = _config.max_run_speed
+	_was_on_floor = is_on_floor()
+	_prev_facing = _state.facing
 	add_to_group("player")
 	_setup_player_animations()
 	_setup_weapon_fx()
@@ -82,6 +103,8 @@ func _ready() -> void:
 
 	_apply_weapon(RunManager.get_current_weapon())
 	_on_torch_changed(RunManager.torch_fuel, RunManager.max_torch_fuel, RunManager.get_torch_tier())
+	_last_torch_tier = RunManager.get_torch_tier()
+	_torch_tier_ready = true
 
 	if not RunManager.weapon_changed.is_connected(_on_weapon_changed):
 		RunManager.weapon_changed.connect(_on_weapon_changed)
@@ -143,11 +166,13 @@ func _physics_process(delta: float) -> void:
 	_state = res.next_snapshot
 
 	velocity = res.next_velocity
+	var pre_move_vy := velocity.y
 	if not res.is_frozen:
 		move_and_slide()
 		if is_on_floor() and velocity.y > 0.0:
 			velocity.y = 0.0
 
+	_update_juice_timers(delta, res, pre_move_vy)
 	_handle_events(res)
 	_process_melee_hitbox(res)
 	_update_visuals(res)
@@ -184,9 +209,11 @@ func receive_hit(damage: int, source_pos: Vector2, knockback_speed: float = -1.0
 	_hide_slash_fx()
 	_PlayerStateMachine.enter_hurt(_state, kb_dir, _config)
 	_hurt_flash_timer = 0.16
+	_visual_squash = _JuiceEffects.compute_squash_target("hurt")
 	_trigger_camera_shake(2.2, 0.15)
 	_spawn_damage_number(damage, false, true, false)
 	_spawn_sparks("blood", float(kb_dir))
+	_play_sfx("player_hurt")
 
 	if RunManager.run_state == RunManager.RunState.PLAYING:
 		RunManager.apply_damage(damage)
@@ -199,14 +226,26 @@ func receive_hit(damage: int, source_pos: Vector2, knockback_speed: float = -1.0
 func _enter_dead_state() -> void:
 	_is_dead = true
 	_hide_slash_fx()
+	if cape_trail != null:
+		cape_trail.visible = false
 	if animated_sprite != null:
-		animated_sprite.modulate = Color(0.85, 0.35, 0.35, 0.85)
-		animated_sprite.animation = "dodge"
-		animated_sprite.frame = 0
-		animated_sprite.pause()
+		animated_sprite.modulate = Color(0.85, 0.35, 0.35, 0.90)
+		if animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("death"):
+			animated_sprite.play("death")
+		else:
+			animated_sprite.animation = "dodge"
+			animated_sprite.frame = 0
+			animated_sprite.pause()
 
 
 func _setup_player_animations() -> void:
+	if animated_sprite == null:
+		return
+	var loaded := _SpriteSheetLoader.apply_to_animated_sprite(animated_sprite, PLAYER_ARTPASS_JSON_PATH)
+	if bool(loaded.get("ok", false)):
+		animated_sprite.play("idle")
+		return
+
 	var sheet := load(PLAYER_SHEET_PATH) as Texture2D
 	if sheet == null:
 		push_warning("Player sheet texture not found: %s" % PLAYER_SHEET_PATH)
@@ -380,7 +419,14 @@ func _apply_weapon(weapon_data: Dictionary) -> void:
 	_combo_had_hit = false
 
 
-func _on_torch_changed(fuel: float, max_fuel: float, _tier: int) -> void:
+func _on_torch_changed(fuel: float, max_fuel: float, tier: int) -> void:
+	if _torch_tier_ready and RunManager.run_state == RunManager.RunState.PLAYING:
+		if tier < _last_torch_tier:
+			if tier == RunManager.TorchTier.EXTINGUISHED:
+				_play_sfx("torch_extinguish", 0.03)
+			elif tier == RunManager.TorchTier.DIM:
+				_play_sfx("torch_low", 0.03)
+	_last_torch_tier = tier
 	if torch_light == null:
 		return
 	var pct := (fuel / maxf(1.0, max_fuel)) * 100.0
@@ -391,6 +437,8 @@ func _on_torch_changed(fuel: float, max_fuel: float, _tier: int) -> void:
 func _on_run_state_changed(new_state: int, _prev_state: int) -> void:
 	if new_state == RunManager.RunState.PLAYING:
 		_is_dead = false
+		if cape_trail != null:
+			cape_trail.visible = true
 		if animated_sprite != null:
 			animated_sprite.modulate = Color.WHITE
 		_apply_weapon(RunManager.get_current_weapon())
@@ -402,15 +450,32 @@ func _on_run_state_changed(new_state: int, _prev_state: int) -> void:
 func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
 	for ev in res.events:
 		match ev:
+			"jumped":
+				_land_anim_timer = 0.0
+				_jump_anticipation_timer = 0.055
+				_visual_squash = _JuiceEffects.compute_squash_target("jumped")
+				_spawn_sparks("dust", 0.0, Vector2(0.0, -2.0))
+				_play_sfx("jump")
+			"double_jumped":
+				_land_anim_timer = 0.0
+				_jump_anticipation_timer = 0.0
+				_visual_squash = _JuiceEffects.compute_squash_target("double_jumped")
+				_spawn_sparks("dust", 0.0, Vector2(0.0, -2.0))
+				_play_sfx("double_jump")
 			"dodged":
-				_spawn_sparks("dust", float(res.next_facing))
+				_land_anim_timer = 0.0
+				_dodge_afterimage_timer = 0.0
+				_visual_squash = _JuiceEffects.compute_squash_target("dodged")
+				_spawn_sparks("dust", float(res.next_facing), Vector2(0.0, -2.0))
+				_play_sfx("dodge")
 			"dodge_finished":
 				var mut_mods: Dictionary = RunManager.get_mutation_modifiers() if RunManager.has_method("get_mutation_modifiers") else {}
 				if int(mut_mods.get("heal_on_crit_or_post_dodge_kill", 0)) > 0:
 					_post_dodge_kill_timer = 2.0
-			"double_jumped":
-				_spawn_sparks("dust", 0.0)
 			"attack_started":
+				_land_anim_timer = 0.0
+				_attack_squash_phase = "windup"
+				_visual_squash = _JuiceEffects.compute_squash_target("attack_windup")
 				_hit_targets_this_swing.clear()
 				_swing_triggered_feedback = false
 				var step_idx := res.attack_step_index
@@ -420,14 +485,21 @@ func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
 					_active_step_cfg = _config.weapon_steps[step_idx]
 				else:
 					_active_step_cfg = {}
-				animated_sprite.animation = "attack"
-				animated_sprite.frame = 0
-				animated_sprite.pause()
+				if animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("attack_windup"):
+					animated_sprite.play("attack_windup")
+				elif animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("attack"):
+					animated_sprite.animation = "attack"
+					animated_sprite.frame = 0
+					animated_sprite.pause()
 			"attack_fx_started":
+				_attack_squash_phase = "active"
+				_visual_squash = _JuiceEffects.compute_squash_target("attack_active")
 				if _config.weapon_type != "ranged":
 					_trigger_weapon_slash_fx(res.next_facing, res.attack_step_index)
+					_play_weapon_attack_sfx()
 			"ranged_fire":
 				_fire_crossbow_bolt(res.next_facing)
+				_play_sfx("attack_ranged")
 			"attack_hit":
 				# GĐ0 fallback if weapon_steps empty
 				if _config.weapon_steps.is_empty():
@@ -436,6 +508,7 @@ func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
 						_config.combat_timing.shake_duration
 					)
 			"attack_finished":
+				_attack_squash_phase = ""
 				_hide_slash_fx()
 
 
@@ -455,6 +528,9 @@ func _process_melee_hitbox(res: _PlayerStateMachine.StepResult) -> void:
 
 	var candidates: Array[Node] = []
 	for area in melee_hitbox.get_overlapping_areas():
+		if area.is_in_group("breakable_in_strong_torch") and area.has_method("shatter_by_player"):
+			if RunManager.get_torch_tier() == RunManager.TorchTier.STRONG:
+				area.call("shatter_by_player")
 		var enemy := _resolve_enemy_from_node(area)
 		if enemy != null and not (enemy in candidates):
 			candidates.append(enemy)
@@ -523,6 +599,15 @@ func _apply_melee_hit_to_enemy(enemy: Node) -> void:
 		hit_payload["burn_lit_dmg_mult"] = float(_active_step_cfg.get("burn_lit_dmg_mult", 1.25))
 
 	var hit_res: Variant = enemy.call("take_hit", hit_payload)
+	var hit_accepted := not (hit_res is Dictionary and not bool((hit_res as Dictionary).get("hit", true)))
+	if not hit_accepted:
+		_play_sfx("hit_blocked")
+	elif enemy.is_in_group("bosses") or enemy.get("is_elite") == true:
+		_play_sfx("hit_boss")
+	elif is_crit:
+		_play_sfx("hit_crit")
+	else:
+		_play_sfx("hit_enemy")
 	if is_real_enemy and hit_res is Dictionary:
 		var killed := bool((hit_res as Dictionary).get("killed", false))
 		if is_crit or (killed and _post_dodge_kill_timer > 0.0):
@@ -740,6 +825,7 @@ func _on_slash_fx_finished() -> void:
 
 func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 	animated_sprite.flip_h = _state.facing < 0
+	var frames := animated_sprite.sprite_frames
 
 	if res.is_frozen:
 		animated_sprite.pause()
@@ -753,30 +839,118 @@ func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 
 	match _state.state:
 		_PlayerStateMachine.State.IDLE:
-			if animated_sprite.animation != "idle" or not animated_sprite.is_playing():
-				animated_sprite.play("idle")
+			if _land_anim_timer > 0.0 and frames != null and frames.has_animation("land"):
+				_play_if_needed("land")
+			else:
+				_play_if_needed("idle")
 		_PlayerStateMachine.State.RUN:
-			if animated_sprite.animation != "run" or not animated_sprite.is_playing():
-				animated_sprite.play("run")
+			_land_anim_timer = 0.0
+			_play_if_needed("run")
 		_PlayerStateMachine.State.JUMP:
-			if animated_sprite.animation != "jump":
-				animated_sprite.play("jump")
+			if _jump_anticipation_timer > 0.0 and frames != null and frames.has_animation("jump_anticipation"):
+				_play_if_needed("jump_anticipation")
+			elif frames != null and frames.has_animation("jump_up"):
+				_play_if_needed("jump_up")
+			else:
+				_play_if_needed("jump")
 		_PlayerStateMachine.State.FALL:
-			if animated_sprite.animation != "fall" or not animated_sprite.is_playing():
-				animated_sprite.play("fall")
+			_play_if_needed("fall")
 		_PlayerStateMachine.State.DODGE:
-			if animated_sprite.animation != "dodge":
-				animated_sprite.play("dodge")
+			_play_if_needed("dodge")
 		_PlayerStateMachine.State.HURT:
-			if animated_sprite.animation != "dodge":
-				animated_sprite.animation = "dodge"
-			animated_sprite.pause()
-			animated_sprite.frame = 0
+			if frames != null and frames.has_animation("hurt"):
+				_play_if_needed("hurt")
+			else:
+				if animated_sprite.animation != "dodge":
+					animated_sprite.animation = "dodge"
+				animated_sprite.pause()
+				animated_sprite.frame = 0
 		_PlayerStateMachine.State.ATTACK:
-			if animated_sprite.animation != "attack":
-				animated_sprite.animation = "attack"
-			animated_sprite.pause()
-			animated_sprite.frame = res.attack_frame
+			if frames != null and frames.has_animation("attack_windup"):
+				match res.attack_phase:
+					"windup":
+						_play_if_needed("attack_windup")
+					"active", "hit_stop":
+						_play_if_needed("attack_strike")
+					_:
+						_play_if_needed("attack_recovery")
+			else:
+				if animated_sprite.animation != "attack":
+					animated_sprite.animation = "attack"
+				animated_sprite.pause()
+				animated_sprite.frame = res.attack_frame
+
+
+func _play_if_needed(anim_name: String) -> void:
+	if animated_sprite == null or animated_sprite.sprite_frames == null:
+		return
+	if not animated_sprite.sprite_frames.has_animation(anim_name):
+		return
+	if animated_sprite.animation != anim_name or (animated_sprite.sprite_frames.get_animation_loop(anim_name) and not animated_sprite.is_playing()):
+		animated_sprite.play(anim_name)
+
+
+func _update_juice_timers(delta: float, res: _PlayerStateMachine.StepResult, pre_move_vy: float) -> void:
+	_cape_elapsed += delta
+	_land_anim_timer = maxf(0.0, _land_anim_timer - delta)
+	_jump_anticipation_timer = maxf(0.0, _jump_anticipation_timer - delta)
+
+	var on_floor := is_on_floor()
+	if not _was_on_floor and on_floor:
+		var impact_vy := maxf(pre_move_vy, _prev_vy)
+		_visual_squash = _JuiceEffects.compute_squash_target("landed", impact_vy)
+		_land_anim_timer = 0.12
+		_spawn_sparks("dust", 0.0, Vector2(0.0, -1.0))
+		if impact_vy >= 130.0:
+			_play_sfx("land")
+	_was_on_floor = on_floor
+	_prev_vy = pre_move_vy
+
+	if _state.state == _PlayerStateMachine.State.RUN and on_floor:
+		if _prev_facing != _state.facing:
+			_spawn_sparks("dust", float(-_state.facing), Vector2(0.0, -1.0))
+		_run_dust_timer += delta
+		if _run_dust_timer >= 0.22:
+			_run_dust_timer = 0.0
+			_spawn_sparks("dust", float(_state.facing), Vector2(0.0, -1.0))
+	else:
+		_run_dust_timer = 0.12
+	_prev_facing = _state.facing
+
+	if _state.state == _PlayerStateMachine.State.DODGE:
+		_dodge_afterimage_timer += delta
+		if _dodge_afterimage_timer >= 0.055:
+			_dodge_afterimage_timer = 0.0
+			_spawn_dodge_afterimage()
+
+	_visual_squash = _JuiceEffects.step_squash(_visual_squash, delta, 14.0)
+	if visual_pivot != null:
+		visual_pivot.scale = _visual_squash
+	if cape_trail != null:
+		cape_trail.points = _JuiceEffects.compute_cape_points(_state.facing, velocity, _cape_elapsed)
+
+
+func _spawn_dodge_afterimage() -> void:
+	if animated_sprite == null or animated_sprite.sprite_frames == null:
+		return
+	var parent := get_parent()
+	if parent == null:
+		return
+	var tex := animated_sprite.sprite_frames.get_frame_texture(animated_sprite.animation, animated_sprite.frame)
+	if tex == null:
+		return
+	var ghost := Sprite2D.new()
+	ghost.texture = tex
+	ghost.centered = true
+	ghost.offset = animated_sprite.offset
+	ghost.flip_h = animated_sprite.flip_h
+	ghost.global_position = global_position
+	ghost.z_index = 0
+	ghost.modulate = Color(0.18, 0.90, 0.77, 0.48)
+	parent.add_child(ghost)
+	var tw := ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.16)
+	tw.tween_callback(ghost.queue_free)
 
 
 func _update_hurt_and_invuln_visuals(delta: float) -> void:
@@ -845,12 +1019,12 @@ func _spawn_damage_number(amount: int, is_crit: bool, is_player_dmg: bool, is_li
 		num.call("setup", amount, is_crit, is_player_dmg, is_light)
 
 
-func _spawn_sparks(preset: String, dir_x: float) -> void:
+func _spawn_sparks(preset: String, dir_x: float, local_offset: Vector2 = Vector2(0, -14)) -> void:
 	var root := get_parent()
 	if root == null:
 		return
 	var fx := _HitSparksScene.instantiate()
-	fx.global_position = global_position + Vector2(0, -14)
+	fx.global_position = global_position + local_offset
 	root.add_child(fx)
 	if fx.has_method("burst"):
 		fx.call("burst", preset, dir_x)
@@ -872,3 +1046,23 @@ func _update_debug_hud(res: _PlayerStateMachine.StepResult) -> void:
 		_state.combo_step + 1,
 		phase_str,
 	]
+
+
+func _play_weapon_attack_sfx() -> void:
+	match _config.weapon_index:
+		2:
+			_play_sfx("attack_dagger")
+		3:
+			_play_sfx("attack_axe")
+		4:
+			_play_sfx("attack_heavy")
+		_:
+			_play_sfx("attack_sword")
+
+
+func _play_sfx(sfx_id: String, pitch_jitter: float = 0.06) -> void:
+	if not is_inside_tree():
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", sfx_id, pitch_jitter)

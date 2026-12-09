@@ -7,6 +7,7 @@ extends EnemyBase
 const _WardenShockwaveScene := preload("res://scenes/enemies/WardenShockwave.tscn")
 const _PixelfxBurstScene := preload("res://scenes/combat/PixelfxBurst.tscn")
 const SHEET_PATH := "res://art/bell_cursed_sheet.png"
+const SHEET_JSON_PATH := "res://art/bell_cursed_sheet.json"
 const FX_GROUND_SLAM_JSON := "res://fx/ground-slam.json"
 
 enum AIState {
@@ -39,6 +40,10 @@ func _on_enemy_ready() -> void:
 
 func _setup_animations() -> void:
 	if sprite == null:
+		return
+	if _load_frames_from_json(sprite, SHEET_JSON_PATH):
+		sprite.scale = Vector2.ONE
+		sprite.play("idle")
 		return
 	var frames := _build_sheet_frames(SHEET_PATH, Vector2i(64, 64), [
 		{"name": "idle", "row": 0, "cols": 4, "fps": 5.0, "loop": true},

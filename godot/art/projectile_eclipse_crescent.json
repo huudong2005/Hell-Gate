@@ -1,0 +1,28 @@
+{
+  "image": "projectile_eclipse_crescent.png",
+  "sheet_size": [
+    128,
+    48
+  ],
+  "frame_size": [
+    32,
+    48
+  ],
+  "pivot": [
+    16,
+    24
+  ],
+  "offset": [
+    0,
+    0
+  ],
+  "animations": {
+    "fly": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 14,
+      "loop": true
+    }
+  }
+}

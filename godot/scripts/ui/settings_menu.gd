@@ -21,6 +21,10 @@ const _Theme := preload("res://scripts/ui/gothic_ui_theme.gd")
 @onready var sfx_slider: HSlider = $CenterContainer/CardPanel/MarginContainer/VBoxContainer/SfxRow/SfxSlider
 @onready var sfx_value_label: Label = $CenterContainer/CardPanel/MarginContainer/VBoxContainer/SfxRow/SfxValueLabel
 
+@onready var music_title_label: Label = $CenterContainer/CardPanel/MarginContainer/VBoxContainer/MusicRow/MusicLabel
+@onready var music_slider: HSlider = $CenterContainer/CardPanel/MarginContainer/VBoxContainer/MusicRow/MusicSlider
+@onready var music_value_label: Label = $CenterContainer/CardPanel/MarginContainer/VBoxContainer/MusicRow/MusicValueLabel
+
 @onready var fullscreen_title_label: Label = $CenterContainer/CardPanel/MarginContainer/VBoxContainer/FullscreenRow/FullscreenLabel
 @onready var fullscreen_button: Button = $CenterContainer/CardPanel/MarginContainer/VBoxContainer/FullscreenRow/FullscreenButton
 
@@ -36,6 +40,8 @@ func _ready() -> void:
 	_apply_styles_and_copy()
 	master_slider.value_changed.connect(_on_master_slider_changed)
 	sfx_slider.value_changed.connect(_on_sfx_slider_changed)
+	if music_slider != null:
+		music_slider.value_changed.connect(_on_music_slider_changed)
 	fullscreen_button.pressed.connect(_on_fullscreen_pressed)
 	back_button.pressed.connect(_on_back_pressed)
 	visibility_changed.connect(_on_visibility_changed)
@@ -82,6 +88,7 @@ func refresh_from_save() -> void:
 	var settings := {
 		"master_volume": 0.85,
 		"sfx_volume": 0.90,
+		"music_volume": 0.75,
 		"fullscreen": false,
 	}
 	var sm := _get_save_manager()
@@ -93,13 +100,16 @@ func refresh_from_save() -> void:
 	_syncing_ui = true
 	var m_vol := clampf(float(settings.get("master_volume", 0.85)), 0.0, 1.0)
 	var s_vol := clampf(float(settings.get("sfx_volume", 0.90)), 0.0, 1.0)
+	var mu_vol := clampf(float(settings.get("music_volume", 0.75)), 0.0, 1.0)
 	_fullscreen_enabled = bool(settings.get("fullscreen", false))
 
 	if master_slider != null:
 		master_slider.value = m_vol
 	if sfx_slider != null:
 		sfx_slider.value = s_vol
-	_update_value_labels(m_vol, s_vol)
+	if music_slider != null:
+		music_slider.value = mu_vol
+	_update_value_labels(m_vol, s_vol, mu_vol)
 	_update_fullscreen_button_visual()
 	_syncing_ui = false
 
@@ -120,6 +130,18 @@ func set_sfx_volume(val: float) -> void:
 		_commit_settings({"sfx_volume": clamped})
 
 
+func set_music_volume(val: float) -> void:
+	var clamped := clampf(val, 0.0, 1.0)
+	if music_slider != null:
+		if is_equal_approx(music_slider.value, clamped):
+			_update_value_labels(float(master_slider.value), float(sfx_slider.value), clamped)
+			_commit_settings({"music_volume": clamped})
+		else:
+			music_slider.value = clamped
+	else:
+		_commit_settings({"music_volume": clamped})
+
+
 func set_fullscreen_enabled(enabled: bool) -> void:
 	_fullscreen_enabled = enabled
 	_update_fullscreen_button_visual()
@@ -130,7 +152,8 @@ func _on_master_slider_changed(new_val: float) -> void:
 	if _syncing_ui:
 		return
 	var clamped := clampf(new_val, 0.0, 1.0)
-	_update_value_labels(clamped, float(sfx_slider.value))
+	var mu_vol := float(music_slider.value) if music_slider != null else 0.75
+	_update_value_labels(clamped, float(sfx_slider.value), mu_vol)
 	_commit_settings({"master_volume": clamped})
 
 
@@ -138,8 +161,17 @@ func _on_sfx_slider_changed(new_val: float) -> void:
 	if _syncing_ui:
 		return
 	var clamped := clampf(new_val, 0.0, 1.0)
-	_update_value_labels(float(master_slider.value), clamped)
+	var mu_vol := float(music_slider.value) if music_slider != null else 0.75
+	_update_value_labels(float(master_slider.value), clamped, mu_vol)
 	_commit_settings({"sfx_volume": clamped})
+
+
+func _on_music_slider_changed(new_val: float) -> void:
+	if _syncing_ui:
+		return
+	var clamped := clampf(new_val, 0.0, 1.0)
+	_update_value_labels(float(master_slider.value), float(sfx_slider.value), clamped)
+	_commit_settings({"music_volume": clamped})
 
 
 func _on_fullscreen_pressed() -> void:
@@ -164,11 +196,13 @@ func _commit_settings(patch: Dictionary) -> void:
 		sm.call("set_settings", patch, true)
 
 
-func _update_value_labels(m_vol: float, s_vol: float) -> void:
+func _update_value_labels(m_vol: float, s_vol: float, mu_vol: float = 0.75) -> void:
 	if master_value_label != null:
 		master_value_label.text = "%d%%" % roundi(m_vol * 100.0)
 	if sfx_value_label != null:
 		sfx_value_label.text = "%d%%" % roundi(s_vol * 100.0)
+	if music_value_label != null:
+		music_value_label.text = "%d%%" % roundi(mu_vol * 100.0)
 
 
 func _update_fullscreen_button_visual() -> void:
@@ -196,22 +230,29 @@ func _apply_styles_and_copy() -> void:
 	subtitle_label.text = "SETTINGS"
 	subtitle_label.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
 
-	for lbl in [master_title_label, sfx_title_label, fullscreen_title_label]:
+	for lbl in [master_title_label, sfx_title_label, music_title_label, fullscreen_title_label]:
+		if lbl == null:
+			continue
 		lbl.add_theme_color_override("font_color", _Theme.COL_SLASH_PEAK)
 		lbl.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
 		lbl.add_theme_constant_override("outline_size", 1)
 
 	master_title_label.text = "Âm lượng tổng"
 	sfx_title_label.text = "Âm lượng hiệu ứng"
+	if music_title_label != null:
+		music_title_label.text = "Âm lượng nhạc"
 	fullscreen_title_label.text = "Toàn màn hình"
 
-	for v_lbl in [master_value_label, sfx_value_label]:
+	for v_lbl in [master_value_label, sfx_value_label, music_value_label]:
+		if v_lbl == null:
+			continue
 		v_lbl.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
 		v_lbl.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
 		v_lbl.add_theme_constant_override("outline_size", 1)
 
 	_style_slider(master_slider)
 	_style_slider(sfx_slider)
+	_style_slider(music_slider)
 
 	back_button.text = "QUAY LẠI"
 	_Theme.apply_primary_button(back_button, 14, 5)

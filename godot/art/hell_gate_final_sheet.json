@@ -1,0 +1,35 @@
+{
+  "image": "hell_gate_final_sheet.png",
+  "sheet_size": [
+    256,
+    80
+  ],
+  "frame_size": [
+    64,
+    80
+  ],
+  "pivot": [
+    32,
+    78
+  ],
+  "offset": [
+    0,
+    -38
+  ],
+  "animations": {
+    "locked": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 1,
+      "fps": 1,
+      "loop": false
+    },
+    "open": {
+      "row": 0,
+      "col_start": 1,
+      "frames": 3,
+      "fps": 6,
+      "loop": true
+    }
+  }
+}

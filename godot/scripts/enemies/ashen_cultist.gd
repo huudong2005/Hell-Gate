@@ -5,6 +5,7 @@ extends EnemyBase
 
 const _EnemyEmberScene := preload("res://scenes/enemies/EnemyEmber.tscn")
 const SHEET_PATH := "res://art/enemy_ashen_cultist.png"
+const SHEET_JSON_PATH := "res://art/enemy_ashen_cultist.json"
 
 enum AIState {
 	IDLE,
@@ -38,6 +39,9 @@ func _on_enemy_ready() -> void:
 
 func _setup_animations() -> void:
 	if sprite == null:
+		return
+	if _load_frames_from_json(sprite, SHEET_JSON_PATH):
+		sprite.play("idle")
 		return
 	var frames := _build_sheet_frames(SHEET_PATH, Vector2i(48, 48), [
 		{"name": "idle", "row": 0, "cols": 4, "fps": 6.0, "loop": true},
@@ -131,9 +135,12 @@ func _physics_process(delta: float) -> void:
 			if bool(ctx.get("is_dark_empowered", false)):
 				windup_dur *= 0.85
 
-			sprite.animation = "attack"
-			sprite.pause()
-			sprite.frame = 0 if _state_timer < windup_dur * 0.5 else 1
+			if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("attack_windup"):
+				_play_anim("attack_windup")
+			else:
+				sprite.animation = "attack"
+				sprite.pause()
+				sprite.frame = 0 if _state_timer < windup_dur * 0.5 else 1
 
 			if _state_timer >= windup_dur:
 				if aim_line != null:
@@ -144,9 +151,12 @@ func _physics_process(delta: float) -> void:
 
 		AIState.SHOOT_RECOVER:
 			velocity.x = move_toward(velocity.x, 0.0, 500.0 * delta)
-			sprite.animation = "attack"
-			sprite.pause()
-			sprite.frame = 2 if _state_timer < 0.12 else 3
+			if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("attack_recovery"):
+				_play_anim("attack_recovery")
+			else:
+				sprite.animation = "attack"
+				sprite.pause()
+				sprite.frame = 2 if _state_timer < 0.12 else 3
 			if _state_timer >= 0.25:
 				_enter_state(AIState.IDLE)
 

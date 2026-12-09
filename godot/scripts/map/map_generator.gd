@@ -44,6 +44,110 @@ static func room_type_name(rt: int) -> String:
 
 
 static func get_combat_template_pool(biome_id: int) -> Array[Dictionary]:
+	if biome_id == 3:
+		return [
+			{
+				"template_id": "b3_combat_obsidian_nave",
+				"width_tiles": 32,
+				"has_pit": false,
+				"platforms": [
+					{"col_start": 6, "col_end": 10, "row": 13},
+					{"col_start": 14, "col_end": 19, "row": 10},
+					{"col_start": 23, "col_end": 27, "row": 13},
+				],
+				"ember_grates": [
+					{"col": 14, "width": 3, "row": 16},
+				],
+				"enemies": [
+					{"enemy_id": "cinder_knight", "col": 11, "row": 16},
+					{"enemy_id": "wick_leech_imp", "col": 17, "row": 6},
+					{"enemy_id": "blood_sigil_acolyte", "col": 25, "row": 13},
+				],
+				"brazier_col": 29,
+			},
+			{
+				"template_id": "b3_combat_slag_pit",
+				"width_tiles": 34,
+				"has_pit": true,
+				"pit_start": 10,
+				"pit_end": 22,
+				"platforms": [
+					{"col_start": 11, "col_end": 15, "row": 13},
+					{"col_start": 18, "col_end": 22, "row": 13},
+					{"col_start": 14, "col_end": 19, "row": 9},
+				],
+				"ember_grates": [
+					{"col": 15, "width": 4, "row": 17},
+				],
+				"enemies": [
+					{"enemy_id": "obsidian_goliath", "col": 16, "row": 17},
+					{"enemy_id": "wick_leech_imp", "col": 13, "row": 6},
+					{"enemy_id": "cinder_knight", "col": 26, "row": 16},
+				],
+				"brazier_col": -1,
+			},
+			{
+				"template_id": "b3_combat_blood_nave",
+				"width_tiles": 34,
+				"has_pit": false,
+				"platforms": [
+					{"col_start": 5, "col_end": 9, "row": 13},
+					{"col_start": 13, "col_end": 18, "row": 10},
+					{"col_start": 22, "col_end": 27, "row": 12},
+				],
+				"ember_grates": [
+					{"col": 10, "width": 3, "row": 16},
+					{"col": 21, "width": 3, "row": 16},
+				],
+				"enemies": [
+					{"enemy_id": "cinder_knight", "col": 15, "row": 16},
+					{"enemy_id": "blood_sigil_acolyte", "col": 24, "row": 12},
+					{"enemy_id": "obsidian_goliath", "col": 27, "row": 16},
+				],
+				"brazier_col": 30,
+			},
+			{
+				"template_id": "b3_combat_chain_walkway",
+				"width_tiles": 32,
+				"has_pit": false,
+				"platforms": [
+					{"col_start": 6, "col_end": 11, "row": 13},
+					{"col_start": 13, "col_end": 18, "row": 10},
+					{"col_start": 20, "col_end": 25, "row": 13},
+				],
+				"ember_grates": [
+					{"col": 15, "width": 4, "row": 16},
+				],
+				"enemies": [
+					{"enemy_id": "obsidian_goliath", "col": 10, "row": 16},
+					{"enemy_id": "wick_leech_imp", "col": 16, "row": 6},
+					{"enemy_id": "blood_sigil_acolyte", "col": 23, "row": 13},
+				],
+				"brazier_col": -1,
+			},
+			{
+				"template_id": "b3_combat_cinder_forge",
+				"width_tiles": 34,
+				"has_pit": true,
+				"pit_start": 11,
+				"pit_end": 21,
+				"platforms": [
+					{"col_start": 6, "col_end": 10, "row": 13},
+					{"col_start": 13, "col_end": 19, "row": 12},
+					{"col_start": 22, "col_end": 26, "row": 13},
+				],
+				"ember_grates": [
+					{"col": 15, "width": 3, "row": 17},
+				],
+				"enemies": [
+					{"enemy_id": "cinder_knight", "col": 15, "row": 17},
+					{"enemy_id": "obsidian_goliath", "col": 25, "row": 16},
+					{"enemy_id": "wick_leech_imp", "col": 20, "row": 6},
+				],
+				"brazier_col": 30,
+			},
+		]
+
 	if biome_id == 2:
 		return [
 			{
@@ -222,7 +326,7 @@ static func get_combat_template_pool(biome_id: int) -> Array[Dictionary]:
 
 
 static func generate_biome_layout(biome_id: int, seed: int, prev_signature: String = "") -> Dictionary:
-	var safe_biome := 2 if biome_id == 2 else 1
+	var safe_biome := clampi(biome_id, 1, 3)
 	var attempt := 0
 	var layout: Dictionary = {}
 
@@ -269,6 +373,8 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 	var rune_switches: Array[Dictionary] = []
 	var secret_walls: Array[Dictionary] = []
 	var chests: Array[Dictionary] = []
+	var ember_grates: Array[Dictionary] = []
+	var lore_tablets: Array[Dictionary] = []
 	var windows: Array[Vector2i] = []
 
 	var player_spawn := Vector2.ZERO
@@ -305,16 +411,31 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 		if secret_host_idx == 2:
 			sequence.append({"kind": "SECRET"})
 		sequence.append({"kind": "SHOP"})
-	sequence.append({"kind": "BOSS" if biome_id == 1 else "ELITE"})
+	if biome_id == 3:
+		sequence.append({"kind": "ELITE"})
+		sequence.append({"kind": "BOSS"})
+	elif biome_id == 2:
+		sequence.append({"kind": "ELITE"})
+	else:
+		sequence.append({"kind": "BOSS"})
 	sequence.append({"kind": "EXIT"})
 
 	var brazier_counter := 0
 	var door_counter := 0
 	var room_counter := 0
+	var grate_counter := 0
+	var prev_main_had_brazier := true
 
-	for step in sequence:
+	for seq_idx in range(sequence.size()):
+		var step: Dictionary = sequence[seq_idx]
 		var kind: String = str(step["kind"])
 		room_counter += 1
+		var next_main_kind := ""
+		for look_i in range(seq_idx + 1, sequence.size()):
+			var lk := str(sequence[look_i]["kind"])
+			if lk != "SECRET":
+				next_main_kind = lk
+				break
 
 		match kind:
 			"START":
@@ -344,9 +465,15 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 					"starts_lit": true,
 					"is_boss_arena": false,
 				})
-				if biome_id == 2:
+				if biome_id == 2 or biome_id == 3:
 					has_mutation_altar = true
 					mutation_altar_pos = Vector2((start_col + 16) * TILE_SIZE, FLOOR_ROW * TILE_SIZE)
+				if biome_id == 3:
+					lore_tablets.append({
+						"lore_id": "lore_b3_sanctum",
+						"pos": Vector2((start_col + 13) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
+					})
+				prev_main_had_brazier = true
 				sig_parts.append(tpl_id)
 				cursor_col += w
 
@@ -397,14 +524,44 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 				if w >= 32:
 					windows.append(Vector2i(start_col + 22, 7))
 
+				# Brazier rule (GAME-DESIGN.md §18.2):
+				# - Biome 1: 3/3 COMBAT rooms MUST have a Brazier (even if hosts_secret).
+				# - Biome 2 & 3: Never 2 consecutive main-path rooms without a Brazier, and always a Brazier before ELITE/BOSS.
 				var b_col := int(tpl.get("brazier_col", -1))
-				if b_col > 0 and not hosts_secret:
+				var must_place_brazier := false
+				if biome_id == 1:
+					must_place_brazier = true
+				else:
+					if not prev_main_had_brazier:
+						must_place_brazier = true
+					elif next_main_kind == "ELITE" or next_main_kind == "BOSS" or next_main_kind == "RUNE_LOCK":
+						must_place_brazier = true
+					elif b_col > 0 and not hosts_secret:
+						must_place_brazier = true
+
+				if must_place_brazier:
+					var resolved_b_col := b_col if b_col > 0 else (w - 4)
 					brazier_counter += 1
 					braziers.append({
 						"brazier_id": "brazier_%d" % brazier_counter,
-						"pos": Vector2((start_col + b_col) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
+						"pos": Vector2((start_col + resolved_b_col) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
 						"starts_lit": false,
 						"is_boss_arena": false,
+					})
+					prev_main_had_brazier = true
+				else:
+					prev_main_had_brazier = false
+
+				for eg in tpl.get("ember_grates", []):
+					grate_counter += 1
+					var eg_col := int(eg.get("col", 12))
+					var eg_w := int(eg.get("width", 3))
+					var eg_row := int(eg.get("row", FLOOR_ROW))
+					ember_grates.append({
+						"grate_id": "ember_grate_%d" % grate_counter,
+						"width_tiles": eg_w,
+						"phase_offset": float((grate_counter - 1) % 3) * 0.9,
+						"pos": Vector2((float(start_col + eg_col) + float(eg_w) * 0.5) * float(TILE_SIZE), float(eg_row * TILE_SIZE)),
 					})
 
 				var e_list: Array = tpl.get("enemies", [])
@@ -477,12 +634,17 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 				chests.append({
 					"chest_id": "secret_chest_1",
 					"pos": Vector2((start_col + 8) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
-					"cells_min": 18,
-					"cells_max": 25,
-					"heal_hp": 20,
+					"cells_min": 25 if biome_id == 3 else 18,
+					"cells_max": 35 if biome_id == 3 else 25,
+					"heal_hp": 25 if biome_id == 3 else 20,
 					"refill_torch": true,
-					"drops_blueprint_if_missing": (biome_id == 2),
+					"drops_blueprint_if_missing": (biome_id >= 2),
 				})
+				if biome_id == 3:
+					lore_tablets.append({
+						"lore_id": "lore_b3_azrael",
+						"pos": Vector2((start_col + 4) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
+					})
 				brazier_counter += 1
 				braziers.append({
 					"brazier_id": "brazier_%d" % brazier_counter,
@@ -548,6 +710,12 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 					"drops_blueprint_if_missing": false,
 				})
 				windows.append(Vector2i(start_col + 11, 7))
+				if biome_id == 3:
+					lore_tablets.append({
+						"lore_id": "lore_b3_grates",
+						"pos": Vector2((start_col + 25) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
+					})
+				prev_main_had_brazier = false
 				sig_parts.append(tpl_id)
 				cursor_col += w
 
@@ -581,13 +749,24 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 				if not has_mutation_altar:
 					has_mutation_altar = true
 					mutation_altar_pos = Vector2((start_col + 18) * TILE_SIZE, FLOOR_ROW * TILE_SIZE)
+				prev_main_had_brazier = true
 				sig_parts.append(tpl_id)
 				cursor_col += w
 
 			"BOSS", "ELITE":
 				var is_boss := (kind == "BOSS")
-				var tpl_id := "b1_boss_malakor" if is_boss else "b2_elite_ashen_judge"
-				var w := 36 if is_boss else 34
+				var tpl_id := ""
+				var w := 34
+				if is_boss:
+					if biome_id == 3:
+						tpl_id = "b3_boss_azrael"
+						w = 40
+					else:
+						tpl_id = "b1_boss_malakor"
+						w = 36
+				else:
+					tpl_id = "b3_elite_obsidian_gatekeeper" if biome_id == 3 else "b2_elite_ashen_judge"
+					w = 34
 				var start_col := cursor_col
 				var room_id := "room_boss" if is_boss else "room_elite"
 				var rt := RoomType.BOSS if is_boss else RoomType.ELITE
@@ -604,15 +783,19 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 					"trigger_x": float((start_col + 3) * TILE_SIZE),
 				})
 				floor_spans.append({"col_start": start_col, "col_end": start_col + w - 1, "row": FLOOR_ROW})
-				# 2 one-way platforms at y=192 (row 12) per GAME-DESIGN.md §12.1
+				# 2 one-way platforms at y=192 (row 12) + center high platform y=144 (row 9) for Azrael
 				platforms.append({"col_start": start_col + 5, "col_end": start_col + 9, "row": 12})
 				platforms.append({"col_start": start_col + w - 10, "col_end": start_col + w - 6, "row": 12})
+				if is_boss and biome_id == 3:
+					platforms.append({"col_start": start_col + 17, "col_end": start_col + 22, "row": 9})
 				windows.append(Vector2i(start_col + 16, 7))
 
-				arena_bounds = {
+				var room_bounds := {
 					"x_min": float((start_col + 2) * TILE_SIZE),
 					"x_max": float((start_col + w - 2) * TILE_SIZE),
 				}
+				if is_boss or biome_id == 2:
+					arena_bounds = room_bounds
 
 				# 2 edge Braziers inside Boss arena (extinguished on phase transition)
 				if is_boss:
@@ -623,17 +806,37 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 						braziers.append({
 							"brazier_id": b_id,
 							"pos": Vector2((start_col + edge_offset) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
-							"starts_lit": false,
+							"starts_lit": (biome_id == 3),
 							"is_boss_arena": true,
 						})
+					prev_main_had_brazier = true
+				else:
+					prev_main_had_brazier = false
 
-				boss_spawn = {
-					"enemy_id": "malakor" if is_boss else "ashen_inquisitor",
-					"room_id": room_id,
-					"pos": Vector2((start_col + w - 9) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
-					"arena_x_min": arena_bounds["x_min"],
-					"arena_x_max": arena_bounds["x_max"],
-				}
+				if is_boss:
+					boss_spawn = {
+						"enemy_id": "azrael" if biome_id == 3 else "malakor",
+						"room_id": room_id,
+						"pos": Vector2((start_col + w - 9) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
+						"arena_x_min": room_bounds["x_min"],
+						"arena_x_max": room_bounds["x_max"],
+					}
+				elif biome_id == 2:
+					boss_spawn = {
+						"enemy_id": "ashen_inquisitor",
+						"room_id": room_id,
+						"pos": Vector2((start_col + w - 9) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
+						"arena_x_min": room_bounds["x_min"],
+						"arena_x_max": room_bounds["x_max"],
+					}
+				else:
+					enemies.append({
+						"enemy_id": "obsidian_gatekeeper",
+						"room_id": room_id,
+						"pos": Vector2((start_col + w - 9) * TILE_SIZE, FLOOR_ROW * TILE_SIZE),
+						"arena_x_min": room_bounds["x_min"],
+						"arena_x_max": room_bounds["x_max"],
+					})
 
 				door_counter += 1
 				doors.append({
@@ -703,6 +906,8 @@ static func _build_layout_for_seed(biome_id: int, seed: int) -> Dictionary:
 			"rune_switches": rune_switches,
 			"secret_walls": secret_walls,
 			"chests": chests,
+			"ember_grates": ember_grates,
+			"lore_tablets": lore_tablets,
 			"shop_npc": shop_npc_pos,
 			"has_mutation_altar": has_mutation_altar,
 			"mutation_altar": mutation_altar_pos,

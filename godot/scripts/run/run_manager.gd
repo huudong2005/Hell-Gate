@@ -50,6 +50,10 @@ var run_time: float = 0.0
 var is_near_lit_brazier: bool = false
 var is_paused: bool = false
 
+var torch_drain_override: float = -1.0
+var debug_torch_frozen: bool = false
+var debug_god_mode: bool = false
+
 var run_cells: int = 0
 var active_mutations: Array[String] = []
 var run_seed: int = 0
@@ -203,10 +207,11 @@ func step(delta: float) -> void:
 
 	if is_near_lit_brazier:
 		torch_fuel = minf(max_torch_fuel, torch_fuel + _GameData.BRAZIER_AURA_REFILL_PER_SEC * safe_dt)
-	else:
+	elif not debug_torch_frozen:
 		var mut_mods := get_mutation_modifiers()
 		var drain_mult := shop_torch_drain_mult * float(mut_mods.get("torch_drain_mult", 1.0))
-		var effective_drain := _GameData.TORCH_DRAIN_PER_SEC * drain_mult
+		var base_drain := torch_drain_override if torch_drain_override >= 0.0 else _GameData.get_torch_drain_per_sec(current_biome)
+		var effective_drain := base_drain * drain_mult
 		torch_fuel = maxf(0.0, torch_fuel - effective_drain * safe_dt)
 
 	if torch_fuel >= _GameData.TORCH_LOW_WARNING:
@@ -231,6 +236,8 @@ func step(delta: float) -> void:
 ## while persistent meta in SaveManager stays intact.
 func apply_damage(amount: int) -> int:
 	if run_state != RunState.PLAYING or amount <= 0:
+		return player_hp
+	if debug_god_mode:
 		return player_hp
 
 	player_hp = maxi(0, player_hp - amount)
@@ -262,6 +269,7 @@ func _on_player_death() -> void:
 			"run_time": run_time,
 			"enemies_killed": enemies_killed,
 			"biomes_cleared": biomes_cleared,
+			"biome_reached": current_biome,
 			"layout_signature": layout_signature,
 			"bank_cells": 0,
 		})
@@ -494,8 +502,8 @@ func register_enemy_killed(enemy_id: String = "", is_elite: bool = false) -> voi
 	enemies_killed += 1
 
 	var mut_mods := get_mutation_modifiers()
-	var is_boss := enemy_id == "malakor"
-	var elite_flag := is_elite or is_boss or enemy_id == "faceless_warden" or enemy_id == "ashen_inquisitor"
+	var is_boss := enemy_id == "malakor" or enemy_id == "azrael"
+	var elite_flag := is_elite or is_boss or enemy_id == "faceless_warden" or enemy_id == "ashen_inquisitor" or enemy_id == "obsidian_gatekeeper"
 
 	var restore_pct := float(mut_mods.get("elite_kill_torch_restore", 0.0)) if elite_flag else float(mut_mods.get("kill_torch_restore", 0.0))
 	if restore_pct > 0.0 and torch_fuel < max_torch_fuel:
@@ -514,21 +522,36 @@ func register_enemy_killed(enemy_id: String = "", is_elite: bool = false) -> voi
 			elite_defeated = true
 			elite_defeated_changed.emit(true)
 		grant_rune_key()
-		var sm := _get_save_manager()
-		if sm != null and sm.has_method("mark_blueprint_found"):
-			sm.call("mark_blueprint_found", "hellfire_greatsword")
-		banner_requested.emit(
-			_GameData.get_copy("boss_malakor_defeated_title"),
-			_GameData.get_copy("boss_malakor_defeated_body"),
-			2.8,
-			"elite_defeated"
-		)
+		if enemy_id == "azrael":
+			banner_requested.emit(
+				_GameData.get_copy("boss_azrael_defeated_title"),
+				_GameData.get_copy("boss_azrael_defeated_body"),
+				3.0,
+				"elite_defeated"
+			)
+		else:
+			var sm := _get_save_manager()
+			if sm != null and sm.has_method("mark_blueprint_found"):
+				sm.call("mark_blueprint_found", "hellfire_greatsword")
+			banner_requested.emit(
+				_GameData.get_copy("boss_malakor_defeated_title"),
+				_GameData.get_copy("boss_malakor_defeated_body"),
+				2.8,
+				"elite_defeated"
+			)
 	elif elite_flag and not elite_defeated:
 		elite_defeated = true
 		elite_defeated_changed.emit(true)
-		var is_biome2_elite := enemy_id == "ashen_inquisitor" or (current_biome >= 2 and enemy_id != "faceless_warden")
-		var elite_title := _GameData.get_copy("elite_biome2_defeated_title") if is_biome2_elite else _GameData.get_copy("elite_defeated_title")
-		var elite_body := _GameData.get_copy("elite_biome2_defeated_body") if is_biome2_elite else _GameData.get_copy("elite_defeated_body")
+		var is_biome3_elite := enemy_id == "obsidian_gatekeeper" or (current_biome >= 3 and enemy_id != "faceless_warden" and enemy_id != "ashen_inquisitor")
+		var is_biome2_elite := not is_biome3_elite and (enemy_id == "ashen_inquisitor" or (current_biome == 2 and enemy_id != "faceless_warden"))
+		var elite_title := _GameData.get_copy("elite_defeated_title")
+		var elite_body := _GameData.get_copy("elite_defeated_body")
+		if is_biome3_elite:
+			elite_title = _GameData.get_copy("elite_biome3_defeated_title")
+			elite_body = _GameData.get_copy("elite_biome3_defeated_body")
+		elif is_biome2_elite:
+			elite_title = _GameData.get_copy("elite_biome2_defeated_title")
+			elite_body = _GameData.get_copy("elite_biome2_defeated_body")
 		banner_requested.emit(
 			elite_title,
 			elite_body,
@@ -537,13 +560,27 @@ func register_enemy_killed(enemy_id: String = "", is_elite: bool = false) -> voi
 		)
 
 
-## Advances from Biome 1 to Biome 2 while preserving run HP (+40% max HP heal),
+func _get_exit_locked_copy() -> String:
+	if current_biome >= 3:
+		return _GameData.get_copy(
+			"elite_biome3_exit_locked",
+			"Lối vào điện thờ vẫn bị phong ấn — hãy hạ Kẻ Gác Cổng Hắc Diện."
+		)
+	if current_biome == 2:
+		return _GameData.get_copy(
+			"elite_biome2_exit_locked",
+			"Cánh cổng vẫn bị phong ấn — hãy hạ Thẩm Phán Tro Tàn."
+		)
+	return _GameData.get_copy("exit_locked")
+
+
+## Advances to the next Biome (1 -> 2 -> 3) while preserving run HP (+40% max HP heal),
 ## torch (refilled 100%), active_mutations, run_cells, weapons, and run_seed.
 func advance_to_next_biome() -> bool:
 	if run_state != RunState.PLAYING:
 		return false
 	if not (elite_defeated or boss_defeated):
-		banner_requested.emit(_GameData.get_copy("exit_locked"), "", 2.0, "warning")
+		banner_requested.emit(_get_exit_locked_copy(), "", 2.0, "warning")
 		return false
 	if current_biome >= _GameData.MAX_BIOME:
 		return false
@@ -564,6 +601,10 @@ func advance_to_next_biome() -> bool:
 	_low_torch_warned = false
 	_out_torch_warned = false
 
+	var sm := _get_save_manager()
+	if sm != null and sm.has_method("record_biome_reached"):
+		sm.call("record_biome_reached", current_biome)
+
 	biome_changed.emit(current_biome)
 	elite_defeated_changed.emit(false)
 	boss_defeated_changed.emit(false)
@@ -571,9 +612,12 @@ func advance_to_next_biome() -> bool:
 	hp_changed.emit(player_hp, max_hp)
 	torch_changed.emit(torch_fuel, max_torch_fuel, get_torch_tier())
 
+	var biome_info := _GameData.get_biome_info(current_biome)
+	var title_key := "biome%d_title" % current_biome
+	var intro_key := "biome%d_intro" % current_biome
 	banner_requested.emit(
-		_GameData.get_copy("biome2_title"),
-		_GameData.get_copy("biome2_intro"),
+		_GameData.get_copy(title_key, str(biome_info.get("name_vi", "")).to_upper()),
+		_GameData.get_copy(intro_key, ""),
 		3.5,
 		"biome_intro"
 	)
@@ -589,7 +633,7 @@ func reach_exit_gate(gate_mode: String = "AUTO") -> bool:
 		return false
 
 	if not (elite_defeated or boss_defeated):
-		banner_requested.emit(_GameData.get_copy("exit_locked"), "", 2.0, "warning")
+		banner_requested.emit(_get_exit_locked_copy(), "", 2.0, "warning")
 		return false
 
 	if gate_mode == "NEXT_BIOME":
@@ -604,6 +648,7 @@ func reach_exit_gate(gate_mode: String = "AUTO") -> bool:
 			"run_time": run_time,
 			"enemies_killed": enemies_killed,
 			"biomes_cleared": biomes_cleared,
+			"biome_reached": current_biome,
 			"layout_signature": layout_signature,
 			"bank_cells": 0 if banked > 0 else run_cells,
 		})
@@ -706,6 +751,79 @@ static func run_state_name(state: int) -> String:
 			return "UNKNOWN"
 
 
+func drain_torch_direct(amount: float) -> float:
+	if run_state != RunState.PLAYING or amount <= 0.0:
+		return torch_fuel
+	if debug_torch_frozen or debug_god_mode:
+		return torch_fuel
+
+	var old_fuel := torch_fuel
+	var old_tier := get_torch_tier()
+	torch_fuel = maxf(0.0, torch_fuel - amount)
+
+	if torch_fuel <= 0.0 and not _out_torch_warned:
+		_out_torch_warned = true
+		banner_requested.emit(_GameData.get_copy("torch_out"), "", 2.5, "torch_out")
+	elif torch_fuel > 0.0 and torch_fuel < _GameData.TORCH_LOW_WARNING and not _low_torch_warned:
+		_low_torch_warned = true
+		banner_requested.emit(_GameData.get_copy("torch_low"), "", 2.0, "torch_low")
+
+	var new_tier := get_torch_tier()
+	if not is_equal_approx(torch_fuel, old_fuel) or new_tier != old_tier:
+		torch_changed.emit(torch_fuel, max_torch_fuel, new_tier)
+	return torch_fuel
+
+
+func debug_set_biome(biome_id: int) -> bool:
+	var safe_biome := clampi(biome_id, 1, _GameData.MAX_BIOME)
+	if run_state != RunState.PLAYING:
+		start_run()
+	current_biome = safe_biome
+	biomes_cleared = maxi(biomes_cleared, safe_biome - 1)
+	elite_defeated = false
+	boss_defeated = false
+	has_rune_key = false
+	is_near_lit_brazier = false
+	_lit_braziers.clear()
+	shop_purchases_biome.clear()
+	var sm := _get_save_manager()
+	if sm != null and sm.has_method("record_biome_reached"):
+		sm.call("record_biome_reached", safe_biome)
+	biome_changed.emit(current_biome)
+	elite_defeated_changed.emit(false)
+	boss_defeated_changed.emit(false)
+	rune_key_changed.emit(false)
+	return true
+
+
+func debug_set_torch(pct: float) -> float:
+	var old_fuel := torch_fuel
+	var old_tier := get_torch_tier()
+	torch_fuel = clampf(pct, 0.0, max_torch_fuel)
+	_low_torch_warned = torch_fuel < _GameData.TORCH_LOW_WARNING and torch_fuel > 0.0
+	_out_torch_warned = torch_fuel <= 0.0
+	if not is_equal_approx(torch_fuel, old_fuel) or get_torch_tier() != old_tier:
+		torch_changed.emit(torch_fuel, max_torch_fuel, get_torch_tier())
+	return torch_fuel
+
+
+func debug_set_hp(val: int) -> int:
+	if run_state != RunState.PLAYING:
+		start_run()
+	player_hp = clampi(val, 0, max_hp)
+	hp_changed.emit(player_hp, max_hp)
+	if player_hp <= 0:
+		_on_player_death()
+		_set_run_state(RunState.GAME_OVER)
+	return player_hp
+
+
+func debug_set_run_cells(amount: int) -> int:
+	run_cells = maxi(0, amount)
+	cells_changed.emit(run_cells, get_meta_cells())
+	return run_cells
+
+
 func _reset_stats() -> void:
 	current_biome = 1
 	biomes_cleared = 0
@@ -730,6 +848,7 @@ func _reset_stats() -> void:
 	shop_purchases_biome.clear()
 	shop_torch_drain_mult = 1.0
 	shop_damage_bonus_pct = 0.0
+	torch_drain_override = -1.0
 	_lit_braziers.clear()
 	_low_torch_warned = false
 	_out_torch_warned = false

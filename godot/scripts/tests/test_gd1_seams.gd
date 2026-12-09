@@ -241,6 +241,7 @@ func _test_run_manager_torch_and_braziers(logs: Array[String]) -> void:
 	)
 
 	rm.start_run()
+	rm.torch_drain_override = 2.5
 	_assert_eq(rm.get_torch_tier(), _RunManager.TorchTier.STRONG, "100% fuel is STRONG tier", logs)
 	var mods_strong := rm.get_torch_light_modifiers()
 	_assert_approx(float(mods_strong.get("player_damage_mult", 0.0)), 1.25, 0.001, "STRONG player_damage_mult == 1.25", logs)

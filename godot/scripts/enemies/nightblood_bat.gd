@@ -4,6 +4,7 @@ extends EnemyBase
 ## Idle hover -> Aggro Hover above player -> Telegraph (lock vector) -> Straight Dive -> Recover.
 
 const SHEET_PATH := "res://art/enemy_nightblood_bat.png"
+const SHEET_JSON_PATH := "res://art/enemy_nightblood_bat.json"
 
 enum AIState {
 	IDLE,
@@ -37,6 +38,9 @@ func _on_enemy_ready() -> void:
 
 func _setup_animations() -> void:
 	if sprite == null:
+		return
+	if _load_frames_from_json(sprite, SHEET_JSON_PATH):
+		sprite.play("idle")
 		return
 	var frames := _build_sheet_frames(SHEET_PATH, Vector2i(32, 32), [
 		{"name": "idle", "row": 0, "cols": 4, "fps": 8.0, "loop": true},
@@ -109,9 +113,12 @@ func _physics_process(delta: float) -> void:
 
 		AIState.TELEGRAPH:
 			velocity = Vector2.ZERO
-			sprite.animation = "attack"
-			sprite.pause()
-			sprite.frame = 0
+			if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("attack_windup"):
+				_play_anim("attack_windup")
+			else:
+				sprite.animation = "attack"
+				sprite.pause()
+				sprite.frame = 0
 			if int(_state_timer * 20.0) % 2 == 0:
 				sprite.modulate = Color(1.45, 0.5, 0.5, 1.0)
 			var tele_dur := float(_stats.get("telegraph_lit", 0.48)) if bool(ctx.get("is_lit_weakened", false)) else float(_stats.get("telegraph", 0.38))
@@ -130,9 +137,12 @@ func _physics_process(delta: float) -> void:
 			velocity = _dive_dir * dive_spd
 			facing = 1 if _dive_dir.x >= 0.0 else -1
 			sprite.flip_h = facing < 0
-			sprite.animation = "attack"
-			sprite.pause()
-			sprite.frame = 1 if _state_timer < 0.2 else 2
+			if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("attack_strike"):
+				_play_anim("attack_strike")
+			else:
+				sprite.animation = "attack"
+				sprite.pause()
+				sprite.frame = 1 if _state_timer < 0.2 else 2
 
 			_check_dive_hit()
 			if _state_timer >= float(_stats.get("dive_duration", 0.40)) or is_on_floor() or is_on_wall():
@@ -142,9 +152,12 @@ func _physics_process(delta: float) -> void:
 		AIState.RECOVER:
 			var fly_up := float(_stats.get("fly_speed", 75.0)) * speed_mult * 1.15
 			velocity = Vector2(float(_hover_side) * fly_up * 0.4, -fly_up)
-			sprite.animation = "attack"
-			sprite.pause()
-			sprite.frame = 3
+			if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("attack_recovery"):
+				_play_anim("attack_recovery")
+			else:
+				sprite.animation = "attack"
+				sprite.pause()
+				sprite.frame = 3
 			if _state_timer >= float(_stats.get("recover", 0.60)):
 				_dive_cooldown = 0.55
 				_enter_state(AIState.AGGRO_HOVER)

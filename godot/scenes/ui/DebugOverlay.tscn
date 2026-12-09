@@ -1,0 +1,242 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/debug_overlay.gd" id="1_dbg"]
+
+[node name="DebugOverlay" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_dbg")
+
+[node name="CardPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -224.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 186.0
+grow_horizontal = 0
+mouse_filter = 0
+
+[node name="MarginContainer" type="MarginContainer" parent="CardPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 5
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CardPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="HeaderRow" type="HBoxContainer" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TitleLabel" type="Label" parent="CardPanel/MarginContainer/VBoxContainer/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+text = "GỠ LỖI QA [F1]"
+
+[node name="CloseButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/HeaderRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "X"
+
+[node name="StatusLabel" type="Label" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "T1 | HP 100/100 | Đuốc 100% | 0 C"
+
+[node name="Divider" type="ColorRect" parent="CardPanel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+color = Color(0.270588, 0.337255, 0.470588, 1)
+
+[node name="BiomeRow" type="HBoxContainer" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="BiomeLabel" type="Label" parent="CardPanel/MarginContainer/VBoxContainer/BiomeRow"]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Tầng:"
+
+[node name="Biome1Button" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/BiomeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "B1"
+
+[node name="Biome2Button" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/BiomeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "B2"
+
+[node name="Biome3Button" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/BiomeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "B3"
+
+[node name="RoomLabel" type="Label" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Nhảy phòng:"
+
+[node name="RoomRow1" type="HBoxContainer" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="RoomStartButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/RoomRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Start"
+
+[node name="RoomCombatButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/RoomRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Combat"
+
+[node name="RoomRuneButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/RoomRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Rune"
+
+[node name="RoomShopButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/RoomRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Shop"
+
+[node name="RoomRow2" type="HBoxContainer" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="RoomSecretButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/RoomRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Secret"
+
+[node name="RoomBossButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/RoomRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Boss"
+
+[node name="RoomEliteButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/RoomRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Elite"
+
+[node name="RoomExitButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/RoomRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Exit"
+
+[node name="TorchRow" type="HBoxContainer" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="TorchLabel" type="Label" parent="CardPanel/MarginContainer/VBoxContainer/TorchRow"]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Đuốc:"
+
+[node name="TorchFullButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/TorchRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "100%"
+
+[node name="TorchZeroButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/TorchRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "0%"
+
+[node name="TorchFreezeButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/TorchRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+toggle_mode = true
+text = "Đóng băng"
+
+[node name="ResourceRow" type="HBoxContainer" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="AddCellsButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/ResourceRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "+100 Cells"
+
+[node name="FullHpButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/ResourceRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Full HP"
+
+[node name="ResourceRow2" type="HBoxContainer" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Hp1Button" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/ResourceRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "1 HP"
+
+[node name="MetaCellsButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/ResourceRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "+100 Meta"
+
+[node name="ZeroCellsButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/ResourceRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "0 Cells"
+
+[node name="GodModeButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/ResourceRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+toggle_mode = true
+text = "Bất tử"
+
+[node name="UtilityRow" type="HBoxContainer" parent="CardPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="ClearRoomButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/UtilityRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 7
+text = "Dọn phòng / Hạ Boss"
+
+[node name="ResetFlagsButton" type="Button" parent="CardPanel/MarginContainer/VBoxContainer/UtilityRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Reset"

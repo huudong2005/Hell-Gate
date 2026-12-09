@@ -15,29 +15,30 @@
 | **Repo Git** | Repo Git riêng tại `D:\Job\web-factory\projects\Hell_Gate\` | Không dùng chung repo web |
 | **Thư viện VFX** | `tools/pixelfx/` (MIT, `pixelfx` v0.3.1, đã clone sẵn) | Xuất PNG + JSON kiểu Aseprite sang `godot/fx/` |
 
-## Trạng thái hiện tại — GĐ2 Hoàn thành (Close-out)
+## Trạng thái hiện tại — GĐ3 Hoàn thành (Close-out Headless)
 
-- **Giai đoạn hoàn thành:** **GĐ2: Lõi Roguelike** *(sau mốc GĐ1 tag `gd1` tại commit `b424adb`)*.
+- **Giai đoạn hoàn thành:** **GĐ3: Biome 3, Nội dung, Art Pass & Debug Mode** *(tiếp sau mốc GĐ1 tag `gd1` tại `b424adb` và mốc GĐ2 tag `gd2` tại `18d1a10`)*.
 - **Nội dung đã triển khai & nghiệm thu:**
-  - **2 Biome chơi trọn vẹn:** `Biome1.tscn` (procedural layout từ `MapGenerator` + `BiomeLevelBuilder`, cửa Rune, phòng bí mật `SecretWall`) và `Biome2.tscn` (*Hầm Mộ Tro Tàn* với `Crypt Spearman`, `Lantern Wraith`, `Cursed Bell-Bearer`, Elite *Thẩm Phán Tro Tàn* và `VictoryScreen`).
-  - **Boss cuối Biome 1 (*Đại Cai Ngục Malakor*):** đủ 3 pha (`PHA I/II/III`), `BossBarBox` vạch `65%`/`30%`, dập 2 Đài Lửa đấu trường, mở `ExitGate`.
-  - **Hệ thống Roguelike & Meta:** `Cells`, `ShopOverlay` (5 món), Blueprint #1 (*Đại Kiếm Lửa Ngục*, phím `5`), 3 Mutation (`ember_heart`, `blood_ignite`, `shadow_step`, tối đa `3/3` slot), `SaveManager` (`user://hell_gate_save.json`), `PauseMenu` (`Esc`) & `SettingsMenu` (Audio Bus `Master` / `SFX`).
-  - **Các lỗi đã sửa & xác minh trước khi đóng GĐ2:** sửa bug camera chuyển phòng sau Shop/Mutation (`BUG-CAMERA-GD2` tại `biome1_controller.gd`, `biome_level_builder.gd`, `player.gd`) và sửa `BUG-GD2-01` / `BUG-GD2-02` tại `hud.gd`.
-  - **Nghiệm thu QA:** **ĐẠT (PASS)** — **`823/823` assertions** qua 7 bộ test CLI + **`23/23` GUI checks** + `10/10` ảnh chụp thật mới (`docs/screenshots/gd2/`). Chi tiết xem [QA-REPORT-GD2.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD2.md).
+  - **Biome 3 (*Thánh Điện Lò Ngục* / `Biome3.tscn`):** layout từ `MapGenerator` + `BiomeLevelBuilder`, Sàn Lưới Than (`EmberGrate`), `3` Bia Cổ Tự (`LoreTablet` + `LorePanel`), `4` quái mới (`CinderKnight`, `WickLeechImp`, `BloodSigilAcolyte`, `ObsidianGoliath`), Elite *Kẻ Gác Cổng Hắc Diện* (`ObsidianGatekeeper`, `480 HP`), Boss cuối *Vua Nguyền Azrael* (`AzraelBoss`, `950 HP`, 3 pha `70%`/`35%`, 2 Đài Lửa đấu trường, `ShadowOrb`), `ExitGate` -> `VictoryScreen` (`PHÁ TAN CỔNG ĐỊA NGỤC`, `3/3 Tầng`).
+  - **Tái cân bằng Đuốc & Save/Load:** `GameData.TORCH_DRAIN_PER_SEC = 1.8` (`55.6s`), quy tắc Đài Lửa `MapGenerator`, `SaveDataCodec` + `SaveManager` giữ `SCHEMA_VERSION = 1` tương thích ngược GĐ2 -> GĐ3 (`discovered_lore`, `best_biome`, `runs_won`, `runs_played`, `music_volume = 0.75`).
+  - **Art Pass, Juice & Âm thanh:** `Player.tscn` tách `VisualPivot` khỏi `CollisionShape2D` & `PlayerHurtbox`, `SpriteSheetLoader` + `JuiceEffects` (`CapeTrail`, squash/stretch), `AudioManager` autoload + `ProceduralAudio` (24 SFX + 5 loop nhạc), `default_bus_layout.tres` (`Master`, `SFX`, `Music`) & slider `Âm lượng nhạc` trong `SettingsMenu`.
+  - **Debug Mode:** `DebugManager` autoload + `DebugOverlay [F1]` + `DebugCommands` (tắt toàn bộ khi chạy release build).
+- **Bản vá cuối trước close-out:** Sửa `shop_overlay.gd:330` từ chuỗi hard-code `"Chỉ bán ở Tầng 2: Hầm Mộ Tro Tàn."` sang đọc động danh sách `biomes` của món qua `_format_allowed_biomes()` (đồng bộ với dòng 235), chạy lại `test_gd2_frontend.gd` (`163/163 PASS`) và `test_gd3_frontend.gd` (`81/81 PASS`).
+- **Nghiệm thu QA:** **PASS KIỂM TRA HEADLESS** — **`1338/1338` assertions PASS** qua 11 bộ test (`823/823` GĐ0–GĐ2 + `515/515` GĐ3) + **`4/4` smoke test scene** (`MainMenu`, `Biome1`, `Biome2`, `Biome3` exit `0`). Chi tiết và các mục chờ anh Đông playtest GUI thật trên máy xem [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md).
 
 ## Trạng thái đối chiếu `project.godot` hiện tại
 
-Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầy đủ với spec GĐ2**:
+Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầy đủ với spec GĐ3**:
 - **Ứng dụng & Renderer:** `config/name="Hell Gate"`, `run/main_scene="res://scenes/MainMenu.tscn"`, `config/features=PackedStringArray("4.7", "GL Compatibility")`, `renderer/rendering_method="gl_compatibility"`, `renderer/rendering_method.mobile="gl_compatibility"`, `rendering_device/driver.windows="d3d12"`.
-- **Autoload (3 singletons GĐ2):** `GameData="*res://scripts/run/game_data.gd"`, `SaveManager="*res://scripts/save/save_manager.gd"`, `RunManager="*res://scripts/run/run_manager.gd"`.
-- **Audio Bus:** `res://default_bus_layout.tres` (`Master`, `SFX`).
+- **Autoload (5 singletons GĐ3):** `GameData="*res://scripts/run/game_data.gd"`, `SaveManager="*res://scripts/save/save_manager.gd"`, `RunManager="*res://scripts/run/run_manager.gd"`, `DebugManager="*res://scripts/debug/debug_manager.gd"`, `AudioManager="*res://scripts/audio/audio_manager.gd"`.
+- **Audio Bus:** `res://default_bus_layout.tres` (`Master`, `SFX`, `Music`).
 - **Hiển thị pixel-art:** `window/size/viewport_width=480`, `window/size/viewport_height=270`, `window/size/window_width_override=1440`, `window/size/window_height_override=810` (3x integer preview), `window/stretch/mode="viewport"`, `textures/canvas_textures/default_texture_filter=0` (`Nearest`).
-- **InputMap (14 actions):**
+- **InputMap (14 actions trong `project.godot`, cộng phím `F1` cho `DebugOverlay`):**
   - **GĐ0 (5 actions):** `move_left`, `move_right`, `jump`, `dodge`, `attack`.
   - **GĐ1 (6 actions):** `weapon_1` (`1`), `weapon_2` (`2`), `weapon_3` (`3`), `weapon_4` (`4`), `weapon_next` (`Q` / `Tab`), `interact` (`E`).
   - **GĐ2 (3 actions):** `weapon_5` (`5`), `weapon_prev` (`R`), `pause` (`Esc`).
 
-## Lệnh mở, Test & Build Windows (GĐ2)
+## Lệnh mở, Test & Build Windows (GĐ3)
 
 ### 1. Mở Editor Godot 4.7.2
 - Mở GUI Editor đúng project:
@@ -55,10 +56,11 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     ```powershell
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe" --path "D:\Job\web-factory\projects\Hell_Gate\godot"
     ```
-  - `Biome1.tscn` / `Biome2.tscn`:
+  - `Biome1.tscn` / `Biome2.tscn` / `Biome3.tscn`:
     ```powershell
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe" --path "D:\Job\web-factory\projects\Hell_Gate\godot" res://scenes/Biome1.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe" --path "D:\Job\web-factory\projects\Hell_Gate\godot" res://scenes/Biome2.tscn
+    & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe" --path "D:\Job\web-factory\projects\Hell_Gate\godot" res://scenes/Biome3.tscn
     ```
   - `MainTest.tscn` / `test_lighting.tscn` (scene test GĐ0):
     ```powershell
@@ -66,13 +68,14 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe" --path "D:\Job\web-factory\projects\Hell_Gate\godot" res://scenes/test_lighting.tscn
     ```
 - Smoke test headless (đã kiểm chứng exit code `0` với `--quit-after 30`):
-  - `MainMenu.tscn`, `Biome1.tscn`, `Biome2.tscn`:
+  - `MainMenu.tscn`, `Biome1.tscn`, `Biome2.tscn`, `Biome3.tscn`:
     ```powershell
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/MainMenu.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome1.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome2.tscn
+    & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome3.tscn
     ```
-- Chạy 7 bộ unit test GĐ0 + GĐ1 + GĐ2 (tổng **`823/823` assertions PASS**, exit code `0` theo [QA-REPORT-GD2.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD2.md)):
+- Chạy 11 bộ unit test GĐ0–GĐ3 (tổng **`1338/1338` assertions PASS**, exit code `0` theo [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md)):
   - **GĐ0 + GĐ1 (`323/323`):**
     - `test_seams.gd` (`74/74 assertions`)
     - `test_gd1_seams.gd` (`117/117 assertions`)
@@ -82,6 +85,11 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     - `test_gd2_backend.gd` (`173/173 assertions`)
     - `test_gd2_frontend.gd` (`163/163 assertions`)
     - `test_gd2_gameplay.gd` (`164/164 assertions`)
+  - **GĐ3 (`515/515`):**
+    - `test_gd3_backend.gd` (`155/155 assertions`)
+    - `test_gd3_frontend.gd` (`81/81 assertions`)
+    - `test_gd3_gameplay.gd` (`170/170 assertions`)
+    - `test_gd3_audio.gd` (`109/109 assertions`)
   ```powershell
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_seams.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd1_seams.gd
@@ -90,14 +98,18 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd2_backend.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd2_frontend.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd2_gameplay.gd
+  & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_backend.gd
+  & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_frontend.gd
+  & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_gameplay.gd
+  & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_audio.gd
   ```
 
-### 3. Build Windows (GĐ2)
+### 3. Build Windows (GĐ3)
 - **Trạng thái thực tế trên máy dev:**
   - Binary Godot: `4.7.2.stable.official.ed1daf0bf` (đã xác minh cả bản GUI và `_console.exe`).
   - Export templates `4.7.2.stable`: **Đã cài sẵn** tại `%APPDATA%\Godot\export_templates\4.7.2.stable\` (có `windows_release_x86_64.exe`, `windows_debug_x86_64.exe`, `windows_release_x86_64_console.exe`, v.v.).
   - `godot/export_presets.cfg`: **Đã cấu hình** preset `"Windows Desktop"` (`x86_64`, `binary_format/embed_pck=true`, `debug/export_console_wrapper=1`, `export_path="../builds/HellGate.exe"`).
-  - Kết quả export release GĐ2: **Thành công** (exit code `0`), tạo `D:\Job\web-factory\projects\Hell_Gate\builds\HellGate.exe` (`112,949,304` bytes), smoke test `--headless --quit-after 30` thoát sạch với exit code `0`.
+  - Kết quả export release GĐ3: **Thành công** (exit code `0`), tạo `D:\Job\web-factory\projects\Hell_Gate\builds\HellGate.exe` (`115,374,080` bytes), smoke test `HellGate.exe --headless --quit-after 30` thoát sạch với exit code `0`.
 - **Lệnh xuất `.exe` chính xác tại `D:\Job\web-factory\projects\Hell_Gate\godot\`:**
   ```powershell
   New-Item -ItemType Directory -Force -Path "D:\Job\web-factory\projects\Hell_Gate\builds" | Out-Null
@@ -107,7 +119,10 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
 
 ### 4. Trạng thái Git repo riêng & Mốc Tag
 - Đã khởi tạo Git repo riêng tại `D:\Job\web-factory\projects\Hell_Gate\.git` (remote `origin`: `https://github.com/huudong2005/Hell-Gate.git`).
-- **Mốc Tag GĐ1:** tag `gd1` trỏ tới commit `b424adb` (*GĐ1: Vertical Slice Biome 1 Ngục Tối*).
-- **Tài liệu nghiệm thu GĐ2:** [docs/QA-REPORT-GD2.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD2.md) & ảnh chụp GUI thật tại `docs/screenshots/gd2/`.
+- **Các mốc Tag:**
+  - `gd1`: commit `b424adb` (*GĐ1: Vertical Slice Biome 1 Ngục Tối*).
+  - `gd2`: commit `18d1a10` (*GĐ2 Close-out: sửa camera/HUD, QA PASS*).
+  - `gd3`: commit close-out GĐ3 trên nhánh `main`.
+- **Tài liệu nghiệm thu:** [docs/QA-REPORT-GD2.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD2.md) (`docs/screenshots/gd2/`) & [docs/QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) (`docs/screenshots/gd3/`).
 - Đã tạo `.gitignore` ở gốc dự án bỏ qua `godot/.godot/`, `godot/android/`, `tools/pixelfx/node_modules/`, `tools/pixelfx/records/`, `builds/`, `godot/builds/`, `*.exe`, `*.pck`, `.env`, `.env.*`, `*.tmp`, `*.log` (không commit secret).
 - Lưu ý trên Windows: nếu Git báo `dubious ownership` do thư mục thuộc `BUILTIN/Administrators`, chạy một lần `git config --global --add safe.directory D:/Job/web-factory/projects/Hell_Gate`. Lưu ý thêm `tools/pixelfx/.git/` vẫn tồn tại từ bản clone gốc.

@@ -7,6 +7,7 @@ extends Node2D
 
 const _MapGenerator := preload("res://scripts/map/map_generator.gd")
 const _BiomeLevelBuilder := preload("res://scripts/map/biome_level_builder.gd")
+const _DebugBiomeBridge := preload("res://scripts/debug/debug_biome_bridge.gd")
 
 @onready var bg_layer: TileMapLayer = $AshenBgLayer
 @onready var props_layer: TileMapLayer = $AshenPropsLayer
@@ -25,7 +26,15 @@ func _ready() -> void:
 	_ensure_run_started_if_direct()
 	_build_biome2_level()
 	_configure_player_and_lighting()
+	_connect_debug_manager()
 	_trigger_pending_biome_transition()
+	var am := get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+	if am != null and am.has_method("play_biome_music"):
+		am.call("play_biome_music", 2)
+
+
+func _exit_tree() -> void:
+	_disconnect_debug_manager()
 
 
 func _trigger_pending_biome_transition() -> void:
@@ -99,3 +108,31 @@ func _get_run_manager() -> Node:
 		return null
 	_run_manager = get_node_or_null("/root/RunManager")
 	return _run_manager
+
+
+func _connect_debug_manager() -> void:
+	var dm := get_node_or_null("/root/DebugManager") if is_inside_tree() else null
+	if dm == null:
+		return
+	if dm.has_signal("warp_room_requested") and not dm.is_connected("warp_room_requested", _on_debug_warp_room):
+		dm.connect("warp_room_requested", _on_debug_warp_room)
+	if dm.has_signal("clear_room_requested") and not dm.is_connected("clear_room_requested", _on_debug_clear_room):
+		dm.connect("clear_room_requested", _on_debug_clear_room)
+
+
+func _disconnect_debug_manager() -> void:
+	var dm := get_node_or_null("/root/DebugManager") if is_inside_tree() else null
+	if dm == null:
+		return
+	if dm.has_signal("warp_room_requested") and dm.is_connected("warp_room_requested", _on_debug_warp_room):
+		dm.disconnect("warp_room_requested", _on_debug_warp_room)
+	if dm.has_signal("clear_room_requested") and dm.is_connected("clear_room_requested", _on_debug_clear_room):
+		dm.disconnect("clear_room_requested", _on_debug_clear_room)
+
+
+func _on_debug_warp_room(room_type: String, target_pos: Vector2, room_info: Dictionary) -> void:
+	_DebugBiomeBridge.handle_warp_room(self, player, hud, _generated_layout, room_type, target_pos, room_info, 200)
+
+
+func _on_debug_clear_room() -> void:
+	_DebugBiomeBridge.handle_clear_room(self, player, _generated_layout)

@@ -39,10 +39,17 @@ texture = ExtResource("2_shadow_tex")
 position = Vector2(0, -15)
 shape = SubResource("RectangleShape2D_body")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+[node name="VisualPivot" type="Node2D" parent="."]
+
+[node name="CapeTrail" type="Line2D" parent="VisualPivot"]
+z_index = 0
+width = 2.0
+default_color = Color(0.85098, 0.14902, 0.219608, 0.92)
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="VisualPivot"]
 z_index = 1
 centered = true
-offset = Vector2(0, -23)
+offset = Vector2(0, -22)
 
 [node name="SlashFxSprite" type="AnimatedSprite2D" parent="."]
 visible = false

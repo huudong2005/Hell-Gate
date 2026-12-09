@@ -1,0 +1,28 @@
+{
+  "image": "projectile_shadow_orb.png",
+  "sheet_size": [
+    64,
+    16
+  ],
+  "frame_size": [
+    16,
+    16
+  ],
+  "pivot": [
+    8,
+    8
+  ],
+  "offset": [
+    0,
+    0
+  ],
+  "animations": {
+    "fly": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": true
+    }
+  }
+}

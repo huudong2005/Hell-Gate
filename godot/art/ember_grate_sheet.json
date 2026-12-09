@@ -1,0 +1,42 @@
+{
+  "image": "ember_grate_sheet.png",
+  "sheet_size": [
+    96,
+    40
+  ],
+  "frame_size": [
+    16,
+    40
+  ],
+  "pivot": [
+    8,
+    24
+  ],
+  "offset": [
+    0,
+    -4
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 4,
+      "loop": true
+    },
+    "warning": {
+      "row": 0,
+      "col_start": 2,
+      "frames": 2,
+      "fps": 10,
+      "loop": true
+    },
+    "erupt": {
+      "row": 0,
+      "col_start": 4,
+      "frames": 2,
+      "fps": 14,
+      "loop": true
+    }
+  }
+}

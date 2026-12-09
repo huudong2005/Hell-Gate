@@ -111,6 +111,7 @@ func _test_hud_and_overlays(logs: Array[String]) -> void:
 	_assert_eq(slot0_panel.position.y, 2.0, "Unselected weapon slot at baseline (y=2)", logs)
 
 	# Torch thresholds: DIM (45%) & OUT (0%)
+	rm.set("torch_drain_override", 2.5)
 	rm.call("step", 22.0) # 45%
 	_assert_eq(torch_label.text, "45%", "HUD torch shows 45% after 22s", logs)
 	_assert_eq(torch_fill.color, _Theme.COL_TORCH_MID, "HUD DIM torch color == #ff8a2a", logs)
@@ -118,6 +119,7 @@ func _test_hud_and_overlays(logs: Array[String]) -> void:
 	rm.call("step", 18.0) # 0%
 	_assert_eq(torch_label.text, "0%", "HUD torch shows 0% after 40s", logs)
 	_assert_eq(torch_fill.color, _Theme.COL_STONE_BG_DARK, "HUD OUT torch color == #161c2a", logs)
+	rm.set("torch_drain_override", -1.0)
 
 	# BUG-GD1-03: Banner positioned below TopLeft HUD so it never overlaps HP/Torch/Elite status
 	var banner_anchor := hud.get_node("RootControl/BannerAnchor") as Control

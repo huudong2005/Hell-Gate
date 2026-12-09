@@ -71,7 +71,7 @@ func _on_area_entered(area: Area2D) -> void:
 	if enemy == null:
 		return
 	_spent = true
-	enemy.call("take_hit", {
+	var hit_res: Variant = enemy.call("take_hit", {
 		"damage": damage,
 		"source_pos": global_position,
 		"knockback_px": 14.0,
@@ -81,6 +81,7 @@ func _on_area_entered(area: Area2D) -> void:
 		"interrupts_windup": false,
 		"poise_damage": 0,
 	})
+	_play_bolt_hit_sfx(enemy, hit_res)
 	_spawn_impact("blood")
 	queue_free()
 
@@ -90,7 +91,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if (body.is_in_group("enemies") or body.is_in_group("hittables")) and body.has_method("take_hit"):
 		_spent = true
-		body.call("take_hit", {
+		var hit_res: Variant = body.call("take_hit", {
 			"damage": damage,
 			"source_pos": global_position,
 			"knockback_px": 14.0,
@@ -100,6 +101,7 @@ func _on_body_entered(body: Node) -> void:
 			"interrupts_windup": false,
 			"poise_damage": 0,
 		})
+		_play_bolt_hit_sfx(body, hit_res)
 		_spawn_impact("blood" if body.is_in_group("enemies") else "dust")
 		queue_free()
 		return
@@ -128,3 +130,17 @@ func _spawn_impact(preset: String) -> void:
 	root.add_child(fx)
 	if fx.has_method("burst"):
 		fx.call("burst", preset, direction_x)
+
+
+func _play_bolt_hit_sfx(target: Node, hit_res: Variant) -> void:
+	if not is_inside_tree():
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am == null or not am.has_method("play_sfx"):
+		return
+	if hit_res is Dictionary and not bool((hit_res as Dictionary).get("hit", true)):
+		am.call("play_sfx", "hit_blocked")
+	elif target != null and (target.is_in_group("bosses") or target.get("is_elite") == true):
+		am.call("play_sfx", "hit_boss")
+	else:
+		am.call("play_sfx", "hit_enemy")

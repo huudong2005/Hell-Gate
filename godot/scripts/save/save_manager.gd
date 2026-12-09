@@ -5,6 +5,7 @@ extends Node
 ## applies AudioServer & DisplayServer settings, and auto-saves on meta/settings changes.
 
 const _Codec := preload("res://scripts/save/save_data_codec.gd")
+const _GameData := preload("res://scripts/run/game_data.gd")
 
 const DEFAULT_SAVE_PATH: String = "user://hell_gate_save.json"
 
@@ -84,7 +85,7 @@ func get_settings() -> Dictionary:
 
 func set_settings(new_settings: Dictionary, auto_save: bool = true) -> Dictionary:
 	var current: Dictionary = _data.get("settings", {}).duplicate(true)
-	for k in ["master_volume", "sfx_volume", "fullscreen"]:
+	for k in ["master_volume", "sfx_volume", "music_volume", "fullscreen"]:
 		if new_settings.has(k):
 			current[k] = new_settings[k]
 	_data["settings"] = current
@@ -101,10 +102,12 @@ func apply_settings() -> void:
 	var s: Dictionary = _data.get("settings", {})
 	var master_vol := clampf(float(s.get("master_volume", _Codec.DEFAULT_MASTER_VOLUME)), 0.0, 1.0)
 	var sfx_vol := clampf(float(s.get("sfx_volume", _Codec.DEFAULT_SFX_VOLUME)), 0.0, 1.0)
+	var music_vol := clampf(float(s.get("music_volume", _Codec.DEFAULT_MUSIC_VOLUME)), 0.0, 1.0)
 	var fullscreen := bool(s.get("fullscreen", _Codec.DEFAULT_FULLSCREEN))
 
 	_apply_bus_volume("Master", master_vol)
 	_apply_bus_volume("SFX", sfx_vol)
+	_apply_bus_volume("Music", music_vol)
 
 	_last_applied_fullscreen = fullscreen
 	if DisplayServer.get_name() != "headless":
@@ -328,6 +331,47 @@ func purchase_mutation(mutation_id: String, cost: int, auto_save: bool = true) -
 func get_best_run() -> Dictionary:
 	var b: Dictionary = _data.get("best_run", {})
 	return b.duplicate(true)
+
+
+func get_discovered_lore() -> Array[String]:
+	var out: Array[String] = []
+	for item in _data.get("discovered_lore", []):
+		out.append(str(item))
+	return out
+
+
+func has_discovered_lore(lore_id: String) -> bool:
+	return lore_id in _data.get("discovered_lore", [])
+
+
+func mark_lore_discovered(lore_id: String, auto_save: bool = true) -> bool:
+	var clean_id := lore_id.strip_edges()
+	if clean_id.is_empty():
+		return false
+	var discovered: Array = _data.get("discovered_lore", [])
+	if clean_id in discovered:
+		return false
+	discovered.append(clean_id)
+	_data["discovered_lore"] = discovered
+	_data = _Codec.sanitize(_data)
+	meta_changed.emit(get_data())
+	if auto_save:
+		save_to_disk()
+	return true
+
+
+func record_biome_reached(biome_id: int, auto_save: bool = true) -> int:
+	var clamped := clampi(biome_id, 0, _GameData.MAX_BIOME)
+	var best: Dictionary = _data.get("best_run", {})
+	var prev := int(best.get("best_biome", 0))
+	if clamped > prev:
+		best["best_biome"] = clamped
+		_data["best_run"] = best
+		_data = _Codec.sanitize(_data)
+		meta_changed.emit(get_data())
+		if auto_save:
+			save_to_disk()
+	return int((_data.get("best_run", {}) as Dictionary).get("best_biome", 0))
 
 
 func get_last_layout_signature() -> String:

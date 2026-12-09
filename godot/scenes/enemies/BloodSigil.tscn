@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/blood_sigil.gd" id="1_sigil"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[node name="BloodSigil" type="Node2D"]
+z_index = 2
+script = ExtResource("1_sigil")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+material = SubResource("CanvasItemMaterial_unshaded")
+centered = true
+offset = Vector2(0, -10)

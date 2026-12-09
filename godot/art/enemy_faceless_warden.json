@@ -1,0 +1,70 @@
+{
+  "image": "enemy_faceless_warden.png",
+  "sheet_size": [
+    384,
+    448
+  ],
+  "frame_size": [
+    64,
+    64
+  ],
+  "pivot": [
+    32,
+    62
+  ],
+  "offset": [
+    0,
+    -30
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "move": {
+      "row": 1,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "cleave": {
+      "row": 2,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "charge": {
+      "row": 3,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": false
+    },
+    "hurt": {
+      "row": 4,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 6,
+      "loop": false
+    },
+    "frenzy_roar": {
+      "row": 5,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "death": {
+      "row": 6,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}

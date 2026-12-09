@@ -117,6 +117,9 @@ func interact() -> void:
 	RunManager.refill_torch(brazier_id, true)
 	RunManager.set_near_lit_brazier(true)
 	_spawn_relight_sparks()
+	var am := get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "torch_relight", 0.04)
 
 
 func extinguish() -> void:
@@ -126,6 +129,9 @@ func extinguish() -> void:
 	_player_in_aura = false
 	_sync_global_brazier_aura()
 	_spawn_relight_sparks()
+	var am := get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "torch_extinguish", 0.04)
 
 
 func is_player_in_lit_aura() -> bool:

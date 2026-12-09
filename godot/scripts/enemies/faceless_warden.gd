@@ -6,6 +6,7 @@ extends EnemyBase
 
 const _WardenShockwaveScene := preload("res://scenes/enemies/WardenShockwave.tscn")
 const SHEET_PATH := "res://art/enemy_faceless_warden.png"
+const SHEET_JSON_PATH := "res://art/enemy_faceless_warden.json"
 
 signal activated()
 signal frenzy_changed(is_frenzy: bool)
@@ -59,6 +60,9 @@ func _on_enemy_ready() -> void:
 
 func _setup_animations() -> void:
 	if sprite == null:
+		return
+	if _load_frames_from_json(sprite, SHEET_JSON_PATH):
+		sprite.play("idle")
 		return
 	var frames := _build_sheet_frames(SHEET_PATH, Vector2i(64, 64), [
 		{"name": "idle", "row": 0, "cols": 4, "fps": 6.0, "loop": true},

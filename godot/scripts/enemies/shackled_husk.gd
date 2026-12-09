@@ -4,6 +4,7 @@ extends EnemyBase
 ## Patrol -> Chase -> Windup -> Chain Swipe -> Recovery, with ledge detection.
 
 const SHEET_PATH := "res://art/enemy_shackled_husk.png"
+const SHEET_JSON_PATH := "res://art/enemy_shackled_husk.json"
 
 enum AIState {
 	PATROL,
@@ -35,6 +36,9 @@ func _on_enemy_ready() -> void:
 
 func _setup_animations() -> void:
 	if sprite == null:
+		return
+	if _load_frames_from_json(sprite, SHEET_JSON_PATH):
+		sprite.play("idle")
 		return
 	var frames := _build_sheet_frames(SHEET_PATH, Vector2i(48, 48), [
 		{"name": "idle", "row": 0, "cols": 4, "fps": 6.0, "loop": true},
@@ -109,13 +113,16 @@ func _physics_process(delta: float) -> void:
 				else:
 					var chase_spd := float(_stats.get("chase_speed", 68.0)) * speed_mult
 					velocity.x = float(facing) * chase_spd
-					_play_anim("move")
+					_play_anim("run" if (sprite.sprite_frames != null and sprite.sprite_frames.has_animation("run")) else "move")
 
 		AIState.WINDUP:
 			velocity.x = move_toward(velocity.x, 0.0, 600.0 * delta)
-			sprite.animation = "attack"
-			sprite.pause()
-			sprite.frame = 0
+			if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("attack_windup"):
+				_play_anim("attack_windup")
+			else:
+				sprite.animation = "attack"
+				sprite.pause()
+				sprite.frame = 0
 			# Flash red eyes / body hint at end of windup
 			if int(_state_timer * 18.0) % 2 == 0:
 				sprite.modulate = Color(1.35, 0.55, 0.55, 1.0)
@@ -130,9 +137,12 @@ func _physics_process(delta: float) -> void:
 				_enter_state(AIState.ATTACK_ACTIVE)
 
 		AIState.ATTACK_ACTIVE:
-			sprite.animation = "attack"
-			sprite.pause()
-			sprite.frame = 1
+			if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("attack_strike"):
+				_play_anim("attack_strike")
+			else:
+				sprite.animation = "attack"
+				sprite.pause()
+				sprite.frame = 1
 			velocity.x = move_toward(velocity.x, 0.0, 260.0 * delta)
 			_check_attack_overlap()
 			if _state_timer >= float(_stats.get("active", 0.15)):
@@ -140,9 +150,12 @@ func _physics_process(delta: float) -> void:
 
 		AIState.ATTACK_RECOVERY:
 			velocity.x = move_toward(velocity.x, 0.0, 500.0 * delta)
-			sprite.animation = "attack"
-			sprite.pause()
-			sprite.frame = 2 if _state_timer < 0.22 else 3
+			if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("attack_recovery"):
+				_play_anim("attack_recovery")
+			else:
+				sprite.animation = "attack"
+				sprite.pause()
+				sprite.frame = 2 if _state_timer < 0.22 else 3
 			if _state_timer >= float(_stats.get("recovery", 0.45)):
 				_enter_state(AIState.CHASE)
 

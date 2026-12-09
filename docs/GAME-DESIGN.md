@@ -547,3 +547,282 @@ Mỗi Biome có **1 Phòng Shop an toàn** (có sẵn `1` Đài Lửa miễn ph�
 4. **Quy tắc giữ công thức Blueprint khi chết:** Chốt giữ trạng thái "đã nhặt công thức" ngay khi Boss rơi Blueprint (chỉ mất Cells chưa nộp), hay bắt buộc phải sống tới Lò Luyện Hồn mới giữ được công thức.
 5. **Save giữa run khi thoát game (`Alt+F4` / Quit):** Chốt **chỉ lưu Meta** (thoát giữa chừng = mất run như chết) hay lưu checkpoint đầu mỗi Biome.
 6. **Cân bằng quái Biome 2 & 3 Mutation:** Toàn bộ HP, sát thương, cooldown của *Bộ Xương Cầm Giáo*, *Hồn Ma Lồng Đèn*, *Kẻ Đập Chuông Nguyền*, Elite *Thẩm Phán Tro Tàn*, *Đại Kiếm Lửa Ngục*, và 3 Mutation cần QA playtest GĐ2 kiểm chứng.
+
+---
+
+## 18. GĐ3 — Vòng lặp Chơi Chính 3-Biome & Tái Cân Bằng Đuốc
+
+> **Phạm vi GĐ3 (theo `docs/BRIEF.md` & `docs/Hell-Gate-Game-Plan.md`):** Hoàn chỉnh cấu trúc **3 Biome liên tiếp** (*Ngục Tối* → *Hầm Mộ Tro Tàn* → *Thánh Điện Lò Ngục*), bổ sung **Boss cuối toàn run (Boss 2)** tại Biome 3, **tái cân bằng tốc độ hao Đuốc & mật độ Đài Lửa** dựa trên benchmark QA GĐ2, và **Art Bible** chuẩn hóa cho Art Pass vẽ tay trong Pixelorama. Giữ nguyên ràng buộc `BRIEF.md`: không thêm tiền tệ ngoài `Cells`, không thêm multiplayer hay cây kỹ năng phức tạp ngoài khung shop/blueprint/mutation hiện có.
+
+### 18.1. Vòng lặp Chơi Chính 3-Biome Run (Core Loop GĐ3)
+
+```text
+[Menu Chính: TIẾP TỤC / CHƠI MỚI / CÀI ĐẶT / THOÁT]
+        │  (Nạp Save Meta: Blueprint, Mutation, Best Run, Settings)
+        ▼
+[Biome 1: Ngục Tối] ──► [Boss 1: Đại Cai Ngục Malakor] ──► [Trạm Nghỉ 1: Lò Luyện Hồn]
+        │                                                       │ (Hồi +40% Max HP, 100% Đuốc,
+        │                                                       │  Nộp Cells, Chọn tối đa 3 Mutation)
+        │                                                       ▼
+        │                                      [Biome 2: Hầm Mộ Tro Tàn]
+        │                                        ├── Chuỗi phòng + Shop + Secret + RuneDoor
+        │                                        └── [Elite: Thẩm Phán Tro Tàn] -> Cổng Xuống Tầng 3
+        │                                                       │
+        │                                                       ▼
+        │                                      [Trạm Nghỉ 2: Lò Luyện Hồn Sâu]
+        │                                        ├── Nộp Cells trước chặng cuối (tránh mất trắng ở Biome 3)
+        │                                        ├── Đổi tối đa 3 Mutation, hồi +40% Max HP, 100% Đuốc
+        │                                        ▼
+        │                                      [Biome 3: Thánh Điện Lò Ngục (The Infernal Sanctum)]
+        │                                        ├── Chuỗi phòng + Sàn Lưới Than + Shop + Secret + RuneDoor
+        │                                        ├── [Elite: Kẻ Gác Cổng Hắc Diện] -> Mở ấn vào Điện Thờ
+        │                                        └── [BOSS CUỐI: Vua Nguyền Azrael] -> Mở Cổng Địa Ngục
+        │
+        ├──► [Hết HP (0 HP) ở bất kỳ Biome nào] ──► Màn hình Chết ("ÁNH LỬA ĐÃ TẮT")
+        │                                              └── Mất tiến trình run & Cells chưa nộp;
+        │                                                  Giữ Meta (Blueprint, Mutation, Kỷ lục)
+        │
+        └──► [Hạ Vua Nguyền Azrael & bước qua Cổng Địa Ngục]
+                                                   ──► Màn hình Thắng ("VƯỢT QUA CỔNG ĐỊA NGỤC")
+                                                       └── Tự quy đổi Cells dư vào Meta + Lưu Kỷ lục -> Chơi lại
+```
+
+> **Thay đổi luồng chuyển tầng so với GĐ2:** Trong GĐ3, sau khi hạ Elite *Thẩm Phán Tro Tàn* ở cuối Biome 2, `ExitGate` không còn kết thúc run tại `VictoryScreen` mà đưa người chơi qua **Trạm Nghỉ 2 (Lò Luyện Hồn)** rồi tiến xuống **Biome 3 (*Thánh Điện Lò Ngục*)**; chỉ khi hạ **Boss Cuối *Vua Nguyền Azrael*** và bước qua Cổng Địa Ngục mới hoàn thành toàn bộ 3-Biome Run.
+
+### 18.2. Tái Cân Bằng Đuốc (Căn cứ Benchmark QA GĐ2)
+
+- **Bằng chứng thực tế từ `docs/QA-REPORT-GD2.md` §2:**
+  - Với mức cũ `TORCH_DRAIN_PER_SEC = 2.5%/s` (`100% → 0%` = **`40.0 s`**, ngưỡng `STRONG >= 50%` chỉ kéo dài **`20.0 s`**):
+    - Đi thẳng Khu 1–2 (`Biome1.tscn` tĩnh) mất `26.88 s` đã rớt xuống `43.2%` (`DIM`), không đủ đi thông Khu 1–3 nếu bỏ qua Đài Lửa.
+    - Trên map procedural `Biome1.tscn` GĐ2: `room_combat_0` mất `9.88 s` (tụt `99.6% → 74.9%`), qua tiếp `room_combat_1` mất `25.57 s` (tụt `74.6% → 10.7%`, cộng dồn `35.71 s` — chỉ còn `~4.3 s` trước khi tắt hẳn ở `0%`).
+  - Đối chiếu `godot/scripts/map/map_generator.gd`:
+    - Các template có `hosts_secret == true` bỏ qua Đài Lửa trong phòng (`if b_col > 0 and not hosts_secret`), phòng `RUNE_LOCK` không có Đài Lửa, và 2/5 template Biome 2 (`b2_combat_ash_pit`, `b2_combat_catwalk`) có `brazier_col = -1`. Nếu seed rơi vào chuỗi `RUNE_LOCK` nối `COMBAT` không Đài Lửa, tổng thời gian vượt `40 s` khiến người chơi bị tắt đuốc ngoài ý muốn dù không cố tình bỏ qua lửa.
+
+- **Thông số Tái Cân Bằng Đuốc GĐ3:**
+
+| Thông số | GĐ1–GĐ2 (Cũ) | Đề xuất GĐ3 `[CẦN XÁC MINH]` | Hiệu quả kỳ vọng |
+|---|---:|---:|---|
+| **Tốc độ tắt đuốc cơ bản (`TORCH_DRAIN_PER_SEC`)** | `2.5%/s` (`40.0 s`) | **`1.8%/s`** (`55.6 s`) | Ngưỡng `STRONG >= 50%` kéo dài **`27.8 s`** (tăng `+39%`), đủ vượt trọn `1` phòng chiến đấu chuẩn (`10–25 s`) vẫn giữ buff `STRONG`, và nếu lỡ bỏ qua `1` Đài Lửa vẫn còn `~35%` (`~19 s`) thay vì tụt sát `0%` |
+| **Cộng dồn *Dầu Đuốc Vĩnh Cửu* (`×0.75`)** | `1.875%/s` (`53.3 s`) | **`1.35%/s`** (`74.1 s`) | Giữ giá trị rõ rệt ở Shop mà không triệt tiêu áp lực Đuốc |
+| **Cộng dồn Mutation *Ngọn Lửa Không Tắt* (`×0.70`)** | `1.75%/s` (`57.1 s`) | **`1.26%/s`** (`79.4 s`) | Cộng thêm `+4%` mỗi kill cận chiến / `+20%` Elite-Boss |
+| **Cộng dồn tối đa (*Dầu Đuốc* + *Ngọn Lửa Không Tắt*)** | `1.31%/s` (`76.2 s`) | **`0.945%/s`** (`105.8 s`) | Vẫn tắt sau `~1.75 phút` nếu không châm Đài Lửa — giữ nguyên bản sắc tài nguyên sinh tồn |
+| **Quy tắc đặt Đài Lửa trong `MapGenerator`** | Bỏ qua khi `hosts_secret == true`; Biome 2 có template `brazier_col = -1` | **1) Biome 1:** Mọi phòng `COMBAT` (`3/3`) **bắt buộc có 1 Đài Lửa** (kể cả phòng `hosts_secret`: đặt tại bệ hoặc đầu/cuối sàn chính trước cầu trên).<br>**2) Biome 2 & 3:** Không sinh **2 phòng liên tiếp** thiếu Đài Lửa; mọi phòng trước `ELITE`/`BOSS` (hoặc `SHOP`) luôn có Đài Lửa nạp `100%` ngay trước cửa đấu trường. | Chơi full-clear có châm Đài Lửa đúng nhịp **không bị tắt đuốc vô lý**, nhưng bỏ qua liên tiếp `2+` phòng hoặc đánh Boss lâu không châm Đài Lửa rìa sân vẫn bị `DIM` / `OUT` |
+
+---
+
+## 19. GĐ3 — Biome 3: *Thánh Điện Lò Ngục* (*The Infernal Sanctum*)
+
+### 19.1. Chủ đề, Palette, Tileset & Cơ chế Riêng Biome 3
+
+- **Chủ đề & Bối cảnh:** Tầng sâu nhất nằm sát vết nứt **Cổng Địa Ngục** — nơi gạch hắc diện thạch ám muội, xiềng sắt nung đỏ và những bệ tế đàn huyết hỏa giam giữ Chúa Tể lời nguyền.
+- **Palette Biome 3 (Đỏ Đen Hắc Diện đối lập Phép Xanh Ngọc):**
+  - **Nền đá & bóng tối hỏa ngục:** Vực Sâu Obsidian `#0c0608`, Khe Vữa Đỏ-Đen `#14090d`, Tường Hậu Cảnh `#1a0d12`, Đá Trung `#2d141a`, Đá Bắt Sáng `#451d24`, Viền Sắt Nung / Tro Đỏ `#632b31`, Sương Khói Lưu Huỳnh `#7a3b38`, `CanvasModulate` `#422026` *(tối xuống `#1c0b10` khi Đuốc `0%`)*.
+  - **Điểm sáng nóng & tương phản gameplay:** Đuốc Cam `#ff7b29` / `#ffc23d`, Phép/Mắt Xanh Ngọc `#2ee6c5` *(tạo tương phản lạnh cực sắc trên nền đỏ sẫm Biome 3)*, Máu Đỏ `#d92638`, God Ray Lò Hỏa Ngục `#ff9e66` / `#ff5a36`.
+- **Tileset & Parallax:**
+  - `infernal_tileset.png` (`128×64 px`, lưới `8×4` `16×16`/tile, **khớp 100% tọa độ atlas** `prison_tileset.png` & `catacombs_tileset.png`, bổ sung tile **Sàn Lưới Than Hấp Nhiệt** ở slot trang trí/hazard tương ứng).
+  - `bg_biome3_far.png` & `bg_biome3_mid.png` (`480×270` seamless ngang): trụ cổng Địa Ngục khổng lồ xa xa, vầng nhật thực đỏ, xích sắt nung treo lơ lửng.
+- **Cơ chế Riêng của Biome 3 (2 Cơ chế Đọc Được):**
+  1. **Sàn Lưới Than Hấp Nhiệt (*Ember Grates*, `[CẦN XÁC MINH]`):**
+     - Một số đoạn sàn rộng `3–4 tiles` (`48–64 px`) trên lối đi chính có lưới sắt đỏ âm ỉ.
+     - **Chu kỳ `3.20 s` dễ đọc:** Nghỉ nguội `1.80 s` → **Cảnh báo nhấp nháy rực cam `#ffc23d` `0.80 s`** → **Phụt cột lửa cao `24 px` trong `0.60 s`** (gây **`14 HP`** cho Player nếu đứng trên lưới; có thể nhảy qua bằng nhảy đơn/nhảy đôi hoặc đứng trên bục 1-way phía trên).
+     - **Tương tác chiến thuật:** Quái đi bộ bị dụ bước qua lưới than lúc phun lửa nhận **`10 dmg`** + hiệu ứng thiêu đốt nhẹ `1.5 s`!
+  2. **Gió Vực Hút Lửa (*Abyssal Draft*):**
+     - Không làm tăng tốc độ tụt Đuốc thụ động (giữ chuẩn `1.8%/s` để không gây ức chế), nhưng **các đòn nguyền đặc thù của Biome 3** (*Ác Linh Hút Đuốc*, đòn Cuồng Bạo của Elite *Kẻ Gác Cổng Hắc Diện*, và *Hắc Tinh* của Boss *Azrael*) có thể **rút trực tiếp nhiên liệu Đuốc (`-6% .. -10%`) khi đánh trúng Player** — buộc người chơi ưu tiên lăn né đúng nhịp và tận dụng cơ chế hồi Đuốc khi hạ *Ác Linh Hút Đuốc*.
+- **Cấu trúc Chuỗi Phòng Biome 3 (`MapGenerator`):**
+  - `START` (có Đài Lửa #1 + không lặp `MutationAltar` nếu đã dùng ở Trạm Nghỉ 2) → `COMBAT_0` → `RUNE_LOCK` → `COMBAT_1` → `SHOP` *(bán đủ `Bình Máu Đầy`, `Đá Mài Hồn`, `Dầu Đuốc`, `Bùa Sinh Mệnh`)* → `COMBAT_2` *(kèm 1 `SECRET` ẩn trên đường đi)* → `ELITE` (*Kẻ Gác Cổng Hắc Diện*, có Đài Lửa ở cuối phòng trước đó) → `BOSS` (*Vua Nguyền Azrael*) → `EXIT` (**Cổng Địa Ngục**).
+
+### 19.2. Kẻ Địch Biome 3 (4 Quái Mới + 1 Elite Mới)
+
+*(Toàn bộ số liệu Biome 3 gắn nhãn `[CẦN XÁC MINH]` cho đến khi QA playtest GĐ3 kiểm chứng thực tế).*
+
+| Tên kẻ địch | Vai trò | HP | Tốc độ (Thường / Đuốc `0%`) | Sát thương (Thường / Đuốc `0%`) | Tầm phát hiện | Tầm tấn công | Điểm yếu Ánh sáng (Đuốc `50–100%`) | Cells rơi |
+|---|---|---:|---|---|---|---|---|---:|
+| **Hắc Kỵ Sĩ Xiềng Lửa** (*Cinder Knight*) | Cận chiến có khiên | `105` | Tuần `46` / Truy `84` (`102` px/s) | Chém `24` (`30`) · Húc khiên `18` (`22`) | `180 px` (`235 px`) | `44 px` | Nhận **`+25%` dmg**; **vỡ thế thủ khiên** (không giảm `40%` dmg mặt trước); `W: 0.48s → 0.58s` | `7..10` *(avg `8`)* |
+| **Ác Linh Hút Đuốc** (*Wick-Leech Imp*) | Quái bay hút lửa | `54` | Bay `82` / Lướt `230` (`275` px/s) | Cào `16` (`20` HP) + **hút `-8%` Đuốc** | `210 px` (`270 px`) | Lao `135 px` | Nhận **`+30%` dmg**; tốc độ lao `-15%`; `W: 0.42s → 0.52s`; **chết trong vùng `112 px` trả `+10%` Đuốc** | `6..9` *(avg `7`)* |
+| **Tế Tư Huyết Ấn** (*Blood-Sigil Acolyte*) | Bắn xa / Bẫy ấn | `64` | Đi bộ `44 px/s` · Đạn `165 px/s` | Tia máu `22` (`27`) · Ấn nổ `20` (`25`) | `250 px` (`310 px`) | `230 px` *(né lùi `< 58 px`)* | Nhận **`+25%` dmg**; tụ phép `0.65s → 0.78s`; bán kính ấn nổ co lại `28 px → 20 px` | `7..10` *(avg `8`)* |
+| **Cự Khối Tro Sắt** (*Obsidian Goliath*) | Quái nặng / Kéo xích | `135` | Tuần `32` / Truy `50` (`60` px/s) | Giáng tạ `30` (`37`) · Quăng xích `20` (`25`) | `170 px` (`220 px`) | Cận `52 px` · Xích `115 px` | Nhận **`+25%` dmg**; `WINDUP` chậm `0.70s → 0.84s` | `9..12` *(avg `10`)* |
+| **Kẻ Gác Cổng Hắc Diện** (*Obsidian Gatekeeper*) | **Elite Biome 3** | `480` | Thường `62` / Cuồng Bạo `88 px/s` | Tam trảm `24/24/30` · Nện `28` · Quét `24` | Cả đấu trường | Cận `64 px` · Nhảy nện `150 px` | Nhận **`+20%` dmg**; không vào Cuồng Bạo sớm khi Đuốc `50–100%` (chỉ Cuồng Bạo khi `HP < 45%` hoặc Đuốc `0%`) | `30..38` *(avg `34`)* |
+
+### 19.3. Hành vi Chi tiết Quái & Elite Biome 3
+
+1. **Hắc Kỵ Sĩ Xiềng Lửa (`Cinder Knight`)**
+   - **`SHIELD_STANCE`:** Khi đối mặt Player ngoài vùng sáng Đuốc mạnh (`Đuốc < 50%` hoặc xa hơn `112 px`), đòn đánh trực diện vào mặt trước bị giảm `40%` sát thương; **đánh sau lưng, dùng *Rìu Phán Xử* / *Đại Kiếm Lửa Ngục*, hoặc đứng trong ánh sáng `50–100%` sẽ phá thế khiên hoàn toàn**.
+   - **Pattern A — Húc Khiên (`SHIELD_BASH`, khi Player đứng quá gần `< 28 px`):** `W: 0.38 s` → `A: 0.12 s` (`18 HP`, đẩy lùi nhẹ) → `R: 0.45 s`.
+   - **Pattern B — Chém Xiềng Lửa (`CINDER_SLASH`, tầm `<= 44 px`):** `W: 0.48 s` (lóe cam mũi kiếm) → `A: 0.14 s` (`hitbox 44 × 28 px`, `24 HP`) → `R: 0.52 s` (cửa sổ phản công rõ ràng).
+
+2. **Ác Linh Hút Đuốc (`Wick-Leech Imp`)**
+   - **`HOVER_ORBIT`:** Bay lượn nhanh ngang tầm đầu Player (`cao hơn 40–72 px`), liên tục đảo bên sau khi lướt.
+   - **`TELEGRAPH` (`0.42 s`) → `LEECH_SWOOP` (`0.36 s`):** Thân lóe tím-đỏ rồi lao vút theo đường thẳng `230 px/s`; nếu trúng Player gây `16 HP` và **hút `-8%` Đuốc** (chuyển thành quầng lửa quanh người nó).
+   - **Phần thưởng rủi ro:** Hạ *Ác Linh Hút Đuốc* trong bán kính `112 px` khi Đuốc còn `> 0%` sẽ giải phóng quầng lửa hồi ngay **`+10%` Đuốc** cho Player.
+
+3. **Tế Tư Huyết Ấn (`Blood-Sigil Acolyte`)**
+   - **Luân phiên 2 đòn tầm xa (`CD: 1.50 s`):**
+     - **Tia Máu (`BLOOD_BOLT`):** `W: 0.65 s` (tia ngắm đỏ mảnh) → bắn `1` tia máu tốc độ `165 px/s` (`10 × 10 px`, `22 HP`).
+     - **Huyết Ấn Dưới Chân (`BLOOD_SIGIL`, CD `4.2 s`):** Chỉ định vị trí sàn ngay dưới chân Player, hiện vòng tròn rune đỏ cảnh báo `0.65 s` (bán kính `28 px`, co còn `20 px` nếu Player giữ Đuốc `50–100%`) rồi kích nổ (`20 HP`), buộc Player chạy/lăn khỏi vị trí đứng yên.
+   - **`RETREAT`:** Lùi nhanh `52 px` nếu Player áp sát `< 58 px`; bị ngắt `CAST_WINDUP` khi trúng đòn.
+
+4. **Cự Khối Tro Sắt (`Obsidian Goliath`)**
+   - **Poise `2`:** Không khựng bởi nhát thường của Kiếm/Song Đao/Nỏ; chỉ khựng `0.35 s` bởi `2` đòn nặng (*Rìu* / *Đại Kiếm* / kết combo).
+   - **Pattern A — Giáng Tạ Xích (`MACE_SLAM`, tầm `<= 52 px`):** `W: 0.70 s` → `A: 0.18 s` (`30 HP`, `hitbox 54 × 38 px`) → `R: 0.70 s`.
+   - **Pattern B — Quăng Xích Kéo (`CHAIN_PULL`, tầm `64 .. 115 px`, CD `4.0 s`):** `W: 0.55 s` → bắn đầu xích ngang (`240 px/s`, `20 HP`, kéo Player lại `48 px` nếu không lăn né hoặc nhảy qua).
+
+5. **Elite Biome 3: Kẻ Gác Cổng Hắc Diện (`Obsidian Gatekeeper`)**
+   - **Đấu trường Elite:** Rộng `544 px`, **không có Đài Lửa bên trong** (giống *Cai Ngục Vô Diện* & *Thẩm Phán Tro Tàn*), Poise ngưỡng `3`.
+   - **Pattern A — Tam Liên Trảm Hắc Đao (`TRIPLE_CLEAVE`, tầm `<= 64 px`):** `W: 0.45 s` → 3 nhát chém liên tiếp tiến bước nhẹ mỗi nhát `0.12 s` cách nhau `0.22 s` (`24` → `24` → `30 HP`) → `R: 0.65 s`.
+   - **Pattern B — Nhảy Nện Hố Lửa (`LEAP_SLAM`, tầm `80 .. 150 px`, CD `4.5 s`):** `W: 0.55 s` → nhảy vọt tới vị trí khóa của Player (`A: 0.35 s`) giáng xuống (`28 HP`, bán kính `44 px`) kèm `2` cột lửa phụt cạnh 2 bên (`cao 36 px`, tồn tại `0.80 s`, `16 HP`) → `R: 0.65 s`.
+   - **Pattern C — Xiềng Quét Hút Sáng (`DRAIN_SWEEP`, chỉ dùng khi Cuồng Bạo: `HP < 45%` hoặc `Đuốc == 0%`, CD `5.5 s`):** `W: 0.55 s` → quét xích rộng `110 px` ngang tầm người (`24 HP` + **hút `-10%` Đuốc** nếu trúng; né bằng nhảy lên bục 1-way hoặc lăn i-frames).
+
+### 19.4. Bổ sung Kinh tế Cells cho 3-Biome Run (GĐ3)
+
+| Nguồn rơi Cells (GĐ3) | Số lượng rơi `[CẦN XÁC MINH]` | Trung bình / nguồn | Tổng ước lượng |
+|---|---:|---:|---|
+| Quái thường Biome 3 (*Hắc Kỵ Sĩ*, *Ác Linh*, *Tế Tư*, *Cự Khối*) | `6 .. 12` *(theo loại)* | `~8 Cells` | ~12–15 quái ≈ `100–120 Cells` |
+| Elite Biome 3 (*Kẻ Gác Cổng Hắc Diện*) | `30 .. 38` | `34 Cells` | Rơi trước ngưỡng Boss cuối |
+| Rương Phòng Bí Mật Biome 3 | `25 .. 35` | `30 Cells` | `1` phòng bí mật |
+| Boss Cuối Biome 3 (*Vua Nguyền Azrael*) | `80` | `80 Cells` | Thưởng khi hoàn tất 3-Biome Run |
+| **Tổng ước lượng 1 Run thắng 3 Biome** | — | — | **`~340 .. 480 Cells`** *(đủ mua đồ Shop qua 3 tầng và mở khóa Blueprint/Mutation tại 2 Trạm Nghỉ)* |
+
+---
+
+## 20. GĐ3 — Boss Cuối Toàn Run (Boss 2): *Vua Nguyền Azrael* (*Azrael, Sovereign of the Hell Gate*)
+
+### 20.1. Thông số Tổng quan & Đấu trường Boss Cuối
+
+| Thuộc tính | Giá trị `[CẦN XÁC MINH]` | Ghi chú thiết kế |
+|---|---|---|
+| **HP tối đa** | **`950 HP`** | Thanh máu Boss ở đáy HUD có 2 vạch chia pha rõ ràng tại **`70%`** (`665 HP`) và **`35%`** (`332 HP`) |
+| **Kích thước đấu trường** | Rộng `640 px` (`40 tiles`), có **`2` bục 1-way tầm trung (`y = 192 px`)** + **`1` bục 1-way cao giữa sân (`y = 144 px`)** | Đủ không gian cho nhảy né sóng lửa, đứng tránh trụ hỏa ngục và chạy ra 2 rìa châm lửa |
+| **Đài Lửa trong Đấu trường** | **`2` Đài Lửa** đặt ở rìa Trái & Phải *(bắt đầu ở trạng thái cháy, tự tắt mỗi lần Azrael chuyển pha)* | **Cơ chế Phá Giáp Ánh Sáng:** Khi **cả 2 Đài Lửa cùng đang cháy**, Azrael nhận thêm **`+10%` sát thương toàn sân** và `wind-up` đòn bóng tối chậm đi `15%` |
+| **Kháng choáng (Poise)** | Ngưỡng `3` điểm Poise (`Rìu` / `Đại Kiếm` / kết combo = `1` điểm) | Đủ `3` điểm làm Azrael khựng `0.50 s` *(và ngắt được đòn 3B Tia Quét Nhật Thực nếu Đuốc `>= 50%`)* |
+| **Tương tác Ánh sáng Đuốc** | - Đuốc `50–100%`: Azrael nhận **`+15%` sát thương** trong bán kính `112 px` *(cộng dồn thành `+25%` nếu cả 2 Đài Lửa đều sáng!)*<br>- Đuốc `0%`: Azrael gây **`+20%` sát thương** và rút ngắn `15%` `wind-up` | Đẩy mạnh vòng lặp "giữ lửa — né đòn — tranh thủ châm đài" ở trận đánh cuối |
+| **Phần thưởng khi hạ** | **`80 Cells`** + Mở **Cổng Địa Ngục** kết thúc 3-Biome Run | Chạm `[E]` vào Cổng Địa Ngục để vào `VictoryScreen` & nộp toàn bộ `Cells` vào Meta |
+
+### 20.2. Thiết kế 3 Pha & Pattern (Đọc được, Công bằng, Có Tương tác Đuốc)
+
+| Pha & Điều kiện | Pattern | Timing (`Wind-up` / `Active` / `Recovery`) | Sát thương & Hitbox `[CẦN XÁC MINH]` | Cách né & Tương tác Đuốc |
+|---|---|---|---|---|
+| **Pha 1 (`100% .. 71%` HP)**<br>*Kiếm Khí Hắc Ám* | **1A. Song Trảm Huyết Kiếm** (`DUAL_BLADE_COMBO`, tầm `<= 88 px`) | `W: 0.50 s` → `A1: 0.12 s` → `W2: 0.25 s` → `A2: 0.14 s` → `R: 0.55 s` | Nhát 1: `26 HP` (`72 × 34 px`); Nhát 2 (lướt `40 px`): `28 HP` (`84 × 34 px`) | Lăn né qua lưng ở nhát 1, nhảy lùi hoặc lăn tiếp nhát 2; xả combo lúc `R: 0.55 s` |
+| **Pha 1** | **1B. Phóng Lưỡi Liềm Hắc Ám** (`ECLIPSE_CRESCENT`, tầm `100–320 px`, CD `3.8 s`) | `W: 0.55 s` *(lưỡi kiếm lóe tím-đỏ)* → `A: 0.12 s` → `R: 0.45 s` | Bắn `1` sóng kiếm dọc (`20 × 44 px`, bay ngang `230 px/s`), gây `22 HP` | Nhảy lên bục 1-way `y = 192` hoặc lăn xuyên qua bằng `0.22 s` i-frames |
+| **Pha 1** | **1C. Lao Đâm Cận Chiến** (`ABYSSAL_LUNGE`, tầm `90–220 px`, CD `4.5 s`) | `W: 0.52 s` → `A: 0.40 s` → `R: 0.60 s` | Lao ngang sàn `280 px/s` (`30 × 44 px`), gây `24 HP` | Nhảy qua đầu Azrael và đánh xuống lưng trong `R: 0.60 s` |
+| **Chuyển Pha 1 → 2 (`<= 70%` HP)** | **Bão Tro Dập Lửa** | Bất tử `1.1 s` (`W: 0.60 s` → `A: 0.50 s`) | Sóng đẩy lùi bán kính `140 px` (`0 dmg` trên bục); **dập tắt 2 Đài Lửa đấu trường** | Lên bục tránh đẩy lùi, canh nhịp chạy ra rìa châm lại Đài Lửa |
+| **Pha 2 (`70% .. 36%` HP)**<br>*Ngục Hỏa Trỗi Dậy* | *(Giữ `1A`/`1B` với CD giảm `15%`)* + **2A. Giáng Trụ Hỏa Ngục** (`INFERNAL_PILLARS`, CD `5.0 s`) | `W: 0.65 s` → cảnh báo `0.60 s` → `A: 0.35 s` → `R: 0.50 s` | Hiện **`4` cột báo đỏ** cách đều nhau trên sàn → phụt cột lửa (`28 × 110 px`), gây `26 HP` | Đứng vào khoảng trống giữa các cột hoặc nhảy lên bục cao `y = 144` |
+| **Pha 2** | **2B. Hắc Tinh Đuổi Bắt** (`SHADOW_ORBS`, CD `6.0 s`) | `W: 0.60 s` → `A: 0.25 s` → `R: 0.45 s` | Tạo `3` cầu tối (`12 × 12 px`) bắn tuần tự về vị trí Player (`175 px/s`), `18 HP` + **hút `-6%` Đuốc** nếu trúng | Di chuyển vòng né, hoặc **chém vỡ cầu bằng đòn cận chiến khi Đuốc `50–100%`**! |
+| **Chuyển Pha 2 → 3 (`<= 35%` HP)** | **Nhật Thực Cổng Địa Ngục** | Bất tử `1.3 s` | Sóng xung kích toàn sàn (`0 dmg` trên bục cao `y = 144`); **dập tắt 2 Đài Lửa lần 2** | Nhảy lên bục cao, chuẩn bị cho pha quyết chiến cuối |
+| **Pha 3 (`35% .. 0%` HP)**<br>*Chúa Tể Nhật Thực* | **3A. Bổ Thiên Địa & Sóng Lửa Kép** (`APOCALYPSE_SLAM`, CD `4.8 s`) | `W: 0.65 s` *(bay lơ lửng giữa sân)* → `A: 0.20 s` → `R: 0.75 s` | Giáng xuống sàn (`64 × 44 px`, `32 HP`) + **2 sóng lửa** chạy 2 phía (`210 px/s`, `20 HP`, cao `16 px`) | Đứng trên bục 1-way né sóng lửa, sau đó đáp xuống xả combo trong `R: 0.75 s` |
+| **Pha 3** | **3B. Tia Quét Nhật Thực** (`ECLIPSE_BEAM`, CD `6.5 s`) | `W: 0.80 s` *(tia laser mảnh báo góc quét)* → `A: 0.55 s` → `R: 0.65 s` | Tia năng lượng quét góc `45°` ngang sàn (`24 HP`) | Nhảy lên bục cao né tia thấp hoặc đứng sát dưới bục né tia cao |
+| **Pha 3 (Cơ chế Phản Đòn Ánh Sáng)** | **3C. Phản Quang Choáng** *(khi Player giữ Đuốc `50–100%`)* | Kích hoạt ngay trong lúc Azrael đang `W: 0.80 s` của `3B` | Nếu Player đứng `<= 80 px` đánh đủ Poise (`3` điểm hoặc `1` nhát *Rìu* / *Đại Kiếm*): Azrael bị **Phản Quang Choáng `0.65 s`** | Ngắt ngay *Tia Quét Nhật Thực* và mở cửa sổ dồn sát thương kết liễu Boss |
+
+---
+
+## 21. Art Bible cho Art Pass (Pixelorama — Phong cách Dead Cells)
+
+> **Mục đích:** Bộ quy chuẩn thống nhất để `designer` vẽ lại bằng tay toàn bộ nhân vật chính, quái, Boss và tileset trong **Pixelorama**, thay thế sprite placeholder sinh tự động từ GĐ0–GĐ2. Nghiêm cấm lấy/sao chép trực tiếp sprite hoặc asset từ Dead Cells hay bất kỳ game nào khác.
+
+### 21.1. Nguyên tắc Nền tảng & Pixel Grid
+
+1. **Pixel Size 1:1 Native:** Vẽ ở độ phân giải gốc **`1×1` pixel** khớp viewport **`480×270`** (`stretch = viewport`, `aspect = keep`, filter **`Nearest`**). Không vẽ trộn 2 kích thước pixel (mixels), không xoay sprite góc lẻ bằng engine gây răng cưa vỡ hạt trên nhân vật chính/quái (chỉ VFX đạn/vệt chém dùng rotation có kiểm soát nếu cần).
+2. **Đọc Tức Thì Trên Nền Tối (Readability First):** Ở viewport `480×270`, nhân vật và quái chiếm tỷ lệ nhỏ trên màn hình — ưu tiên **silhouette rõ ràng, tương phản giá trị (value contrast) mạnh giữa tiền cảnh và hậu cảnh**, và dùng **điểm sáng nóng** cho các bộ phận dẫn mắt (mắt linh hồn, mũi vũ khí, khăn choàng, lồng đèn).
+3. **Diễn xuất 3 Nhịp Rõ Trọng Lượng:** Mọi đòn đánh phải tách bạch `Wind-up` (kéo sâu, nén dáng) → `Strike` (vươn hết biên độ + smear/flash `1` frame) → `Recovery` (hãm đà, thu vũ khí).
+
+### 21.2. Quy chuẩn Canvas, Tỉ lệ Nhân vật & Khớp Collider Godot
+
+- **Tỉ lệ Nhân vật Chính (trên canvas `48×48 px/frame`, baseline đế chân tại `y = 46`, pivot `(24, 46)`, `offset = Vector2(0, -23)`):**
+  - **Chiều cao dáng đứng (`idle`):** **`28 px`** (`y = 18 .. 46`, nằm gọn trong khoảng `26–30 px`, khớp chính xác với collider `CollisionShape2D` **`14 × 30 px`** và `PlayerHurtbox` **`14 × 34 px`** trong `godot/scenes/Player.tscn`).
+  - **Bề rộng thân đứng:** `12–14 px` (không tính phần khăn choàng bay ra sau hoặc mũi kiếm vươn phía trước).
+  - **Phân bổ giải phẫu gothic-heroic (kiểu mũ trùm / áo choàng Dead Cells):**
+    - **Đầu + Mũ trùm (`7–8 px`, ~`27%` chiều cao):** Mũ trùm nhọn rủ về sau, hốc tối dưới vành mũ làm nền cho **đôi mắt phát sáng `#2ee6c5`** (`2×1` hoặc `2×2 px`, chuyển sang `#ffc23d` lúc tung đòn).
+    - **Thân + Áo choàng + Khăn đỏ (`10–11 px`, ~`38%` chiều cao):** Vai rõ khối, áo choàng tối ôm thân, **khăn choàng đỏ rách (`#d92638`)** tách 2–3 dải bay ngược hướng di chuyển để nhấn mạnh vận tốc khi `run`, `jump_up`, `fall`, `dodge`.
+    - **Chân + Giày (`9–10 px`, ~`35%` chiều cao):** Hai chân tách biệt rõ ràng bằng sắc độ (chân sau tối hơn chân trước 1 nấc màu) để bước chạy `run` đọc mạch lạc từng sải chân.
+    - **Vùng đệm trong `48×48`:** Giữ `16–18 px` khoảng trống phía trên & phía trước bên trong frame `48×48` cho mũ tung lên khi nhảy, vung vũ khí khi `attack_windup`/`attack_strike`, và vệt áo choàng không bao giờ bị cắt mép frame.
+
+- **Bảng Quy chuẩn Canvas & Collider Toàn Game (Đồng bộ `.tscn` hiện có + GĐ3):**
+
+| Đối tượng | Canvas (`w×h` px) | Chiều cao dáng đứng | Collider / Hurtbox (`godot/scenes/`) | Baseline / Pivot |
+|---|---:|---:|---|---|
+| **Nhân vật chính (Player)** | `48×48` | `28 px` (`26–30 px`) | Body `14×30` · Hurtbox `14×34` | Đế chân `y = 46`, `offset = (0, -23)` |
+| **Quái đi bộ / bắn xa chuẩn** (*Tù Nhân*, *Phù Thủy*, *Bộ Xương Giáo*, *Hắc Kỵ Sĩ*, *Tế Tư*) | `48×48` | `26–32 px` | Body `14×30` · Hurtbox `18×32` | Đế chân `y = 46`, `offset = (0, -23)` |
+| **Quái bay nhỏ** (*Dơi Huyết Đêm*) | `32×32` | `16–20 px` *(sải cánh `26 px`)* | Body `r=8` · Hurtbox `r=12` | Tâm thân `(16, 16)`, `offset = (0, 0)` |
+| **Quái bay vừa** (*Hồn Ma Lồng Đèn*, *Ác Linh Hút Đuốc*) | `48×48` | `24–30 px` | Body `r=9..10` · Hurtbox `r=13..14` | Tâm thân `(24, 24)`, `offset = (0, 0)` |
+| **Quái nặng & Elite** (*Kẻ Đập Chuông*, *Cự Khối*, *Cai Ngục Vô Diện*, *Thẩm Phán Tro Tàn*, *Kẻ Gác Cổng*) | `64×64` | `36–48 px` | Heavy `18×34` / Elite `22×46` (`Hurtbox 28×48`) | Đế chân `y = 62`, `offset = (0, -31)` |
+| **Boss Lớn** (*Đại Cai Ngục Malakor*, *Vua Nguyền Azrael*) | `96×96` | `54–66 px` | Body `26×54` · Hurtbox `32×56` | Đế chân `y = 92`, `offset = (0, -46)` |
+
+### 21.3. Palette Thống nhất 3 Biome + Điểm Sáng Nóng (Master Color Ramp)
+
+#### A. Bảng Điểm Sáng Nóng Dùng Chung Toàn Game (Hot Accents — Luôn nổi trên mọi Biome)
+
+| Nhóm Accent | Highlight (Cực sáng) | Midtone (Màu chính) | Shadow (Tối ấm/lạnh) | Ứng dụng bắt buộc |
+|---|---|---|---|---|
+| **Lửa Đuốc Cam** | `#ffc23d` *(Lõi vàng)* | **`#ff7b29`** *(Lửa cam chuẩn)* | `#c9281f` *(Tàn đỏ)* | Đuốc trên tay Player, Đài Lửa, tia lửa `hit`, mắt Player khi `attack`, rìa sáng nóng |
+| **Máu Đỏ & Nguy hiểm** | `#ff5263` *(Lóe cảnh báo)* | **`#d92638`** *(Đỏ máu chuẩn)* | `#6e121b` *(Đỏ thẫm)* | Khăn choàng Player, mắt/telegraph đòn đánh quái, thanh HP, vệt máu |
+| **Phép Xanh Ngọc** | `#7efce3` *(Lõi phép)* | **`#2ee6c5`** *(Ngọc sáng chuẩn)* | `#1aa89e` / `#0e5c57` | Mắt linh hồn Player (`idle/run/dodge`), vệt lướt `dodge`, `Cells`, Rune mở cửa, đạn/lồng đèn hồn ma |
+| **Kim loại & Xương** | `#f2f6fa` *(Lóe thép)* | `#9ab0c4` *(Thép/Xương sáng)* | `#455678` / `#283145` | Lưỡi kiếm, giáo, khiên, xích sắt, khung xương |
+
+#### B. Bảng Tông Môi trường & Ánh sáng theo Từng Biome
+
+| Biome | Vai trò | Abyss / Void | Tường Sau (`Bg`) | Đá Tiền Cảnh (`Mid → Lit`) | Rim / Sương | `CanvasModulate` | God Ray |
+|---|---|---|---|---|---|---|---|
+| **Biome 1: Ngục Tối** *(Xanh lạnh)* | Nhà tù đá ẩm | `#070910` / `#0e121c` | `#161c2a` | `#222a3d` → `#2f3a52` *(rêu `#1f3d38`)* | `#455678` / `#6b84ad` | `#3a4663` | `#9cbcff` |
+| **Biome 2: Hầm Mộ Tro Tàn** *(Tím tro)* | Hầm mộ tro xương | `#0a0812` / `#110e1b` | `#181523` | `#292438` → `#39324d` | `#4c4363` / `#6d6385` | `#38314d` | `#b2a6ff` |
+| **Biome 3: Thánh Điện Lò Ngục** *(Đỏ đen hắc diện)* | Đền thờ hỏa ngục | `#0c0608` / `#14090d` | `#1a0d12` | `#2d141a` → `#451d24` *(sắt nung `#8c3b20`)* | `#632b31` / `#7a3b38` | `#422026` | `#ff9e66` |
+
+> **Quy tắc kiểm tra tương phản:** Khi ghép nhân vật/quái lên nền bất kỳ Biome nào ở `480×270`, độ chênh độ sáng (luminance) giữa **điểm nhấn nhân vật (`#2ee6c5`, `#ff7b29`, `#d92638`, `#9ab0c4`)** và tường gạch nền sau (`Bg`) phải đạt tối thiểu `2.5×`, tuyệt đối không dùng màu nền tường `Bg` làm màu thân chính của quái!
+
+### 21.4. Quy tắc Outline, Shading & Rim Light (Pixelorama)
+
+1. **Colored Dark Outline (CẤM đen kịt `#000000`):**
+   - Mọi viền ngoài silhouette `1 px` phải là màu tối có sắc độ (tinted dark):
+     - Nhân vật chính & Quái Biome 1: `#090c14` (xanh-đen lạnh).
+     - Quái Biome 2: `#120b1a` (tím-đen tro).
+     - Quái Biome 3 & Boss Azrael: `#17080c` (đỏ-đen than).
+   - **Selective Outline:** Ở phần đỉnh đầu, vai trên, sống mũi kiếm nơi ánh sáng chiếu vào, có thể hạ độ tối viền lên nấc trung tính (`#1b2234` hoặc `#283145`) để không làm bệt khối nhỏ `28 px`.
+2. **Cluster Shading (3–4 nấc rõ khối, không Pillow-shading):**
+   - Ánh sáng giả định từ **trên-trước (nghiêng `45°` theo hướng mặt)** kết hợp nguồn sáng phụ từ ngọn đuốc.
+   - Gộp pixel thành mảng (clusters) sạch sẽ; **cấm** viền sáng đều quanh cả 4 cạnh (pillow-shading) và **cấm** checkerboard dithering nhiễu trên sprite nhỏ `<= 48 px` (chỉ dùng dithering có chủ đích trên nền parallax `480×270` hoặc làn khói/sương).
+3. **Rim Light Nóng & Tách Lớp Áo Choàng:**
+   - Nhân vật chính & quái mang vũ khí cháy/lửa luôn có **rim light nóng `1 px` (`#ff7b29` / `#ffc23d`)** ở viền tay cầm đuốc, gờ mũ trùm hoặc cạnh lưỡi vũ khí khi gồng chiêu (`attack_windup`).
+   - Trên nền tối Biome 1–3, phần lưng áo choàng nhận **rim lạnh mỏng `1 px`** (`#455678` ở B1, `#6d6385` ở B2, `#632b31` ở B3) để lưng nhân vật không chìm vào tường nền.
+   - **Mắt & Accent đọc đòn:** Mắt nhân vật chính luôn nằm lớp trên cùng, không bị tóc/mũ che mất ở frame `idle`/`run`/`attack_windup`.
+
+### 21.5. Danh sách Animation Bắt buộc (12 State Chuẩn Art Pass)
+
+#### A. Bảng 12 Animation của Nhân vật Chính (`player_sheet_artpass.png` — `48×48`/frame, hướng mặc định `+X`)
+
+| Row | Tên Animation | Số Frame | FPS | Loop | Quy tắc Keyframe & Acting (Kiểu Dead Cells) |
+|---:|---|---:|---:|---|---|
+| **0** | `idle` | `4` (`0..3`) | `7 FPS` | `true` | Thở nhẹ `1 px` lên-xuống theo nhịp `0 - 1 - 1 - 0`, khăn đỏ `#d92638` phất nhẹ sau lưng, mắt `#2ee6c5` sáng ổn định, thế kiếm thủ thấp |
+| **1** | `run` | `6` (`0..5`) | `12 FPS` | `true` | Nghiêng người về trước `~15°`, `2` pha sải chân rộng (`f1`, `f4`) + `2` pha chéo chân (`f0`, `f3`) tách màu chân trước/sau, khăn đỏ & vạt áo choàng lượn sóng ngang liên tục |
+| **2** | `jump_anticipation` | `2` (`0..1`) | `18 FPS` | `false` | `f0`: chùng gối nén trọng tâm xuống `2–3 px`; `f1`: bung mũi chân rời đất *(tổng `~0.11 s`, phát tức thì frame 0 ngay khi nhấn `jump`)* |
+| **3** | `jump_up` | `2` (`0..1`) | `10 FPS` | `false` | `f0`: vươn người bay lên, gối trước co cao; `f1`: đỉnh vòng cung, áo choàng kéo xuôi xuống dưới |
+| **4** | `fall` | `2` (`0..1`) | `10 FPS` | `true` | Áo choàng & khăn đỏ phất ngược lên trên, chân duỗi nhẹ chuẩn bị chạm sàn |
+| **5** | `land` | `2` (`0..1`) | `16 FPS` | `false` | `f0`: nén gối thấp `2 px` khi chạm sàn kèm bụi chân; `f1`: đứng thẳng về thế `idle` *(có thể ngắt ngay bằng `run`/`attack`/`dodge`)* |
+| **6** | `dodge` | `4` (`0..3`) | `16 FPS` | `false` | `f0`: lao thấp chúi người; `f1–f2`: cuộn lướt sát đất + vệt mờ xanh ngọc `#2ee6c5`; `f3`: bật dậy thu thế |
+| **7** | `attack_windup` | `2` (`0..1`) | Theo weapon | `false` | `f0`: bắt đầu xoay vai; `f1`: kéo vũ khí ra sau đầu hết cỡ, người ngả nén lực, **mắt chuyển cam `#ffc23d`**, rim light nóng bật sáng |
+| **8** | `attack_strike` | `2` (`0..1`) | Theo weapon | `false` | `f0`: **smear frame** bung người lao tới chém vút; `f1`: duỗi hết tay theo đà chạm mục tiêu *(khớp pha `Active` & `hit-stop`)* |
+| **9** | `attack_recovery` | `2` (`0..1`) | Theo weapon | `false` | `f0`: hạ trọng tâm giữ thế kết đòn (`follow-through`); `f1`: thu vũ khí về thế thủ `idle` |
+| **10** | `hurt` | `2` (`0..1`) | `12 FPS` | `false` | `f0`: giật ngửa đầu/vai ra sau (`flash` sáng đỏ-trắng `1` frame đầu); `f1`: gượng người hồi phục |
+| **11** | `death` | `6` (`0..5`) | `10 FPS` | `false` | `f0–f1`: khuỵu gối buông vũ khí; `f2–f3`: ngã sấp/ngửa chạm sàn; `f4–f5`: thân xác tan dần thành tro & tia lửa đuốc tắt lịm |
+
+> **Ghi chú tích hợp Godot GĐ3:** Sheet `48×48` gồm `12` hàng × tối đa `6` cột (`288×576 px`). Trong code GĐ3 (`player.gd`), `PlayerStateMachine` đã có đủ 3 pha `windup` / `active` / `recovery` và sự kiện tiếp đất `is_on_floor()`, nên `gameplay` chỉ cần nối 12 animation từ `SpriteFrames` mới mà không thay đổi collider `14×30` hay timing `GameData`.
+
+#### B. Áp dụng 12 State cho Quái & Boss trong Art Pass
+
+- **Quái đi bộ / nặng / Elite / Boss** (*Tù Nhân*, *Phù Thủy*, *Bộ Xương Giáo*, *Kẻ Đập Chuông*, *Hắc Kỵ Sĩ*, *Tế Tư*, *Cự Khối*, và các Elite/Boss):
+  - Bắt buộc đủ: `idle` (`4f`), `run`/`walk` (`4–6f`), `attack_windup` (`2–3f` — **phải kéo vũ khí rõ ràng & lóe đỏ `#d92638` để người chơi đọc đòn**), `attack_strike` (`2–3f`), `attack_recovery` (`2f`), `hurt` (`2f`), `death` (`4–6f`).
+  - Các state bổ sung theo hành vi riêng: `dodge` / `retreat` (cho *Phù Thủy*, *Tế Tư*, *Thẩm Phán Tro Tàn* bước tro), `jump_up` + `fall` + `land` (cho *Kẻ Gác Cổng Hắc Diện* nhảy nện, *Vua Nguyền Azrael* pha 3), và `phase_roar` (`4f`, cho *Malakor* & *Azrael*).
+- **Quái bay** (*Dơi Huyết Đêm*, *Hồn Ma Lồng Đèn*, *Ác Linh Hút Đuốc*):
+  - Thay `run`/`jump_*`/`land` bằng `idle` (`hover` `4f` vỗ cánh/lơ lửng), `move` (`4f`), `dodge`/`phase_drift` (`2–3f` cho *Hồn Ma Lồng Đèn*), `attack_windup` (`2f` tụ lực/telegraph), `attack_strike` (`2f` bổ nhào/bắn), `attack_recovery` (`2f`), `hurt` (`2f`), `death` (`4f`).
+
+---
+
+## 22. Danh mục `[CẦN XÁC MINH]` cho GĐ3 & Ràng buộc Phạm vi
+
+### 22.1. Ràng buộc Phạm vi GĐ3
+- **Giữ đúng linh hồn `docs/BRIEF.md`:** 3 Biome hoàn chỉnh nối tiếp (*Ngục Tối* → *Hầm Mộ Tro Tàn* → *Thánh Điện Lò Ngục*), Đuốc là tài nguyên sinh tồn xuyên suốt, 1 hệ thống tiền tệ (`Cells`), Shop + Blueprint + 3 Mutation hiện có (chỉ mở rộng thêm nội dung GĐ3 khi có lệnh riêng của chủ dự án).
+- **100% Art tự vẽ tay / tự tạo:** Không lấy sprite, tileset hay âm thanh từ Dead Cells hoặc game thương mại khác.
+
+### 22.2. Các Mục `[CẦN XÁC MINH]` cần QA Playtest & Duyệt ở GĐ3
+1. **Tốc độ tắt đuốc mới (`1.8%/s` ≈ `55.6 s`):** QA đo lại full-clear Biome 1–3 với quy tắc bắt buộc Đài Lửa ở mọi `COMBAT` Biome 1 và tối đa 1 phòng thiếu Đài Lửa liên tiếp ở Biome 2–3.
+2. **Độ khó Biome 3 & Sàn Lưới Than (`14 HP`, chu kỳ `3.2 s`):** Kiểm tra xem mật độ quái Biome 3 (`105–135 HP`) và đòn hút Đuốc (`-8%` của *Ác Linh Hút Đuốc*) có công bằng với người chơi cầm vũ khí GĐ1–GĐ2 hay không.
+3. **Cân bằng Boss Cuối *Vua Nguyền Azrael* (`950 HP`, pha `70%` / `35%`):** Playtest cảm giác đọc đòn *Tia Quét Nhật Thực*, *Hắc Tinh Đuổi Bắt* (chém vỡ được khi Đuốc `>= 50%`), và cơ chế *Phản Quang Choáng* khi cả 2 Đài Lửa đấu trường cùng sáng.
+4. **Nghiệm thu Art Pass Pixelorama:** Kiểm tra toàn bộ sprite `48×48` / `64×64` / `96×96` sau khi vẽ tay khớp pivot `offset`, không bị cắt mép frame khi `attack_strike`, và giữ đúng độ tương phản trên cả 3 Biome ở `480×270 Nearest`.
+

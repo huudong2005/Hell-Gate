@@ -350,8 +350,10 @@ func _test_run_manager_gd2_progression_and_death_meta(logs: Array[String]) -> vo
 	_assert_eq(rm.active_mutations.size(), 2, "2 active mutations equipped", logs)
 
 	# Ember Heart slows torch drain by 30% (2.5 * 0.7 = 1.75/s -> 4s = 7.0 drain)
+	rm.torch_drain_override = 2.5
 	rm.step(4.0)
 	_assert_approx(rm.torch_fuel, 93.0, 0.01, "ember_heart slows torch drain to 1.75%/s", logs)
+	rm.torch_drain_override = -1.0
 
 	# 3. Death resets run state (loses run_cells, active_mutations, shop_purchases), keeps meta
 	rm.apply_damage(999)

@@ -1,0 +1,63 @@
+{
+  "image": "wick_leech_sheet.png",
+  "sheet_size": [
+    192,
+    288
+  ],
+  "frame_size": [
+    48,
+    48
+  ],
+  "pivot": [
+    24,
+    24
+  ],
+  "offset": [
+    0,
+    0
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "move": {
+      "row": 1,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": true
+    },
+    "attack_windup": {
+      "row": 2,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 12,
+      "loop": false
+    },
+    "attack_strike": {
+      "row": 3,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 14,
+      "loop": false
+    },
+    "hurt": {
+      "row": 4,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 8,
+      "loop": false
+    },
+    "death": {
+      "row": 5,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}

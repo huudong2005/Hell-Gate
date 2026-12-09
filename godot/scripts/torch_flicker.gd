@@ -19,6 +19,8 @@ const AMBIENT_OUT := Color(0.0784314, 0.0980392, 0.14902, 1.0) # #141926
 
 const BIOME2_AMBIENT_STRONG := Color(0.219608, 0.192157, 0.301961, 1.0) # #38314d
 const BIOME2_AMBIENT_OUT := Color(0.109804, 0.0705882, 0.0941176, 1.0) # #1c1218
+const BIOME3_AMBIENT_STRONG := Color(0.258824, 0.12549, 0.14902, 1.0) # #422026
+const BIOME3_AMBIENT_OUT := Color(0.109804, 0.0431373, 0.0627451, 1.0) # #1c0b10
 
 const LIGHT_COLOR_STRONG := Color(1.0, 0.588235, 0.258824, 1.0) # #ff9642
 const LIGHT_COLOR_DIM_LOW := Color(1.0, 0.45, 0.20, 1.0)
@@ -121,6 +123,11 @@ func _capture_scene_ambient() -> void:
 	elif scene_col.is_equal_approx(BIOME2_AMBIENT_STRONG):
 		ambient_strong = BIOME2_AMBIENT_STRONG
 		ambient_out = BIOME2_AMBIENT_OUT
+		ambient_dim_high = ambient_strong.lerp(ambient_out, 0.22)
+		ambient_dim_low = ambient_strong.lerp(ambient_out, 0.55)
+	elif scene_col.is_equal_approx(BIOME3_AMBIENT_STRONG):
+		ambient_strong = BIOME3_AMBIENT_STRONG
+		ambient_out = BIOME3_AMBIENT_OUT
 		ambient_dim_high = ambient_strong.lerp(ambient_out, 0.22)
 		ambient_dim_low = ambient_strong.lerp(ambient_out, 0.55)
 	else:

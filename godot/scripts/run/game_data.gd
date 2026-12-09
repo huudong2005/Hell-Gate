@@ -12,7 +12,7 @@ const PLAYER_HURT_KNOCKBACK_DURATION: float = 0.12
 const PLAYER_HURTBOX_SIZE: Vector2 = Vector2(14.0, 34.0)
 
 const TORCH_MAX_FUEL: float = 100.0
-const TORCH_DRAIN_PER_SEC: float = 2.5
+const TORCH_DRAIN_PER_SEC: float = 1.8
 const TORCH_STRONG_MIN: float = 50.0
 const TORCH_LOW_WARNING: float = 30.0
 
@@ -22,7 +22,7 @@ const BRAZIER_AURA_REFILL_PER_SEC: float = 25.0
 const BRAZIER_FIRST_LIGHT_HEAL: int = 20
 
 const WEAPON_COUNT: int = 4
-const MAX_BIOME: int = 2
+const MAX_BIOME: int = 3
 const BIOME_TRANSITION_HEAL_RATIO: float = 0.40
 const MAX_ACTIVE_MUTATIONS: int = 3
 
@@ -386,6 +386,7 @@ const COPY: Dictionary = {
 	# GĐ2 Copy (docs/GAME-DESIGN.md §11-§16 & docs/COPY-GD2.md)
 	"elite_biome2_defeated_title": "THẨM PHÁN TRO TÀN ĐÃ NGÃ XUỐNG",
 	"elite_biome2_defeated_body": "Phong ấn Cổng Thoát Ngục đã được giải trừ.",
+	"elite_biome2_exit_locked": "Cánh cổng vẫn bị phong ấn — hãy hạ Thẩm Phán Tro Tàn.",
 	"biome2_title": "HẦM MỘ TRO TÀN",
 	"biome2_subtitle": "THE ASHEN CATACOMBS",
 	"biome2_intro": "Hơi nóng âm ỉ bốc lên từ tầng hầm mộ cổ, nơi tro tàn kẻ bị nguyền chưa bao giờ nguội. Giữ vững ánh đuốc giữa bóng tối tầng sâu.",
@@ -407,6 +408,29 @@ const COPY: Dictionary = {
 	"settings_title": "CÀI ĐẶT",
 	"rune_door_locked": "Cổ tự phong ấn lối đi — cần Ấn Ký Lửa Ngục để mở.",
 	"secret_room_title": "PHÁT HIỆN PHÒNG BÍ MẬT",
+	# GĐ3 Copy (docs/GAME-DESIGN.md §18-§20 & docs/COPY-GD3.md)
+	"biome3_title": "THÁNH ĐIỆN LÒ NGỤC",
+	"biome3_subtitle": "THE INFERNAL SANCTUM",
+	"biome3_intro": "Nơi đây nằm sát vết nứt Cổng Địa Ngục, giữa gạch hắc diện ám muội và xiềng sắt nung đỏ. Bóng tối không chỉ ẩn mình—nó rình rập để rút cạn ngọn đuốc trên tay ngươi. Giữ vững ánh lửa cho đến tận ngai vàng cuối cùng.",
+	"biome3_intro_short": "Dưới đáy thánh điện hắc diện này, bóng tối rình rập rút cạn ngọn lửa cuối cùng của ngươi.",
+	"biome3_exit_prompt": "[E] Bước xuống Thánh Điện Lò Ngục",
+	"biome3_final_exit_prompt": "[E] Bước qua Cổng Địa Ngục",
+	"elite_biome3_defeated_title": "KẺ GÁC CỔNG HẮC DIỆN ĐÃ NGÃ XUỐNG",
+	"elite_biome3_defeated_body": "Phong ấn Điện Thờ Vua Nguyền Azrael đã được giải trừ.",
+	"elite_biome3_exit_locked": "Lối vào điện thờ vẫn bị phong ấn — hãy hạ Kẻ Gác Cổng Hắc Diện.",
+	"boss_azrael_title": "VUA NGUYỀN AZRAEL",
+	"boss_azrael_subtitle": "AZRAEL, SOVEREIGN OF THE HELL GATE",
+	"boss_azrael_intro": "Sau lớp tro đỏ là ngai vàng nứt vỡ trước Cổng Địa Ngục. Ngọn đuốc cuối cùng trên tay ngươi sắp đối diện Vua Nguyền Azrael.",
+	"boss_azrael_quote_intro": "Ánh lửa nhỏ nhoi... tới nộp mạng trước ngai tro sao?",
+	"boss_azrael_quote_phase2": "Lửa phàm vô dụng—bóng tối sẽ nuốt cạn đuốc của ngươi!",
+	"boss_azrael_quote_phase3": "Nhật thực đã buông! Quỳ xuống trước Cổng Địa Ngục!",
+	"boss_azrael_quote_death": "Ngọn đuốc ấy... đã thiêu đứt xiềng nguyền. Cổng Địa Ngục... mở cho ngươi.",
+	"boss_azrael_defeated_title": "VUA NGUYỀN AZRAEL ĐÃ BỊ HẠ GỤC",
+	"boss_azrael_defeated_body": "Cổng Địa Ngục đã rộng mở phía trước.",
+	"biome3_victory_title": "PHÁ TAN CỔNG ĐỊA NGỤC",
+	"biome3_victory_subtitle": "CURSE BROKEN — HELL GATE UNSEALED",
+	"biome3_victory_body": "Vua Nguyền Azrael đã gục ngã giữa tro tàn thánh điện. Ngọn đuốc bất tử soi bước ngươi vượt qua cả ba tầng địa ngục, chấm dứt vĩnh viễn lời nguyền.",
+	"biome3_victory_cta": "CHƠI LẠI",
 }
 
 const BIOMES: Dictionary = {
@@ -422,10 +446,17 @@ const BIOMES: Dictionary = {
 		"name_en": "The Ashen Catacombs",
 		"scene_path": "res://scenes/Biome2.tscn",
 	},
+	3: {
+		"id": 3,
+		"name_vi": "Thánh Điện Lò Ngục",
+		"name_en": "The Infernal Sanctum",
+		"scene_path": "res://scenes/Biome3.tscn",
+	},
 }
 
 const BOSS_ORDER: Array[String] = [
 	"malakor",
+	"azrael",
 ]
 
 const BOSSES: Dictionary = {
@@ -540,6 +571,128 @@ const BOSSES: Dictionary = {
 				"warning": 0.65,
 				"active": 0.25,
 				"recovery": 0.50,
+			},
+		},
+	},
+	"azrael": {
+		"id": "azrael",
+		"name_vi": "Vua Nguyền Azrael",
+		"name_en": "Azrael, Sovereign of the Hell Gate",
+		"role": "boss",
+		"role_vi": "Boss Cuối (Biome 3)",
+		"biome_id": 3,
+		"is_elite": true,
+		"is_boss": true,
+		"max_hp": 950,
+		"phases": 3,
+		"phase_thresholds": [0.70, 0.35],
+		"arena_width_px": 640.0,
+		"poise_threshold": 3,
+		"poise_stun_duration": 0.50,
+		"light_vuln_damage_mult": 1.15,
+		"two_braziers_bonus_mult": 1.10,
+		"dark_damage_mult": 1.20,
+		"dark_windup_mult": 0.85,
+		"cells_drop": 80,
+		"damage": 26,
+		"description_vi": "Chúa tể bị xiềng vĩnh viễn bên vết nứt Cổng Địa Ngục, điều khiển hắc hỏa và nhật thực để dập tắt mọi ánh sáng dám bước tới.",
+		"patterns": {
+			"dual_blade_combo": {
+				"phase_min": 1,
+				"damage_1": 26,
+				"damage_2": 28,
+				"range": 88.0,
+				"hitbox_1": Vector2(72.0, 34.0),
+				"hitbox_2": Vector2(84.0, 34.0),
+				"lunge_2_px": 40.0,
+				"windup_1": 0.50,
+				"active_1": 0.12,
+				"windup_2": 0.25,
+				"active_2": 0.14,
+				"recovery": 0.55,
+			},
+			"eclipse_crescent": {
+				"phase_min": 1,
+				"damage": 22,
+				"min_range": 100.0,
+				"max_range": 320.0,
+				"cooldown": 3.8,
+				"windup": 0.55,
+				"active": 0.12,
+				"recovery": 0.45,
+				"speed": 230.0,
+				"hitbox_size": Vector2(20.0, 44.0),
+			},
+			"abyssal_lunge": {
+				"phase_min": 1,
+				"damage": 24,
+				"min_range": 90.0,
+				"max_range": 220.0,
+				"cooldown": 4.5,
+				"windup": 0.52,
+				"active": 0.40,
+				"recovery": 0.60,
+				"speed": 280.0,
+				"hitbox_size": Vector2(30.0, 44.0),
+			},
+			"phase1_to_2_storm": {
+				"invuln_duration": 1.1,
+				"windup": 0.60,
+				"active": 0.50,
+				"push_radius": 140.0,
+				"damage": 0,
+				"extinguishes_braziers": true,
+			},
+			"infernal_pillars": {
+				"phase_min": 2,
+				"damage": 26,
+				"count": 4,
+				"hitbox_size": Vector2(28.0, 110.0),
+				"cooldown": 5.0,
+				"windup": 0.65,
+				"warning": 0.60,
+				"active": 0.35,
+				"recovery": 0.50,
+			},
+			"shadow_orbs": {
+				"phase_min": 2,
+				"damage": 18,
+				"torch_drain_on_hit": 6.0,
+				"count": 3,
+				"speed": 175.0,
+				"hitbox_size": Vector2(12.0, 12.0),
+				"breakable_in_strong_torch": true,
+				"cooldown": 6.0,
+				"windup": 0.60,
+				"active": 0.25,
+				"recovery": 0.45,
+			},
+			"phase2_to_3_eclipse": {
+				"invuln_duration": 1.3,
+				"extinguishes_braziers": true,
+			},
+			"apocalypse_slam": {
+				"phase_min": 3,
+				"damage": 32,
+				"hitbox_size": Vector2(64.0, 44.0),
+				"shockwave_damage": 20,
+				"shockwave_speed": 210.0,
+				"shockwave_height": 16.0,
+				"cooldown": 4.8,
+				"windup": 0.65,
+				"active": 0.20,
+				"recovery": 0.75,
+			},
+			"eclipse_beam": {
+				"phase_min": 3,
+				"damage": 24,
+				"sweep_angle_deg": 45.0,
+				"cooldown": 6.5,
+				"windup": 0.80,
+				"active": 0.55,
+				"recovery": 0.65,
+				"counter_stun_duration": 0.65,
+				"counter_range_px": 80.0,
 			},
 		},
 	},
@@ -662,6 +815,197 @@ const ENEMIES_BIOME2: Dictionary = {
 	},
 }
 
+const ENEMY_BIOME3_ORDER: Array[String] = [
+	"cinder_knight",
+	"wick_leech_imp",
+	"blood_sigil_acolyte",
+	"obsidian_goliath",
+	"obsidian_gatekeeper",
+]
+
+const ENEMIES_BIOME3: Dictionary = {
+	"cinder_knight": {
+		"id": "cinder_knight",
+		"name_vi": "Hắc Kỵ Sĩ Xiềng Lửa",
+		"name_en": "Cinder Knight",
+		"role": "shield_walker",
+		"role_vi": "Cận chiến có khiên",
+		"biome_id": 3,
+		"is_elite": false,
+		"description_vi": "Kỵ sĩ hắc diện giơ khiên sắt chắn đòn mặt trước; chỉ vỡ thế thủ dưới ánh đuốc sáng hoặc đòn nặng sau lưng.",
+		"max_hp": 105,
+		"patrol_speed": 46.0,
+		"chase_speed": 84.0,
+		"chase_speed_dark": 102.0,
+		"damage": 24,
+		"damage_dark": 30,
+		"bash_damage": 18,
+		"bash_damage_dark": 22,
+		"shield_damage_reduction": 0.40,
+		"detect_range": 180.0,
+		"detect_range_dark": 235.0,
+		"attack_range": 44.0,
+		"bash_range": 28.0,
+		"windup": 0.48,
+		"windup_lit": 0.58,
+		"active": 0.14,
+		"recovery": 0.52,
+		"hitbox_size": Vector2(44.0, 28.0),
+		"light_vuln_damage_mult": 1.25,
+	},
+	"wick_leech_imp": {
+		"id": "wick_leech_imp",
+		"name_vi": "Ác Linh Hút Đuốc",
+		"name_en": "Wick-Leech Imp",
+		"role": "flyer_leech",
+		"role_vi": "Quái bay hút lửa",
+		"biome_id": 3,
+		"is_elite": false,
+		"description_vi": "Sinh vật cánh tối lao vút từ trên cao để cào xé và rút bớt lửa đuốc, nhưng sẽ trả lại ánh sáng khi bị hạ trong vùng lửa.",
+		"max_hp": 54,
+		"fly_speed": 82.0,
+		"dive_speed": 230.0,
+		"dive_speed_dark": 275.0,
+		"damage": 16,
+		"damage_dark": 20,
+		"torch_drain_on_hit": 8.0,
+		"torch_restore_on_lit_kill": 10.0,
+		"torch_restore_radius": 112.0,
+		"detect_range": 210.0,
+		"detect_range_dark": 270.0,
+		"attack_range": 135.0,
+		"telegraph": 0.42,
+		"telegraph_lit": 0.52,
+		"dive_duration": 0.36,
+		"light_vuln_damage_mult": 1.30,
+		"light_dive_speed_mult": 0.85,
+	},
+	"blood_sigil_acolyte": {
+		"id": "blood_sigil_acolyte",
+		"name_vi": "Tế Tư Huyết Ấn",
+		"name_en": "Blood-Sigil Acolyte",
+		"role": "ranged_sigil",
+		"role_vi": "Bắn xa / Bẫy ấn",
+		"biome_id": 3,
+		"is_elite": false,
+		"description_vi": "Kẻ tế lễ phóng tia máu từ xa và khắc huyết ấn phát nổ ngay dưới chân kẻ xâm nhập.",
+		"max_hp": 64,
+		"move_speed": 44.0,
+		"projectile_speed": 165.0,
+		"projectile_range": 260.0,
+		"projectile_hitbox": Vector2(10.0, 10.0),
+		"damage": 22,
+		"damage_dark": 27,
+		"sigil_damage": 20,
+		"sigil_damage_dark": 25,
+		"sigil_radius": 28.0,
+		"sigil_radius_lit": 20.0,
+		"sigil_windup": 0.65,
+		"sigil_cooldown": 4.2,
+		"detect_range": 250.0,
+		"detect_range_dark": 310.0,
+		"attack_range": 230.0,
+		"retreat_trigger_range": 58.0,
+		"retreat_distance": 52.0,
+		"cast_windup": 0.65,
+		"cast_windup_lit": 0.78,
+		"shoot_cooldown": 1.50,
+		"light_vuln_damage_mult": 1.25,
+	},
+	"obsidian_goliath": {
+		"id": "obsidian_goliath",
+		"name_vi": "Cự Khối Tro Sắt",
+		"name_en": "Obsidian Goliath",
+		"role": "heavy_chain",
+		"role_vi": "Quái nặng / Kéo xích",
+		"biome_id": 3,
+		"is_elite": false,
+		"description_vi": "Khối giáp hắc diện nặng nề quăng xích sắt kéo con mồi vào tầm giáng tạ nghiền nát.",
+		"max_hp": 135,
+		"patrol_speed": 32.0,
+		"chase_speed": 50.0,
+		"chase_speed_dark": 60.0,
+		"damage": 30,
+		"damage_dark": 37,
+		"chain_damage": 20,
+		"chain_damage_dark": 25,
+		"chain_speed": 240.0,
+		"chain_pull_px": 48.0,
+		"chain_cooldown": 4.0,
+		"detect_range": 170.0,
+		"detect_range_dark": 220.0,
+		"attack_range": 52.0,
+		"chain_min_range": 64.0,
+		"chain_range": 115.0,
+		"windup": 0.70,
+		"windup_lit": 0.84,
+		"active": 0.18,
+		"recovery": 0.70,
+		"hitbox_size": Vector2(54.0, 38.0),
+		"poise_threshold": 2,
+		"poise_stun_duration": 0.35,
+		"light_vuln_damage_mult": 1.25,
+	},
+	"obsidian_gatekeeper": {
+		"id": "obsidian_gatekeeper",
+		"name_vi": "Kẻ Gác Cổng Hắc Diện",
+		"name_en": "Obsidian Gatekeeper",
+		"role": "elite",
+		"role_vi": "Elite Biome 3",
+		"biome_id": 3,
+		"is_elite": true,
+		"description_vi": "Hộ vệ cuối cùng trước Điện Thờ; tung tam liên trảm, nhảy nện hố lửa và quét xiềng hút sáng khi cuồng bạo.",
+		"max_hp": 480,
+		"move_speed": 62.0,
+		"frenzy_speed": 88.0,
+		"frenzy_hp_threshold": 0.45,
+		"damage": 24,
+		"cleave_damages": [24, 24, 30],
+		"leap_slam_damage": 28,
+		"leap_pillar_damage": 16,
+		"drain_sweep_damage": 24,
+		"drain_sweep_torch_drain": 10.0,
+		"attack_range": 64.0,
+		"leap_min_range": 80.0,
+		"leap_max_range": 150.0,
+		"leap_cooldown": 4.5,
+		"drain_sweep_cooldown": 5.5,
+		"arena_width_px": 544.0,
+		"poise_threshold": 3,
+		"light_vuln_damage_mult": 1.20,
+	},
+}
+
+const LORE_ORDER: Array[String] = [
+	"lore_b3_sanctum",
+	"lore_b3_grates",
+	"lore_b3_azrael",
+]
+
+const LORE_ENTRIES: Dictionary = {
+	"lore_b3_sanctum": {
+		"id": "lore_b3_sanctum",
+		"biome_id": 3,
+		"room_hint": "START",
+		"title_vi": "Bia Khắc Hắc Diện",
+		"body_vi": "Trước khi trở thành Vua Nguyền, Azrael từng là người canh giữ cánh cổng này. Hắn tự rèn xiềng sắt khóa linh hồn mình vào lò ngục, để không kẻ bị nguyền nào thoát ra.",
+	},
+	"lore_b3_grates": {
+		"id": "lore_b3_grates",
+		"biome_id": 3,
+		"room_hint": "RUNE_LOCK",
+		"title_vi": "Di Chúc Kẻ Thắp Lửa",
+		"body_vi": "Lưới than dưới sàn vẫn rực cháy qua hàng thế kỷ như hơi thở của địa ngục. Kẻ khôn ngoan biết dẫn bước xác tù qua ngọn lửa ấy thay vì bỏ mạng trên sắt nung.",
+	},
+	"lore_b3_azrael": {
+		"id": "lore_b3_azrael",
+		"biome_id": 3,
+		"room_hint": "SECRET",
+		"title_vi": "Ấn Ký Nhật Thực",
+		"body_vi": "Ánh sáng không thể giết chết một chúa tể bất tử, nhưng đủ sức làm rạn vỡ lớp giáp bóng đêm quanh hắn. Đừng bước vào điện thờ với ngọn đuốc đã tàn.",
+	},
+}
+
 const CELLS_DROPS: Dictionary = {
 	"biome1_regular": {"min": 2, "max": 4, "avg": 3},
 	"biome1_elite": {"min": 15, "max": 20, "avg": 18},
@@ -669,6 +1013,10 @@ const CELLS_DROPS: Dictionary = {
 	"biome2_regular": {"min": 4, "max": 7, "avg": 5},
 	"biome2_elite": {"min": 22, "max": 28, "avg": 25},
 	"secret_chest": {"min": 15, "max": 25, "avg": 20},
+	"biome3_regular": {"min": 6, "max": 12, "avg": 8},
+	"biome3_elite": {"min": 30, "max": 38, "avg": 34},
+	"biome3_boss": {"min": 80, "max": 80, "avg": 80},
+	"biome3_secret_chest": {"min": 25, "max": 35, "avg": 30},
 }
 
 const SHOP_ITEM_ORDER: Array[String] = [
@@ -688,7 +1036,7 @@ const SHOP_ITEMS: Dictionary = {
 		"cost": 20,
 		"limit_per_shop": 1,
 		"limit_per_run": -1,
-		"biomes": [1, 2],
+		"biomes": [1, 2, 3],
 		"heal_hp": 40,
 	},
 	"sacred_oil": {
@@ -699,7 +1047,7 @@ const SHOP_ITEMS: Dictionary = {
 		"cost": 25,
 		"limit_per_shop": 1,
 		"limit_per_run": 1,
-		"biomes": [1, 2],
+		"biomes": [1, 2, 3],
 		"refill_torch": true,
 		"torch_drain_mult": 0.75,
 	},
@@ -711,7 +1059,7 @@ const SHOP_ITEMS: Dictionary = {
 		"cost": 30,
 		"limit_per_shop": 1,
 		"limit_per_run": 1,
-		"biomes": [1, 2],
+		"biomes": [1, 2, 3],
 		"max_hp_bonus": 25,
 		"heal_hp": 25,
 	},
@@ -723,18 +1071,18 @@ const SHOP_ITEMS: Dictionary = {
 		"cost": 35,
 		"limit_per_shop": 1,
 		"limit_per_run": 2,
-		"biomes": [1, 2],
+		"biomes": [1, 2, 3],
 		"damage_bonus_pct": 0.15,
 	},
 	"elixir_of_ember": {
 		"id": "elixir_of_ember",
 		"name_vi": "Bình Máu Đầy",
 		"name_en": "Elixir of Ember",
-		"description_vi": "Hồi đầy 100% HP (chỉ bán ở Shop Biome 2).",
+		"description_vi": "Hồi đầy 100% HP (bán ở Shop Biome 2 & 3).",
 		"cost": 40,
 		"limit_per_shop": 1,
 		"limit_per_run": 1,
-		"biomes": [2],
+		"biomes": [2, 3],
 		"full_heal": true,
 	},
 }
@@ -875,6 +1223,8 @@ static func get_enemy(enemy_id: String) -> Dictionary:
 		return (ENEMIES[enemy_id] as Dictionary).duplicate(true)
 	if ENEMIES_BIOME2.has(enemy_id):
 		return (ENEMIES_BIOME2[enemy_id] as Dictionary).duplicate(true)
+	if ENEMIES_BIOME3.has(enemy_id):
+		return (ENEMIES_BIOME3[enemy_id] as Dictionary).duplicate(true)
 	if BOSSES.has(enemy_id):
 		return (BOSSES[enemy_id] as Dictionary).duplicate(true)
 	return {}
@@ -896,10 +1246,38 @@ static func get_biome2_enemies() -> Array[Dictionary]:
 	return out
 
 
+static func get_biome3_enemies() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for enemy_id in ENEMY_BIOME3_ORDER:
+		if ENEMIES_BIOME3.has(enemy_id):
+			out.append((ENEMIES_BIOME3[enemy_id] as Dictionary).duplicate(true))
+	return out
+
+
 static func get_enemies_for_biome(biome_id: int) -> Array[Dictionary]:
 	if biome_id == 2:
 		return get_biome2_enemies()
+	if biome_id == 3:
+		return get_biome3_enemies()
 	return get_all_enemies()
+
+
+static func get_torch_drain_per_sec(_biome_id: int = 1) -> float:
+	return TORCH_DRAIN_PER_SEC
+
+
+static func get_lore_entry(lore_id: String) -> Dictionary:
+	if not LORE_ENTRIES.has(lore_id):
+		return {}
+	return (LORE_ENTRIES[lore_id] as Dictionary).duplicate(true)
+
+
+static func get_all_lore_entries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for lore_id in LORE_ORDER:
+		if LORE_ENTRIES.has(lore_id):
+			out.append((LORE_ENTRIES[lore_id] as Dictionary).duplicate(true))
+	return out
 
 
 static func get_boss(boss_id: String = "malakor") -> Dictionary:
@@ -985,12 +1363,18 @@ static func get_cells_drop_range(source_key: String) -> Dictionary:
 
 
 static func get_cells_drop_for_enemy(enemy_id: String, biome_id: int = 1) -> Dictionary:
+	if enemy_id == "azrael":
+		return get_cells_drop_range("biome3_boss")
 	if enemy_id == "malakor" or BOSSES.has(enemy_id):
 		return get_cells_drop_range("biome1_boss")
+	if enemy_id == "obsidian_gatekeeper":
+		return get_cells_drop_range("biome3_elite")
 	if enemy_id == "faceless_warden":
 		return get_cells_drop_range("biome1_elite")
 	if enemy_id == "ashen_inquisitor":
 		return get_cells_drop_range("biome2_elite")
+	if ENEMIES_BIOME3.has(enemy_id) or biome_id == 3:
+		return get_cells_drop_range("biome3_regular")
 	if ENEMIES_BIOME2.has(enemy_id) or biome_id == 2:
 		return get_cells_drop_range("biome2_regular")
 	return get_cells_drop_range("biome1_regular")

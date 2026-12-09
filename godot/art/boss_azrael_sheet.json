@@ -1,0 +1,98 @@
+{
+  "image": "boss_azrael_sheet.png",
+  "sheet_size": [
+    576,
+    1056
+  ],
+  "frame_size": [
+    96,
+    96
+  ],
+  "pivot": [
+    48,
+    92
+  ],
+  "offset": [
+    0,
+    -44
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "row": 1,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "dual_blade_combo": {
+      "row": 2,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "eclipse_crescent": {
+      "row": 3,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": false
+    },
+    "abyssal_lunge": {
+      "row": 4,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": false
+    },
+    "infernal_pillars": {
+      "row": 5,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "apocalypse_slam": {
+      "row": 6,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "eclipse_beam": {
+      "row": 7,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "phase_roar": {
+      "row": 8,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": false
+    },
+    "hurt": {
+      "row": 9,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 6,
+      "loop": false
+    },
+    "death": {
+      "row": 10,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}

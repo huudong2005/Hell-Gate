@@ -8,6 +8,7 @@ extends Node2D
 
 const _MapGenerator := preload("res://scripts/map/map_generator.gd")
 const _BiomeLevelBuilder := preload("res://scripts/map/biome_level_builder.gd")
+const _DebugBiomeBridge := preload("res://scripts/debug/debug_biome_bridge.gd")
 
 const PRISON_TILESET_PATH := "res://art/prison_tileset.png"
 const PRISON_PROPS_PATH := "res://art/prison_props.png"
@@ -53,10 +54,12 @@ func _ready() -> void:
 		_build_procedural_level(rm)
 		_configure_player_camera_and_torch(false)
 		_connect_run_manager()
+		_connect_debug_manager()
 		_set_arena_gates_state(false, false)
 		var ag := get_node_or_null("ArenaGates") as Node2D
 		if ag != null:
 			ag.visible = false
+		_play_biome_music()
 		return
 
 	_build_level()
@@ -66,8 +69,18 @@ func _ready() -> void:
 	_ensure_run_started_if_direct()
 	_configure_player_camera_and_torch()
 	_connect_run_manager()
+	_connect_debug_manager()
 	_spawn_gameplay_entities()
 	_set_arena_gates_state(false, true)
+	_play_biome_music()
+
+
+func _play_biome_music() -> void:
+	if Engine.is_editor_hint() or not is_inside_tree():
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_biome_music"):
+		am.call("play_biome_music", 1)
 
 
 func _build_procedural_level(rm: Node) -> void:
@@ -97,6 +110,7 @@ func _exit_tree() -> void:
 	if Engine.is_editor_hint():
 		return
 	_disconnect_run_manager()
+	_disconnect_debug_manager()
 
 
 func _process(_delta: float) -> void:
@@ -664,3 +678,31 @@ func _get_torch_percent() -> float:
 func _is_elite_defeated() -> bool:
 	var rm := _get_run_manager()
 	return rm != null and bool(rm.get("elite_defeated"))
+
+
+func _connect_debug_manager() -> void:
+	var dm := get_node_or_null("/root/DebugManager") if is_inside_tree() else null
+	if dm == null:
+		return
+	if dm.has_signal("warp_room_requested") and not dm.is_connected("warp_room_requested", _on_debug_warp_room):
+		dm.connect("warp_room_requested", _on_debug_warp_room)
+	if dm.has_signal("clear_room_requested") and not dm.is_connected("clear_room_requested", _on_debug_clear_room):
+		dm.connect("clear_room_requested", _on_debug_clear_room)
+
+
+func _disconnect_debug_manager() -> void:
+	var dm := get_node_or_null("/root/DebugManager") if is_inside_tree() else null
+	if dm == null:
+		return
+	if dm.has_signal("warp_room_requested") and dm.is_connected("warp_room_requested", _on_debug_warp_room):
+		dm.disconnect("warp_room_requested", _on_debug_warp_room)
+	if dm.has_signal("clear_room_requested") and dm.is_connected("clear_room_requested", _on_debug_clear_room):
+		dm.disconnect("clear_room_requested", _on_debug_clear_room)
+
+
+func _on_debug_warp_room(room_type: String, target_pos: Vector2, room_info: Dictionary) -> void:
+	_DebugBiomeBridge.handle_warp_room(self, player, hud, _generated_layout, room_type, target_pos, room_info, LEVEL_COLS)
+
+
+func _on_debug_clear_room() -> void:
+	_DebugBiomeBridge.handle_clear_room(self, player, _generated_layout)

@@ -4,6 +4,8 @@ extends Node
 ## Locks COMBAT_LOCK doors when Player enters an active combat/boss/elite room,
 ## and unlocks them when all enemies assigned to that room_id have died.
 
+const _GameData := preload("res://scripts/run/game_data.gd")
+
 signal room_cleared(room_id: String)
 
 var _rooms_by_id: Dictionary = {} # room_id -> room dict
@@ -86,12 +88,19 @@ func _lock_room(room_id: String) -> void:
 				continue
 			var enemy_node := enemy as Node
 			var eid := str(enemy_node.get("enemy_id")) if enemy_node.get("enemy_id") != null else ""
-			var is_boss: bool = (room_id == "room_boss") or (enemy_node.get("is_boss") == true) or (eid == "malakor") or enemy_node.is_in_group("bosses")
+			var is_boss: bool = (room_id == "room_boss") or (enemy_node.get("is_boss") == true) or (eid == "malakor") or (eid == "azrael") or enemy_node.is_in_group("bosses")
 			if is_boss:
-				var mx := int(enemy_node.get("max_hp")) if enemy_node.get("max_hp") != null else 650
+				var boss_spec := _GameData.get_boss(eid if not eid.is_empty() else "malakor")
+				var boss_title := str(boss_spec.get("name_vi", "ĐẠI CAI NGỤC MALAKOR")).to_upper()
+				var mx := int(enemy_node.get("max_hp")) if enemy_node.get("max_hp") != null else int(boss_spec.get("max_hp", 650))
 				var cur := int(enemy_node.get("hp")) if enemy_node.get("hp") != null else mx
 				if _hud.has_method("set_boss_engaged"):
-					_hud.call("set_boss_engaged", true, "ĐẠI CAI NGỤC MALAKOR", cur, mx, 1)
+					_hud.call("set_boss_engaged", true, boss_title, cur, mx, 1)
+				if eid == "azrael" and _hud.has_method("set_boss_phase"):
+					_hud.call("set_boss_phase", 1, _GameData.get_copy("boss_azrael_quote_intro", ""))
+				var am := get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+				if am != null and am.has_method("play_music"):
+					am.call("play_music", "boss")
 				break
 			elif enemy_node.get("is_elite") == true:
 				var mx := int(enemy_node.get("max_hp")) if enemy_node.get("max_hp") != null else 260
@@ -103,7 +112,11 @@ func _lock_room(room_id: String) -> void:
 func _engage_elite_hud(enemy_id: String, cur: int, mx: int) -> void:
 	if _hud == null or not is_instance_valid(_hud) or not _hud.has_method("set_elite_engaged"):
 		return
-	var elite_name := "THẨM PHÁN TRO TÀN" if enemy_id == "ashen_inquisitor" else "CAI NGỤC VÔ DIỆN"
+	var elite_name := "CAI NGỤC VÔ DIỆN"
+	if enemy_id == "ashen_inquisitor":
+		elite_name = "THẨM PHÁN TRO TÀN"
+	elif enemy_id == "obsidian_gatekeeper":
+		elite_name = "KẺ GÁC CỔNG HẮC DIỆN"
 	if _get_method_arg_count(_hud, "set_elite_engaged") >= 4:
 		_hud.call("set_elite_engaged", true, cur, mx, elite_name)
 	else:
@@ -138,10 +151,14 @@ func _on_room_enemy_died(room_id: String, enemy_node: Node) -> void:
 				door.call("unlock")
 		if _hud != null and is_instance_valid(_hud):
 			var eid := str(enemy_node.get("enemy_id")) if is_instance_valid(enemy_node) and enemy_node.get("enemy_id") != null else ""
-			var was_boss: bool = (room_id == "room_boss") or (is_instance_valid(enemy_node) and ((enemy_node.get("is_boss") == true) or eid == "malakor" or enemy_node.is_in_group("bosses")))
+			var was_boss: bool = (room_id == "room_boss") or (is_instance_valid(enemy_node) and ((enemy_node.get("is_boss") == true) or eid == "malakor" or eid == "azrael" or enemy_node.is_in_group("bosses")))
 			if was_boss:
 				if _hud.has_method("set_boss_engaged"):
 					_hud.call("set_boss_engaged", false)
+				var am := get_node_or_null("/root/AudioManager") if is_inside_tree() else null
+				if am != null and am.has_method("play_biome_music"):
+					var b_id := int(RunManager.get("current_biome")) if RunManager.get("current_biome") != null else 1
+					am.call("play_biome_music", b_id)
 			elif room_id == "room_elite" or (is_instance_valid(enemy_node) and (enemy_node.get("is_elite") == true)):
 				if _hud.has_method("set_elite_engaged"):
 					_hud.call("set_elite_engaged", false)

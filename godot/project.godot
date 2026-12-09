@@ -20,6 +20,8 @@ config/icon="res://icon.svg"
 GameData="*res://scripts/run/game_data.gd"
 SaveManager="*res://scripts/save/save_manager.gd"
 RunManager="*res://scripts/run/run_manager.gd"
+DebugManager="*res://scripts/debug/debug_manager.gd"
+AudioManager="*res://scripts/audio/audio_manager.gd"
 
 [display]
 

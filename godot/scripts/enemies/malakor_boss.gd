@@ -10,6 +10,7 @@ const _WardenShockwaveScene := preload("res://scenes/enemies/WardenShockwave.tsc
 const _EmberTrailScene := preload("res://scenes/enemies/EmberTrail.tscn")
 const _PixelfxBurstScene := preload("res://scenes/combat/PixelfxBurst.tscn")
 const BOSS_SHEET_PATH := "res://art/boss_malakor_sheet.png"
+const BOSS_SHEET_JSON_PATH := "res://art/boss_malakor_sheet.json"
 const FX_HEAVY_CLEAVE_JSON := "res://fx/heavy-cleave.json"
 const FX_GROUND_SLAM_JSON := "res://fx/ground-slam.json"
 const FX_FIRE_RING_JSON := "res://fx/fire-ring.json"
@@ -53,6 +54,10 @@ func _on_enemy_ready() -> void:
 
 func _setup_animations() -> void:
 	if sprite == null:
+		return
+	if _load_frames_from_json(sprite, BOSS_SHEET_JSON_PATH):
+		sprite.scale = Vector2.ONE
+		sprite.play("idle")
 		return
 	var frames := _build_sheet_frames(BOSS_SHEET_PATH, Vector2i(96, 96), [
 		{"name": "idle", "row": 0, "cols": 4, "fps": 6.0, "loop": true},
@@ -131,11 +136,14 @@ func _handle_machine_events(res: _BossMachine.StepResult, delta: float) -> void:
 			"boss_activated":
 				activated.emit()
 				boss_hp_changed.emit(hp, max_hp, res.next_phase)
+				_play_boss_music()
+				_play_boss_sfx("boss_roar")
 			"phase_changed":
 				_current_phase = res.next_phase
 				boss_phase_changed.emit(_current_phase, 3)
 				boss_hp_changed.emit(hp, max_hp, _current_phase)
 				_spawn_pixelfx_burst(FX_FIRE_RING_JSON, 1, 1.0)
+				_play_boss_sfx("boss_roar")
 				if frenzy_particles != null:
 					frenzy_particles.emitting = (_current_phase >= 2)
 				if aura_light != null:
@@ -151,11 +159,13 @@ func _handle_machine_events(res: _BossMachine.StepResult, delta: float) -> void:
 			"attack_active":
 				_hit_player_this_stage = false
 				_trail_spawn_accum = 0.0
+				_play_boss_sfx("boss_attack")
 				if res.active_pattern == _BossMachine.Pattern.CHAIN_SWEEP or (res.active_pattern == _BossMachine.Pattern.DOUBLE_WAVE and _machine_state.double_wave_stage == 0):
 					_spawn_pixelfx_burst(FX_HEAVY_CLEAVE_JSON, facing, 0.85)
 			"spawn_shockwaves":
 				_spawn_pixelfx_burst(FX_GROUND_SLAM_JSON, facing, 0.85)
 				_spawn_boss_shockwaves(res.next_phase)
+				_play_boss_sfx("boss_slam")
 			"spawn_ember_trail":
 				_trail_spawn_accum += delta
 				if _trail_spawn_accum >= 0.15:
@@ -263,7 +273,7 @@ func _spawn_ember_trail() -> void:
 func take_hit(hit_info: Dictionary) -> Dictionary:
 	if is_dead:
 		return {"hit": false, "damage": 0, "killed": false}
-	if _machine_state.is_invulnerable:
+	if _machine_state.is_invulnerable and not bool(hit_info.get("ignore_invuln", false)):
 		_spawn_sparks("dust", 0.0)
 		return {"hit": false, "damage": 0, "killed": false}
 
@@ -277,6 +287,7 @@ func _on_hit_received(hit_info: Dictionary, _final_dmg: int, _ctx: Dictionary) -
 		_machine_state.is_active = true
 		activated.emit()
 		boss_hp_changed.emit(hp, max_hp, _machine_state.phase)
+		_play_boss_music()
 	var poise_dmg := int(hit_info.get("poise_damage", 0))
 	if poise_dmg > 0:
 		_BossMachine.apply_poise_hit(_machine_state, poise_dmg)
@@ -285,8 +296,35 @@ func _on_hit_received(hit_info: Dictionary, _final_dmg: int, _ctx: Dictionary) -
 func _die(kb_dir: float) -> void:
 	if is_dead:
 		return
+	_play_boss_sfx("boss_defeat")
+	_restore_biome_music()
 	boss_defeated.emit(enemy_id)
 	super._die(kb_dir)
+
+
+func _play_boss_sfx(sfx_id: String) -> void:
+	if not is_inside_tree():
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", sfx_id)
+
+
+func _play_boss_music() -> void:
+	if not is_inside_tree():
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_music"):
+		am.call("play_music", "boss")
+
+
+func _restore_biome_music() -> void:
+	if not is_inside_tree():
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_biome_music"):
+		var b_id := int(RunManager.get("current_biome")) if RunManager.get("current_biome") != null else 1
+		am.call("play_biome_music", b_id)
 
 
 func _update_visual_state(res: _BossMachine.StepResult) -> void:

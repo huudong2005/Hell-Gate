@@ -6,6 +6,7 @@ extends CharacterBody2D
 ## floating DamageNumbers, sparks, and kill registration.
 
 const _GameData := preload("res://scripts/run/game_data.gd")
+const _SpriteSheetLoader := preload("res://scripts/art/sprite_sheet_loader.gd")
 const _DamageNumberScene := preload("res://scenes/combat/DamageNumber.tscn")
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
 const _CellPickupScene := preload("res://scenes/items/CellPickup.tscn")
@@ -240,6 +241,10 @@ func _die(kb_dir: float) -> void:
 	if is_dead:
 		return
 	is_dead = true
+	if not is_in_group("bosses") and is_inside_tree():
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_sfx"):
+			am.call("play_sfx", "enemy_die")
 	_spawn_sparks("death", kb_dir)
 	_spawn_cell_drops()
 	RunManager.register_enemy_killed(enemy_id, is_elite)
@@ -296,6 +301,13 @@ func _spawn_sparks(preset: String, dir_x: float) -> void:
 	root.add_child(fx)
 	if fx.has_method("burst"):
 		fx.call("burst", preset, dir_x)
+
+
+func _load_frames_from_json(sprite_node: AnimatedSprite2D, json_path: String) -> bool:
+	if sprite_node == null:
+		return false
+	var res := _SpriteSheetLoader.apply_to_animated_sprite(sprite_node, json_path)
+	return bool(res.get("ok", false))
 
 
 func _build_sheet_frames(tex_path: String, cell_size: Vector2i, anim_defs: Array) -> SpriteFrames:

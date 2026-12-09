@@ -4,12 +4,16 @@ extends Node2D
 ## Entering or pressing [E] when unlocked triggers RunManager.reach_exit_gate().
 
 const _GameData := preload("res://scripts/run/game_data.gd")
+const _SpriteSheetLoader := preload("res://scripts/art/sprite_sheet_loader.gd")
 const PORTAL_SHEET_PATH := "res://art/hell_gate_portal_sheet.png"
+const FINAL_GATE_JSON_PATH := "res://art/hell_gate_final_sheet.json"
 
 @export var interact_radius: float = 44.0
 @export var trigger_on_touch_when_open: bool = true
 @export var gate_mode: String = "AUTO"
 @export var next_biome_scene: String = ""
+@export var use_final_gate_art: bool = false
+@export var requires_boss_defeated: bool = false
 
 @onready var gate_sprite: AnimatedSprite2D = $GateSprite
 @onready var portal_light: PointLight2D = $PortalLight
@@ -25,7 +29,7 @@ var _is_transitioning: bool = false
 func _ready() -> void:
 	add_to_group("exit_gates")
 	_setup_animations()
-	_sync_gate_state(RunManager.elite_defeated or RunManager.boss_defeated)
+	_sync_gate_state(_is_gate_unlocked_in_run())
 
 	if not RunManager.elite_defeated_changed.is_connected(_on_elite_defeated_changed):
 		RunManager.elite_defeated_changed.connect(_on_elite_defeated_changed)
@@ -37,13 +41,23 @@ func _ready() -> void:
 		touch_area.body_entered.connect(_on_touch_area_body_entered)
 
 
-func _on_boss_defeated_changed(defeated: bool) -> void:
-	_sync_gate_state(defeated or RunManager.elite_defeated)
+func _is_gate_unlocked_in_run() -> bool:
+	if requires_boss_defeated:
+		return bool(RunManager.boss_defeated)
+	return bool(RunManager.elite_defeated or RunManager.boss_defeated)
+
+
+func _on_boss_defeated_changed(_defeated: bool) -> void:
+	_sync_gate_state(_is_gate_unlocked_in_run())
 
 
 func _setup_animations() -> void:
 	if gate_sprite == null:
 		return
+	if use_final_gate_art:
+		var loaded := _SpriteSheetLoader.apply_to_animated_sprite(gate_sprite, FINAL_GATE_JSON_PATH)
+		if bool(loaded.get("ok", false)):
+			return
 	var tex := load(PORTAL_SHEET_PATH) as Texture2D
 	if tex == null:
 		return
@@ -74,13 +88,13 @@ func _setup_animations() -> void:
 	gate_sprite.offset = Vector2(0, -30)
 
 
-func _on_elite_defeated_changed(defeated: bool) -> void:
-	_sync_gate_state(defeated)
+func _on_elite_defeated_changed(_defeated: bool) -> void:
+	_sync_gate_state(_is_gate_unlocked_in_run())
 
 
 func _on_run_state_changed(new_state: int, _prev_state: int) -> void:
 	if new_state == RunManager.RunState.PLAYING:
-		_sync_gate_state(RunManager.elite_defeated)
+		_sync_gate_state(_is_gate_unlocked_in_run())
 
 
 func _sync_gate_state(unlocked: bool) -> void:
@@ -93,7 +107,12 @@ func _sync_gate_state(unlocked: bool) -> void:
 	if prompt_label != null:
 		if _is_open:
 			if gate_mode == "NEXT_BIOME":
-				prompt_label.text = _GameData.get_copy("biome2_exit_prompt", "[E] Bước xuống Hầm Mộ Tro Tàn")
+				if next_biome_scene.contains("Biome3"):
+					prompt_label.text = _GameData.get_copy("biome3_exit_prompt", "[E] Bước xuống Thánh Điện Lò Ngục")
+				else:
+					prompt_label.text = _GameData.get_copy("biome2_exit_prompt", "[E] Bước xuống Hầm Mộ Tro Tàn")
+			elif use_final_gate_art:
+				prompt_label.text = _GameData.get_copy("biome3_final_exit_prompt", "[E] Bước qua Cổng Địa Ngục")
 			else:
 				prompt_label.text = _GameData.get_copy("exit_prompt", "[E] Bước qua Cổng Thoát Ngục")
 		else:
@@ -117,8 +136,22 @@ func _process(_delta: float) -> void:
 		prompt_panel.visible = _player_near and RunManager.run_state == RunManager.RunState.PLAYING
 
 
+func _locked_message() -> String:
+	match int(RunManager.current_biome):
+		3:
+			if not bool(RunManager.elite_defeated):
+				return _GameData.get_copy("elite_biome3_exit_locked", "Lối vào điện thờ vẫn bị phong ấn — hãy hạ Kẻ Gác Cổng Hắc Diện.")
+			return _GameData.get_copy("boss_azrael_exit_locked", "Cổng Địa Ngục vẫn bị phong ấn — hãy hạ Vua Nguyền Azrael.")
+		2:
+			return _GameData.get_copy("elite_biome2_exit_locked", "Cổng Thoát Ngục vẫn bị phong ấn — hãy hạ Thẩm Phán Tro Tàn.")
+	return _GameData.get_copy("exit_locked")
+
+
 func _trigger_exit() -> void:
 	if _is_transitioning:
+		return
+	if requires_boss_defeated and not bool(RunManager.boss_defeated):
+		RunManager.banner_requested.emit(_locked_message(), "", 2.0, "warning")
 		return
 
 	var is_next_biome := (gate_mode == "NEXT_BIOME" and not next_biome_scene.is_empty())

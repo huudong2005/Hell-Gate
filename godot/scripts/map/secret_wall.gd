@@ -9,6 +9,7 @@ signal broken(wall_id: String)
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
 const TILESET_TEX := "res://art/prison_tileset.png"
 const CATACOMBS_TILESET_TEX := "res://art/catacombs_tileset.png"
+const INFERNAL_TILESET_TEX := "res://art/infernal_tileset.png"
 const SECRET_WALL_TEX := "res://art/secret_wall_crack.png"
 
 @export var wall_id: String = "secret_wall_1"
@@ -55,8 +56,12 @@ func _build_visuals() -> void:
 
 	var tileset_path := TILESET_TEX
 	var rm := get_node_or_null("/root/RunManager") if is_inside_tree() else null
-	if rm != null and int(rm.get("current_biome")) == 2:
-		tileset_path = CATACOMBS_TILESET_TEX
+	if rm != null:
+		var bid := int(rm.get("current_biome"))
+		if bid == 2:
+			tileset_path = CATACOMBS_TILESET_TEX
+		elif bid == 3:
+			tileset_path = INFERNAL_TILESET_TEX
 	var tex := load(tileset_path) as Texture2D
 	var crack_tex := load(SECRET_WALL_TEX) as Texture2D
 	if blocks_holder != null:

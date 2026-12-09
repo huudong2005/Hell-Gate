@@ -1,0 +1,77 @@
+{
+  "image": "obsidian_gatekeeper_sheet.png",
+  "sheet_size": [
+    384,
+    512
+  ],
+  "frame_size": [
+    64,
+    64
+  ],
+  "pivot": [
+    32,
+    62
+  ],
+  "offset": [
+    0,
+    -30
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "move": {
+      "row": 1,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "triple_cleave": {
+      "row": 2,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "leap_slam": {
+      "row": 3,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "drain_sweep": {
+      "row": 4,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "frenzy_roar": {
+      "row": 5,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": false
+    },
+    "hurt": {
+      "row": 6,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 6,
+      "loop": false
+    },
+    "death": {
+      "row": 7,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}

@@ -1,0 +1,61 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/cinder_knight.gd" id="1_knight"]
+[ext_resource type="Texture2D" path="res://art/soft_shadow.png" id="2_shadow"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(14, 30)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurtbox"]
+size = Vector2(18, 32)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_attack"]
+size = Vector2(44, 28)
+
+[node name="CinderKnight" type="CharacterBody2D"]
+z_index = 1
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_knight")
+enemy_id = "cinder_knight"
+
+[node name="SoftShadow" type="Sprite2D" parent="."]
+z_index = 0
+position = Vector2(0, -1)
+scale = Vector2(1.1, 1.1)
+texture = ExtResource("2_shadow")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -15)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+z_index = 1
+centered = true
+offset = Vector2(0, -22)
+
+[node name="EnemyHurtbox" type="Area2D" parent="."]
+collision_layer = 8
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyHurtbox"]
+position = Vector2(0, -16)
+shape = SubResource("RectangleShape2D_hurtbox")
+
+[node name="AttackHitbox" type="Area2D" parent="."]
+position = Vector2(-24, -16)
+collision_layer = 64
+collision_mask = 18
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox"]
+shape = SubResource("RectangleShape2D_attack")
+
+[node name="FloorRayCast" type="RayCast2D" parent="."]
+position = Vector2(0, -2)
+target_position = Vector2(0, 96)
+collision_mask = 1
+
+[node name="LedgeRayCast" type="RayCast2D" parent="."]
+position = Vector2(-10, -2)
+target_position = Vector2(0, 14)
+collision_mask = 1

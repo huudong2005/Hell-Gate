@@ -318,3 +318,85 @@ node tools/render.mjs fire/fire-ring --sheet --no-actor
   - Góc dưới-trái: mở rộng từ 4 lên **5 ô vũ khí** (`1..5`) khi Blueprint #1 *Đại Kiếm Lửa Ngục* (`icon_greatsword.png`) đã mở khóa.
   - Đáy màn hình (`BossBarBox` `260×10 px`): hiện tên Boss (`ĐẠI CAI NGỤC MALAKOR`), thanh máu `#9e1b24`, 2 vạch chia pha tại **`65%`** & **`30%`** (`#ffc23d`), nhãn `PHA I / II / III`.
 - **Shop Overlay (`320×190`), Mutation Overlay (`360×180`), Pause & Settings (`220×160` / `260×170`):** Nền `#070910cc`, thẻ `#161c2a` viền `1px #455678` (thẻ đang focus/chọn viền `#ffc23d`). Khi mở Shop/Mutation/Pause, khóa input gameplay và tạm dừng đếm ngược Đuốc.
+
+
+---
+
+## 11. GĐ3 — Art Pass (Player, Quái GĐ1–GĐ2) & Bộ Asset Biome 3 (*Thánh Điện Lò Ngục*)
+
+> **Phương thức tạo PNG & JSON metadata:** Chạy `node tools/generate_gd3_art.mjs` (0 dependency ngoài Node.js built-in) để xuất toàn bộ PNG 1:1 sắc nét kèm file `.json` cho `SpriteSheetLoader` vào `godot/art/`, và chạy `tools/pixelfx/tools/render.mjs` cho VFX Boss Azrael vào `godot/fx/`. Toàn bộ 100% tài sản gốc tự dựng cho **Hell Gate** (không lấy sprite từ game khác).
+
+### 11.1. Nguyên lý Motion & Polish Áp dụng GĐ3 (`/apple-design` + `/emil-design-eng`, giữ nguyên Brand `BRIEF.md`)
+
+1. **Phản hồi ngay frame 0 (Pointer-down Immediacy):** Nhấn `jump` phát ngay `jump_anticipation` `f0` (`18 FPS`, `~55 ms`/frame) + squash `(0.84, 1.18)` trên `VisualPivot`; nhấn `attack` phát ngay `attack_windup` `f0` + mắt chuyển `#ffc23d`.
+2. **Ngắt chuyển động sạch (Interruptible Transitions):** `land` (`2f`) và `attack_recovery` (`2f`) có thể bị ngắt ngay tức thì khi người chơi bấm `run`, `dodge`, hoặc `jump`, không khóa input chờ hết anim.
+3. **Tách Collider khỏi Squash/Stretch (`VisualPivot`):** Mọi scale squash/stretch (`lerp(Vector2.ONE, delta * 14.0)`) và secondary motion (khăn đỏ, tàn lửa đuốc) chỉ chạy trên `VisualPivot` tại gốc chân `(0, 0)`, **tuyệt đối không** đụng vào `CollisionShape2D` (`14×30`), `PlayerHurtbox` (`14×34`), hay `SlashFxSprite`.
+4. **Colored Dark Outline & Cluster Shading (3–4 nấc):** Cấm `#000000` kịt; dùng `#090c14` (Player/Biome 1), `#120b1a` (Biome 2), `#17080c` (Biome 3/Azrael) kèm selective rim trên đỉnh đầu/vai để giữ rõ khối ở `480×270 Nearest`.
+5. **Tương phản 2.5× Điểm sáng nóng (Readability):** Khăn đỏ `#d92638`, mắt linh hồn `#2ee6c5`/`#7efce3`, lửa đuốc `#ff7b29`/`#ffc23d`, thép `#9ab0c4`/`#f2f6fa` luôn nổi bật trên nền đá tối cả 3 Biome.
+6. **Tiết chế & Chuyển động Có Lý Do (Motion Restraint):** Kiến trúc nền giữ tĩnh; chỉ lửa, khăn, bụi tiếp đất và telegraph đòn đánh của quái (`attack_windup` lóe `#d92638` / `#ffc23d`) chuyển động rõ ràng.
+
+### 11.2. Art Pass — Nhân vật Chính (`player_sheet_artpass` & `player_sheet`)
+
+| File (`godot/art/`) | Kích thước tổng | Cell (`w×h`) | Grid (`cols×rows`) | Pivot / Offset | Ghi chú tương thích & QA |
+|---|---:|---:|---|---|---|
+| `player_sheet_artpass.png` / `.json` | `288×576` | `48×48` | `6×12` | `(24, 46)` / `(0, -23)` | Đủ 12 state Art Bible: `r0: idle (4f)`, `r1: run (6f)`, `r2: jump_anticipation (2f)`, `r3: jump_up (2f)`, `r4: fall (2f)`, `r5: land (2f)`, `r6: dodge (4f)`, `r7: attack_windup (2f)`, `r8: attack_strike (2f)`, `r9: attack_recovery (2f)`, `r10: hurt (2f)`, `r11: death (6f)` |
+| `player_sheet.png` / `.json` | `288×288` | `48×48` | `6×6` | `(24, 46)` / `(0, -23)` | Bản nâng cấp Art Pass giữ nguyên 6 hàng GĐ0–GĐ2 (`idle`, `run`, `jump`, `fall`, `dodge`, `attack`) để không vỡ scene cũ trước khi nối `SpriteSheetLoader` |
+| `player_sheet_gd0_backup.png` | `288×288` | `48×48` | `6×6` | `(24, 46)` | Bản sao lưu sprite GĐ0 trước Art Pass để QA đối chiếu |
+| `player_artpass_compare.png` | `1168×576` | — | `2×` Zoom | — | Ảnh so sánh trực tiếp GĐ0 (trái) vs Art Pass GĐ3 (phải) |
+
+### 11.3. Art Pass — Quái GĐ1 & GĐ2 (`godot/art/*.png` + `.json`)
+
+| File (`godot/art/`) | Kích thước | Cell | Grid | Mapping hàng (`row`) & Tương thích |
+|---|---:|---:|---|---|
+| `enemy_shackled_husk.png` / `.json` | `288×432` | `48×48` | `6×9` | Giữ `r0: idle(4f)`, `r1: move(4f)`, `r2: attack(4f)`, `r3: hurt(2f)`; bổ sung `r4: run(6f)`, `r5: attack_windup(2f)`, `r6: attack_strike(2f)`, `r7: attack_recovery(2f)`, `r8: death(4f)` |
+| `enemy_nightblood_bat.png` / `.json` | `128×256` | `32×32` | `4×8` | Giữ `r0..r3`; bổ sung `r4: attack_windup(2f)`, `r5: attack_strike(2f)`, `r6: attack_recovery(2f)`, `r7: death(4f)` |
+| `enemy_ashen_cultist.png` / `.json` | `192×384` | `48×48` | `4×8` | Giữ `r0..r3`; bổ sung `r4: attack_windup(2f)`, `r5: attack_strike(2f)`, `r6: attack_recovery(2f)`, `r7: death(4f)` |
+| `enemy_faceless_warden.png` / `.json` | `384×448` | `64×64` | `6×7` | Giữ `r0..r4` (`idle`, `move`, `cleave`, `charge`, `hurt+frenzy_roar`); bổ sung `r5: frenzy_roar(4f)`, `r6: death(6f)` |
+| `bone_spearman_sheet.png` / `.json` | `192×240` | `48×48` | `4×5` | Nâng cấp colored outline `#120b1a` & cluster shading; đủ `idle`, `move`, `attack`, `hurt`, `death` |
+| `lantern_wraith_sheet.png` / `.json` | `192×192` | `48×48` | `4×4` | Nâng cấp lồng đèn & vạt ma; đủ `idle/move`, `attack`, `phase_drift`, `hurt`, `death` |
+| `bell_cursed_sheet.png` / `.json` | `256×320` | `64×64` | `4×5` | Nâng cấp chuông đồng & sóng âm; đủ `idle`, `move`, `attack`, `hurt`, `death` |
+| `ashen_judge_sheet.png` / `.json` | `384×448` | `64×64` | `6×7` | Nâng cấp lưỡi hái & áo choàng; đủ `idle`, `move`, `cleave_combo`, `shadow_step`, `ash_rain`, `hurt`, `death` |
+| `boss_malakor_sheet.json` | `576×864` | `96×96` | `6×9` | Metadata JSON cho `boss_malakor_sheet.png` |
+
+### 11.4. Bộ Asset Mới Biome 3 — *Thánh Điện Lò Ngục* (`godot/art/` & `godot/fx/`)
+
+#### A. Bảng màu Biome 3 (Obsidian Đỏ Đen + Ngọc Xanh Tương Phản)
+- **Môi trường:** Abyss `#0c0608`, Void `#14090d`, Bg `#1a0d12`, Mid `#2d141a`, Lit `#451d24`, Rim `#632b31`, Mist `#7a3b38`, Sắt nung `#8c3b20`, `CanvasModulate` `#422026` (tối xuống `#1c0b10`), God Ray `#ff9e66`.
+- **Outline Biome 3 & Boss Azrael:** `#17080c` (selective rim `#2f1219`).
+
+#### B. Tileset, Parallax & Props Biome 3
+
+| File (`godot/art/`) | Kích thước | Cell / Grid | Pivot / Offset | Ghi chú kỹ thuật |
+|---|---:|---|---|---|
+| `infernal_tileset.png` | `128×64` | `16×16` (`8×4`) | — | Khớp **100% tọa độ atlas** `prison_tileset.png` & `catacombs_tileset.png` |
+| `bg_biome3_far.png` | `480×270` | `1×1` | — | Seamless ngang, nhật thực đỏ giữa nền, vòm đá hắc diện & tàn lửa bay |
+| `bg_biome3_mid.png` | `480×270` | `1×1` | — | Seamless ngang nền trong suốt, 4 trụ cột 120px, xích sắt nung & lư hương |
+| `ember_grate_sheet.png` / `.json` | `96×40` | `16×40` (`6×1`) | `(8, 24)` / `(0, -4)` | Sàn Lưới Than Hấp Nhiệt: `idle (0..1)`, `warning (2..3)` `#ffc23d`, `erupt (4..5)` cột lửa cao `24px` |
+| `hell_gate_final_sheet.png` / `.json` | `256×80` | `64×80` (`4×1`) | `(32, 78)` / `(0, -38)` | Cổng Địa Ngục cuối: `locked (f0)`, `open (f1..3)` xoáy ngọc-vàng |
+| `lore_tablet.png` / `.json` | `48×32` | `24×32` (`2×1`) | `(12, 31)` / `(0, -15)` | Bia Cổ Tự tương tác `[E]`: `unread (f0)`, `read (f1)` |
+
+#### C. Quái, Elite, Boss Cuối Azrael & Đạn Biome 3
+
+| File (`godot/art/`) | Kích thước | Cell (`w×h`) | Grid | Pivot / Offset | Animation Mapping (`row`) |
+|---|---:|---:|---|---|---|
+| `cinder_knight_sheet.png` / `.json` | `288×384` | `48×48` | `6×8` | `(24, 46)` / `(0, -23)` | `r0: idle(4f)`, `r1: move(6f)`, `r2: shield_stance(2f)`, `r3: shield_break(2f)`, `r4: attack_bash(4f)`, `r5: attack_slash(6f)`, `r6: hurt(2f)`, `r7: death(4f)` |
+| `wick_leech_sheet.png` / `.json` | `192×288` | `48×48` | `4×6` | `(24, 24)` / `(0, 0)` | `r0: idle(4f)`, `r1: move(4f)`, `r2: attack_windup(2f)`, `r3: attack_strike(4f)`, `r4: hurt(2f)`, `r5: death(4f)` |
+| `blood_acolyte_sheet.png` / `.json` | `192×336` | `48×48` | `4×7` | `(24, 46)` / `(0, -23)` | `r0: idle(4f)`, `r1: move(4f)`, `r2: cast_bolt(4f)`, `r3: cast_sigil(4f)`, `r4: retreat(2f)`, `r5: hurt(2f)`, `r6: death(4f)` |
+| `obsidian_goliath_sheet.png` / `.json` | `384×448` | `64×64` | `6×7` | `(32, 62)` / `(0, -31)` | `r0: idle(4f)`, `r1: move(4f)`, `r2: mace_slam(6f)`, `r3: chain_pull(4f)`, `r4: poise_stun(2f)`, `r5: hurt(2f)`, `r6: death(4f)` |
+| `obsidian_gatekeeper_sheet.png` / `.json` | `384×512` | `64×64` | `6×8` | `(32, 62)` / `(0, -31)` | `r0: idle(4f)`, `r1: move(4f)`, `r2: triple_cleave(6f)`, `r3: leap_slam(6f)`, `r4: drain_sweep(4f)`, `r5: frenzy_roar(4f)`, `r6: hurt(2f)`, `r7: death(4f)` |
+| `boss_azrael_sheet.png` / `.json` | `576×1056` | `96×96` | `6×11` | `(48, 92)` / `(0, -46)` | `r0: idle(4f)`, `r1: walk(4f)`, `r2: dual_blade_combo(6f)`, `r3: eclipse_crescent(4f)`, `r4: abyssal_lunge(4f)`, `r5: infernal_pillars(4f)`, `r6: apocalypse_slam(6f)`, `r7: eclipse_beam(4f)`, `r8: phase_roar(4f)`, `r9: hurt(2f)`, `r10: death(6f)` |
+| `projectile_blood_bolt.png` / `.json` | `64×16` | `16×16` | `4×1` | `(10, 8)` / `(-2, 0)` | `r0: fly(4f)` — Tia máu *Tế Tư Huyết Ấn* (`10×10` hitbox) |
+| `fx_blood_sigil.png` / `.json` | `192×24` | `48×24` | `4×1` | `(24, 22)` / `(0, -10)` | `r0: warning(0..1)` → `burst(2..3)` — Ấn nổ dưới chân *Tế Tư* |
+| `projectile_eclipse_crescent.png` / `.json` | `128×48` | `32×48` | `4×1` | `(16, 24)` / `(0, 0)` | `r0: fly(4f)` — Sóng kiếm *Lưỡi Liềm Hắc Ám* của *Azrael* (`20×44` hitbox) |
+| `projectile_shadow_orb.png` / `.json` | `64×16` | `16×16` | `4×1` | `(8, 8)` / `(0, 0)` | `r0: fly(4f)` — Cầu *Hắc Tinh Đuổi Bắt* của *Azrael* (`12×12` hitbox) |
+
+#### D. VFX `pixelfx` cho Boss *Vua Nguyền Azrael* (`godot/fx/`)
+Xuất từ thư mục `tools/pixelfx/` rồi chép cặp `.png` + `.json` vào `godot/fx/`:
+```bash
+node tools/render.mjs fire/flame-pillar --sheet --no-actor
+node tools/render.mjs melee/double-slash --sheet --no-actor
+node tools/render.mjs melee/scythe-reap --sheet --no-actor
+```
+- `flame-pillar.png` / `.json` (`fire/flame-pillar`, `184×256`, origin `[92, 232]`): dùng cho Pattern 2A *Giáng Trụ Hỏa Ngục* (`INFERNAL_PILLARS`) và *Kẻ Gác Cổng Hắc Diện* (`LEAP_SLAM`).
+- `double-slash.png` / `.json` (`melee/double-slash`, `164×108`, origin `[44, 92]`): dùng cho Pattern 1A *Song Trảm Huyết Kiếm* (`DUAL_BLADE_COMBO`).
+- `scythe-reap.png` / `.json` (`melee/scythe-reap`, `184×116`, origin `[84, 98]`): dùng cho Pattern 1B / Chuyển pha *Nhật Thực Cổng Địa Ngục*.
