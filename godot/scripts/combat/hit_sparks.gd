@@ -6,7 +6,7 @@ var _elapsed: float = 0.0
 var _max_life: float = 0.7
 
 
-func burst(preset: String = "blood", dir_x: float = 1.0) -> void:
+func burst(preset: String = "blood", dir_x: float = 1.0, count_mult: float = 1.0) -> void:
 	var spread_dir := Vector2(dir_x, -0.35).normalized()
 	direction = spread_dir
 
@@ -56,6 +56,7 @@ func burst(preset: String = "blood", dir_x: float = 1.0) -> void:
 			gravity = Vector2(0.0, 260.0)
 			lifetime = 0.32
 
+	amount = maxi(1, roundi(float(amount) * maxf(0.1, count_mult)))
 	_max_life = lifetime + 0.18
 	emitting = true
 

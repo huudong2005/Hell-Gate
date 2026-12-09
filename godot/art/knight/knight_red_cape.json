@@ -16,7 +16,7 @@
       "image": "idle.png",
       "row": 0,
       "col_start": 0,
-      "frames": 5,
+      "frames": 8,
       "fps": 8,
       "loop": true
     },
@@ -32,7 +32,7 @@
       "image": "run.png",
       "row": 0,
       "col_start": 0,
-      "frames": 5,
+      "frames": 8,
       "fps": 12,
       "loop": true
     },
@@ -82,6 +82,30 @@
       "col_start": 0,
       "frames": 5,
       "fps": 14,
+      "loop": false
+    },
+    "combo4": {
+      "image": "combo4.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 14,
+      "loop": false
+    },
+    "combo5": {
+      "image": "combo5.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 13,
+      "loop": false
+    },
+    "combo6": {
+      "image": "combo6.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 7,
+      "fps": 13,
       "loop": false
     },
     "air_attack": {

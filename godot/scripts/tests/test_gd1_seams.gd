@@ -88,7 +88,8 @@ func _test_game_data_weapons(logs: Array[String]) -> void:
 	var w0 := _GameData.get_weapon(0)
 	_assert_eq(w0.get("id", ""), "warden_blade", "slot 0 id == warden_blade", logs)
 	_assert_eq(w0.get("name_vi", ""), "Kiếm Gác Ngục", "slot 0 name_vi == Kiếm Gác Ngục", logs)
-	_assert_eq(w0.get("damages", []), [14, 16, 26], "Kiếm Gác Ngục damages [14, 16, 26]", logs)
+	_assert_eq(int(w0.get("combo_count", 0)), 6, "Kiếm Gác Ngục combo_count == 6", logs)
+	_assert_eq(w0.get("damages", []), [14, 15, 17, 19, 22, 28], "Kiếm Gác Ngục damages [14, 15, 17, 19, 22, 28]", logs)
 
 	var w1 := _GameData.get_weapon(1)
 	_assert_eq(w1.get("id", ""), "blackbone_crossbow", "slot 1 id == blackbone_crossbow", logs)

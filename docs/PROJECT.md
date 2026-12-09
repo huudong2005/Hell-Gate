@@ -26,7 +26,8 @@
 - **Bản vá cuối trước close-out:** Sửa `shop_overlay.gd:330` từ chuỗi hard-code `"Chỉ bán ở Tầng 2: Hầm Mộ Tro Tàn."` sang đọc động danh sách `biomes` của món qua `_format_allowed_biomes()` (đồng bộ với dòng 235), chạy lại `test_gd2_frontend.gd` (`163/163 PASS`) và `test_gd3_frontend.gd` (`81/81 PASS`).
 - **Nghiệm thu QA (GĐ3 close-out trước đợt nối sprite):** **PASS KIỂM TRA HEADLESS** — `1338/1338` assertions PASS qua 11 bộ test (`823/823` GĐ0–GĐ2 + `515/515` GĐ3) + `4/4` smoke test scene (`MainMenu`, `Biome1`, `Biome2`, `Biome3` exit `0`). Chi tiết và các mục chờ anh Đông playtest GUI thật trên máy xem [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md).
 - **Nghiệm thu QA mới nhất (sau nối sprite hiệp sĩ áo choàng đỏ):** **PASS** — **`1,374/1,374` assertions PASS**, **`4/4` smoke test scene exit `0`**, **`14/14` sheet PNG sạch alpha**.
-- **Nghiệm thu QA mới nhất (sau chốt 3 quyết định GĐ3 & vá God Mode):** **PASS KIỂM TRA HEADLESS** — **`1,402/1,402` assertions PASS** (`11/11` bộ test: `823/823` GĐ0–GĐ2 + `579/579` GĐ3), **`4/4` smoke test scene exit `0`** (chi tiết tại [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md)).
+- **Nghiệm thu QA (sau chốt 3 quyết định GĐ3 & vá God Mode):** **PASS KIỂM TRA HEADLESS** — `1,402/1,402` assertions PASS (`11/11` bộ test: `823/823` GĐ0–GĐ2 + `579/579` GĐ3), `4/4` smoke test scene exit `0` (chi tiết tại [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md)).
+- **Nghiệm thu QA mới nhất (cập nhật animation nhân vật, combo kiếm 6 đòn & căn lại `SlashFxSprite`):** **PASS KIỂM TRA HEADLESS** — **`1,484/1,484` assertions PASS** (`11/11` bộ test), **`4/4` smoke test scene exit `0`**, **`17/17` sheet PNG sạch alpha**.
 
 ### 3 Quyết định GĐ3 đã chốt
 
@@ -34,15 +35,21 @@
 - **God Mode (`Bất tử`):** miễn nhiễm hoàn toàn (máu, đuốc kể cả `step()` & `drain_torch_direct()`, knockback, trạng thái `HURT`/flash/shake, sóng đẩy lùi của Azrael, hiệu ứng bất lợi; tắt God Mode chơi bình thường).
 - **Tiêu đề màn thắng cuối:** **`"PHÁ TAN CỔNG ĐỊA NGỤC"`** (đồng bộ `VictoryScreen.tscn`, `victory_screen.gd`, `game_data.gd`, `docs/COPY-GD3.md`).
 
-### Cập nhật Sprite Nhân vật — Bộ Hiệp sĩ Áo choàng đỏ
+### Cập nhật Sprite Nhân vật — Bộ Hiệp sĩ Áo choàng đỏ, Combo Kiếm 6 Đòn & `SlashFxSprite`
 
-- **Bộ asset mới (`godot/art/knight/`):** chuyển từ sheet đơn cũ sang bộ hiệp sĩ áo choàng đỏ (kèm đèn lồng trên hông) gồm **14 sheet PNG** kích thước frame **`104×64`** (`idle.png`, `walk.png`, `run.png`, `jump.png`, `fall.png`, `dash.png`, `combo1.png`, `combo2.png`, `combo3.png`, `air_attack.png`, `hurt.png`, `die.png`, `interact.png`, `injured_recover.png`; kèm sheet tham chiếu `godot/art/knight_red_cape.png`).
+- **Bộ asset nhân vật (`godot/art/knight/`):** bộ hiệp sĩ áo choàng đỏ (kèm đèn lồng trên hông) gồm **17 sheet PNG** kích thước frame **`104×64`**, sạch alpha (`17/17`): `idle.png` (8f, nhún nhẹ ~2px, không lắc ngang), `walk.png`, `run.png` (8f, chu kỳ 2 bước chân luân phiên rõ ràng, nhún 3px), `jump.png`, `fall.png`, `dash.png`, `combo1.png`, `combo2.png`, `combo3.png`, **`combo4.png` (6f)**, **`combo5.png` (6f)**, **`combo6.png` (7f)**, `air_attack.png`, `hurt.png`, `die.png`, `interact.png`, `injured_recover.png` (kèm sheet tham chiếu `godot/art/knight_red_cape.png` và clip tham khảo `godot/art/hell-gate-knight-idle-ref.mp4`).
 - **Cấu hình căn chỉnh & animation (`godot/art/knight/knight_red_cape.json`):**
   - `frame_size`: `[104, 64]`, `pivot`: `[52, 59]`, `offset`: `[0, -27]` (đã đồng bộ tại `AnimatedSprite2D` trong `godot/scenes/Player.tscn`).
-  - Tổng **22 animations**: 14 animations gốc từ 14 sheet + 8 mapping/phân pha (`jump_anticipation`, `jump_up`, `land`, `dodge`, `attack_windup`, `attack_strike`, `attack_recovery`, `death`).
+  - Tổng **25 animation keys**: 17 animations gốc từ 17 sheet (`combo1..combo6`, `idle`, `run`, v.v.) + 8 mapping/phân pha (`jump_anticipation`, `jump_up`, `land`, `dodge`, `attack_windup`, `attack_strike`, `attack_recovery`, `death`).
+- **Chuỗi combo 6 đòn Kiếm Gác Ngục (`warden_blade`, chi tiết tại `docs/GAME-DESIGN.md §23`):**
+  - Sát thương 6 bước: **`14 → 15 → 17 → 19 → 22 → 28`**.
+  - Đòn thứ 6 (đòn kết): **`2.0×`** sát thương cơ bản, `hit_stop 0.14s`, `shake 3.0px`, `scale 1.22×`, `modulate #ffcf86`, `HitSparks ×1.5`, ngắt `WINDUP` + `1` Poise.
+  - Giữ nguyên **4 vũ khí còn lại** (tổng `5` vũ khí không đổi).
+- **Căn lại `SlashFxSprite` (`godot/scripts/player.gd`):**
+  - Căn lại `position` + `offset` của `SlashFxSprite` để bám đúng tầm lưỡi kiếm cho cả 6 đòn combo và các vũ khí cận chiến khác (sửa lỗi `offset.y = -40` kết hợp `flip_v` đẩy vệt chém lệch lên trên đầu).
 - **Nâng cấp code & gameplay (`SpriteSheetLoader`, `Player`, `Brazier`, `RunManager`):**
   - `godot/scripts/art/sprite_sheet_loader.gd`: `SpriteSheetLoader` hỗ trợ cấu trúc **multi-image per-animation** (đọc trường `"image"` riêng ở từng entry animation trong JSON, cache texture dùng chung) trong khi vẫn tương thích ngược với JSON 1 ảnh.
-  - `godot/scripts/player.gd`: nạp ưu tiên `res://art/knight/knight_red_cape.json` (fallback `player_sheet_artpass.json` -> `player_sheet.png`), map combo mặt đất `combo1` -> `combo2` -> `combo3` và đòn không trung `air_attack`.
+  - `godot/scripts/player.gd`, `player_state_machine.gd`, `game_data.gd`, `hit_sparks.gd`: nạp ưu tiên `res://art/knight/knight_red_cape.json` (fallback `player_sheet_artpass.json` -> `player_sheet.png`), map chuỗi combo mặt đất `combo1` -> `combo2` -> `combo3` -> `combo4` -> `combo5` -> `combo6` và đòn không trung `air_attack`.
   - `godot/scripts/combat/brazier.gd`: kích hoạt animation `interact` trên Player khi tương tác Đài Lửa `[E]`.
   - `godot/scripts/run/run_manager.gd` + `player.gd`: phát signal `player_healed` để kích hoạt animation `injured_recover` khi hồi máu lần đầu trong mỗi run (reset cờ mỗi run mới).
 
@@ -95,7 +102,7 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome2.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome3.tscn
     ```
-- Chạy 11 bộ unit test GĐ0–GĐ3 (tổng **`1,402/1,402` assertions PASS**, `11/11` bộ test, `4/4` smoke test scene exit `0` theo [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md)):
+- Chạy 11 bộ unit test GĐ0–GĐ3 (kết quả mới nhất: **`1,484/1,484` assertions PASS**, `11/11` bộ test, `4/4` smoke test scene exit `0`; mốc trước đó tại [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) là `1,402/1,402` trước khi bổ sung combo 6 đòn & kiểm thử mới):
   - **GĐ0 + GĐ1 (`323/323`):**
     - `test_seams.gd` (`74/74 assertions`)
     - `test_gd1_seams.gd` (`117/117 assertions`)

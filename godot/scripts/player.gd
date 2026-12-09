@@ -370,6 +370,8 @@ func _setup_weapon_fx() -> void:
 			for fi in range(hc_frames.get_frame_count("heavy_cleave")):
 				frames.add_frame("heavy_cleave", hc_frames.get_frame_texture("heavy_cleave", fi), hc_frames.get_frame_duration("heavy_cleave", fi))
 
+	slash_fx_sprite.position = Vector2(18.0, -16.0)
+	slash_fx_sprite.offset = Vector2(4.0, -4.0)
 	slash_fx_sprite.visible = false
 	if not slash_fx_sprite.animation_finished.is_connected(_on_slash_fx_finished):
 		slash_fx_sprite.animation_finished.connect(_on_slash_fx_finished)
@@ -675,8 +677,8 @@ func _apply_melee_hit_to_enemy(enemy: Node) -> void:
 	var knockback_px := float(_active_step_cfg.get("knockback_px", float(_active_step_cfg.get("push", 1.2)) * 10.0))
 	var pop_up_vy := float(_active_step_cfg.get("pop_up_vy", 0.0))
 	var hit_stop := float(_active_step_cfg.get("hit_stop", 0.05))
-	var interrupts_windup := bool(_weapon_data.get("interrupts_windup", false)) or is_finisher
-	var poise_dmg := 1 if (_config.weapon_index == 3 or _config.weapon_index == 4 or is_finisher) else 0
+	var interrupts_windup := bool(_active_step_cfg.get("interrupts_windup", _weapon_data.get("interrupts_windup", false))) or is_finisher
+	var poise_dmg := int(_active_step_cfg.get("poise_damage", 1 if (_config.weapon_index == 3 or _config.weapon_index == 4 or is_finisher) else 0))
 
 	var hit_payload := {
 		"damage": base_dmg,
@@ -709,6 +711,14 @@ func _apply_melee_hit_to_enemy(enemy: Node) -> void:
 		var killed := bool((hit_res as Dictionary).get("killed", false))
 		if is_crit or (killed and _post_dodge_kill_timer > 0.0):
 			_try_trigger_bloodlust_pact()
+
+	if _config.weapon_index == 0 and is_finisher and hit_accepted:
+		var impact_offset := Vector2(float(_state.facing) * 26.0, -16.0)
+		var impact_node := enemy as Node2D
+		if impact_node != null:
+			impact_offset = (impact_node.global_position - global_position) + Vector2(0.0, -16.0)
+		_spawn_sparks("crit", float(_state.facing), impact_offset, 1.5)
+		_spawn_sparks("fire", float(_state.facing), impact_offset, 1.5)
 
 	_combo_had_hit = true
 
@@ -834,14 +844,17 @@ func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
 	slash_fx_sprite.flip_v = false
 	slash_fx_sprite.modulate = Color.WHITE
 	slash_fx_sprite.scale = Vector2.ONE
+	slash_fx_sprite.rotation = 0.0
 	slash_fx_sprite.speed_scale = 1.0
+
+	var dir_x := -1.0 if facing < 0 else 1.0
 
 	match _config.weapon_index:
 		2:
 			# Song Đao Bóng Tối: fx_dagger_slash.png (48x48, pivot 12,24)
 			if slash_fx_sprite.sprite_frames != null and slash_fx_sprite.sprite_frames.has_animation("dagger_slash"):
 				slash_fx_sprite.offset = _PixelfxLoader.compute_offset_for_pivot(Vector2i(48, 48), Vector2(12, 24), facing, true)
-				slash_fx_sprite.position = Vector2(0, -18)
+				slash_fx_sprite.position = Vector2(0.0, -18.0)
 				slash_fx_sprite.flip_v = (step_idx == 1)
 				if step_idx == 3:
 					slash_fx_sprite.scale = Vector2(1.25, 1.25)
@@ -865,45 +878,78 @@ func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
 				slash_fx_sprite.play("axe_cleave")
 				return
 		4:
-			# Đại Kiếm Lửa Ngục (Blueprint #1): pixelfx heavy-cleave.json/.png
+			# Đại Kiếm Lửa Ngục (Blueprint #1): pixelfx heavy-cleave.json/.png (208x116, weighted arc center dy=+22.2)
 			if slash_fx_sprite.sprite_frames != null and slash_fx_sprite.sprite_frames.has_animation("heavy_cleave") and bool(_heavy_cleave_spec.get("ok", false)):
-				slash_fx_sprite.offset = _PixelfxLoader.compute_offset_for_pivot(
-					_heavy_cleave_spec["frame_size"],
-					_heavy_cleave_spec["pivot"],
-					facing,
-					true
-				)
-				slash_fx_sprite.position = Vector2.ZERO
-				slash_fx_sprite.scale = Vector2(0.78, 0.78) if step_idx == 1 else Vector2(0.66, 0.66)
-				slash_fx_sprite.flip_v = (step_idx == 0)
-				slash_fx_sprite.speed_scale = 1.5 if step_idx == 1 else 1.8
+				slash_fx_sprite.offset = Vector2(dir_x * 26.0, 0.0)
+				if step_idx == 0:
+					slash_fx_sprite.position = Vector2(dir_x * 10.0, -2.0)
+					slash_fx_sprite.scale = Vector2(0.66, 0.66)
+					slash_fx_sprite.flip_v = true
+					slash_fx_sprite.speed_scale = 1.8
+				else:
+					slash_fx_sprite.position = Vector2(dir_x * 10.0, -32.0)
+					slash_fx_sprite.scale = Vector2(0.78, 0.78)
+					slash_fx_sprite.flip_v = false
+					slash_fx_sprite.speed_scale = 1.5
 				slash_fx_sprite.modulate = Color.WHITE
 				slash_fx_sprite.visible = true
 				slash_fx_sprite.frame = 0
 				slash_fx_sprite.play("heavy_cleave")
 				return
 
-	# Default / Kiếm Gác Ngục (0): sword-slash pixelfx
+	# Default / Kiếm Gác Ngục (0): sword-slash pixelfx (136x104, arc weighted center +6.3, +5.9 from frame center)
+	# Position the sprite around sword/chest height (y ≈ -18..-16) with small local offset so neither
+	# unflipped nor flip_v arcs get double-offset above the head (y < -35).
 	if not bool(_slash_spec.get("ok", false)):
 		return
-	slash_fx_sprite.position = Vector2.ZERO
-	slash_fx_sprite.offset = _PixelfxLoader.compute_offset_for_pivot(
-		_slash_spec["frame_size"],
-		_slash_spec["pivot"],
-		facing,
-		true
-	)
+	slash_fx_sprite.position = Vector2(dir_x * 18.0, -16.0)
+	slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
 	if not _config.weapon_steps.is_empty():
-		if step_idx == 0:
-			slash_fx_sprite.scale = Vector2(0.82, 0.82)
-			slash_fx_sprite.speed_scale = 2.4
-		elif step_idx == 1:
-			slash_fx_sprite.scale = Vector2(0.85, 0.85)
-			slash_fx_sprite.flip_v = true
-			slash_fx_sprite.speed_scale = 2.4
-		else:
-			slash_fx_sprite.scale = Vector2(1.0, 1.0)
-			slash_fx_sprite.speed_scale = 1.0
+		match step_idx:
+			0:
+				# combo1: Hoành Trảm (chém ngang)
+				slash_fx_sprite.position = Vector2(dir_x * 18.0, -16.0)
+				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
+				slash_fx_sprite.scale = Vector2(0.80, 0.80)
+				slash_fx_sprite.speed_scale = 2.5
+			1:
+				# combo2: Nghịch Thăng (chém chéo từ dưới lên -> flip_v với offset.y dương để không bị đẩy lên đầu)
+				slash_fx_sprite.position = Vector2(dir_x * 18.0, -16.0)
+				slash_fx_sprite.offset = Vector2(dir_x * 4.0, 4.0)
+				slash_fx_sprite.flip_v = true
+				slash_fx_sprite.scale = Vector2(0.84, 0.84)
+				slash_fx_sprite.speed_scale = 2.5
+			2:
+				# combo3: Tật Đột (đâm thẳng kéo dẹt ngang)
+				slash_fx_sprite.position = Vector2(dir_x * 22.0, -16.0)
+				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
+				slash_fx_sprite.scale = Vector2(0.92, 0.58)
+				slash_fx_sprite.speed_scale = 2.6
+			3:
+				# combo4: Trực Phách (chém dọc từ trên xuống)
+				slash_fx_sprite.position = Vector2(dir_x * 18.0, -18.0)
+				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
+				slash_fx_sprite.rotation = dir_x * 0.22
+				slash_fx_sprite.scale = Vector2(0.88, 1.05)
+				slash_fx_sprite.speed_scale = 2.2
+			4:
+				# combo5: Tà Liệt (bổ chéo nặng 45°)
+				slash_fx_sprite.position = Vector2(dir_x * 20.0, -16.0)
+				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
+				slash_fx_sprite.rotation = dir_x * 0.14
+				slash_fx_sprite.scale = Vector2(0.96, 0.96)
+				slash_fx_sprite.modulate = Color("#ffd2a6")
+				slash_fx_sprite.speed_scale = 1.8
+			5:
+				# combo6: Tuyệt Mệnh Trảm (đòn kết liễu toàn lực)
+				slash_fx_sprite.position = Vector2(dir_x * 24.0, -17.0)
+				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
+				slash_fx_sprite.scale = Vector2(1.22, 1.22)
+				slash_fx_sprite.modulate = Color("#ffcf86")
+				slash_fx_sprite.speed_scale = 0.95
+			_:
+				slash_fx_sprite.scale = Vector2(1.0, 1.0)
+				slash_fx_sprite.speed_scale = 1.0
 	slash_fx_sprite.visible = true
 	slash_fx_sprite.frame = 0
 	slash_fx_sprite.play(_slash_anim_name)
@@ -926,10 +972,13 @@ func _resolve_attack_anim_name(step_idx: int) -> String:
 	var frames := animated_sprite.sprite_frames
 	if not is_on_floor() and frames.has_animation("air_attack"):
 		return "air_attack"
-	var combo_names := ["combo1", "combo2", "combo3"]
-	var candidate: String = combo_names[mini(maxi(0, step_idx), combo_names.size() - 1)]
+	var combo_names := ["combo1", "combo2", "combo3", "combo4", "combo5", "combo6"]
+	var candidate: String = combo_names[clampi(step_idx, 0, combo_names.size() - 1)]
 	if frames.has_animation(candidate):
 		return candidate
+	for fallback in ["combo3", "combo1"]:
+		if frames.has_animation(fallback):
+			return fallback
 	return ""
 
 
@@ -1154,7 +1203,7 @@ func _spawn_damage_number(amount: int, is_crit: bool, is_player_dmg: bool, is_li
 		num.call("setup", amount, is_crit, is_player_dmg, is_light)
 
 
-func _spawn_sparks(preset: String, dir_x: float, local_offset: Vector2 = Vector2(0, -14)) -> void:
+func _spawn_sparks(preset: String, dir_x: float, local_offset: Vector2 = Vector2(0, -14), count_mult: float = 1.0) -> void:
 	var root := get_parent()
 	if root == null:
 		return
@@ -1162,7 +1211,7 @@ func _spawn_sparks(preset: String, dir_x: float, local_offset: Vector2 = Vector2
 	fx.global_position = global_position + local_offset
 	root.add_child(fx)
 	if fx.has_method("burst"):
-		fx.call("burst", preset, dir_x)
+		fx.call("burst", preset, dir_x, count_mult)
 
 
 func _update_debug_hud(res: _PlayerStateMachine.StepResult) -> void:

@@ -254,14 +254,14 @@ Khởi Đầu           Xiềng Xích             Tầng Sâu                 Ca
 
 | Vũ khí | Phím | Kiểu đánh & Combo | Sát thương từng đòn | Tầm / Hitbox | Hit-stop kết/nặng | Điểm khác biệt (Cảm giác tay) |
 |---|---|---|---|---|---:|---|
-| **Kiếm Gác Ngục** (*Warden’s Rusted Blade*) | `1` | Cận chiến combo 3 nhát cân bằng | `14` → `16` → `26` *(Tổng `56`)* | `44 × 32 px` *(nhát 3: `54 × 36 px`)* | `0.14 s` | Nhịp mượt 3 nhịp, nhát 3 tiến bước & đẩy lùi mạnh |
+| **Kiếm Gác Ngục** (*Warden’s Rusted Blade*, `warden_blade`) | `1` | Cận chiến combo 3 nhát cân bằng *(GĐ1 cũ; bản nâng cấp 6 đòn xem **§23**)* | `14` → `16` → `26` *(Tổng `56`)* | `44 × 32 px` *(nhát 3: `54 × 36 px`)* | `0.14 s` | Nhịp mượt 3 nhịp, nhát 3 tiến bước & đẩy lùi mạnh |
 | **Nỏ Xương Đen** (*Blackbone Crossbow*) | `2` | Tầm xa bắn đạn đơn | `22` / mũi tên | Tốc độ `380 px/s`, tầm `360 px`, đạn `12 × 6 px` | `0.04 s` *(chỉ target)* | Bắn xuyên không gian tối, hạ Dơi & Phù Thủy an toàn |
 | **Song Đao Bóng Tối** (*Twin Shadowfangs*) | `3` | Cận chiến combo 4 nhát siêu nhanh | `8` → `8` → `10` → `18` *(Chí mạng `×1.75`)* | `30 × 24 px` *(nhát 4: `38 × 28 px`)* | `0.14 s` | Ra đòn chớp nhoáng, **Chí Mạng `×1.75`** sau lưng / sau lăn né / nhát 4 |
 | **Rìu Phán Xử** (*Executioner’s Cleaver*) | `4` | Cận chiến combo 2 nhát nặng | `28` → `44` *(Tổng `72`)* | `56 × 40 px` *(nhát 2: `60 × 44 px`)* | `0.14 s` | Chém nặng tay, **Hất văng** xa & **Phá wind-up/choáng** mạnh nhất |
 
 ### 9.2. Timing Chi tiết & Tham chiếu `pixelfx`
 
-1. **Kiếm Gác Ngục** *(tham chiếu `tools/pixelfx/src/fx/melee/sword-slash.js` & `godot/fx/sword-slash.json`)*
+1. **Kiếm Gác Ngục** *(tham chiếu `tools/pixelfx/src/fx/melee/sword-slash.js` & `godot/fx/sword-slash.json`; số liệu GĐ1 3 nhát bên dưới giữ nguyên làm lịch sử — thiết kế chuỗi combo **6 đòn mới** xem **§23**)*
    - **Nhát 1 (Chém chéo xuống):** `Wind-up 0.10 s` → `Active 0.08 s` → `Recovery 0.14 s` | `Hit-stop 0.05 s` | `Shake 1 px (0.08 s)` | `Push 1.2`.
    - **Nhát 2 (Chém hất lên):** `Wind-up 0.10 s` → `Active 0.08 s` → `Recovery 0.16 s` | `Hit-stop 0.06 s` | `Shake 1 px (0.10 s)` | `Push 1.4`.
    - **Nhát 3 (Chém dứt điểm — khớp phần kết `sword-slash` `pixelfx`):** `Wind-up 0.22 s` *(đã chốt GĐ1 trong `game_data.gd`; GĐ0 test đơn lẻ dùng `0.55 s`)* → `Active 0.10 s` *(FX `0.75 s`)* → `Recovery 0.24 s` | **`Hit-stop 0.14 s`** | `Shake 2 px (0.18 s)` | `Push 2.8` (`~28 px`).
@@ -825,4 +825,64 @@ Mỗi Biome có **1 Phòng Shop an toàn** (có sẵn `1` Đài Lửa miễn ph�
 2. **Độ khó Biome 3 & Sàn Lưới Than (`14 HP`, chu kỳ `3.2 s`):** Kiểm tra xem mật độ quái Biome 3 (`105–135 HP`) và đòn hút Đuốc (`-8%` của *Ác Linh Hút Đuốc*) có công bằng với người chơi cầm vũ khí GĐ1–GĐ2 hay không.
 3. **Cân bằng Boss Cuối *Vua Nguyền Azrael* (`950 HP`, pha `70%` / `35%`):** Playtest cảm giác đọc đòn *Tia Quét Nhật Thực*, *Hắc Tinh Đuổi Bắt* (chém vỡ được khi Đuốc `>= 50%`), và cơ chế *Phản Quang Choáng* khi cả 2 Đài Lửa đấu trường cùng sáng.
 4. **Nghiệm thu Art Pass Pixelorama:** Kiểm tra toàn bộ sprite `48×48` / `64×64` / `96×96` sau khi vẽ tay khớp pivot `offset`, không bị cắt mép frame khi `attack_strike`, và giữ đúng độ tương phản trên cả 3 Biome ở `480×270 Nearest`.
+
+---
+
+## 23. Thiết kế Chuỗi Combo 6 Đòn Mới cho Kiếm Gác Ngục / Kiếm Rỉ (`warden_blade`)
+
+> **Phạm vi & Quy ước định danh:** Nâng cấp chuỗi combo của vũ khí kiếm mặc định slot `1` (`id: "warden_blade"`, `name_vi: "Kiếm Gác Ngục"`, `name_en: "Warden’s Rusted Blade"` — thường gọi ngắn là **Kiếm Rỉ** theo `BRIEF.md`) từ **3 đòn** (GĐ1) lên **6 đòn** có nhịp điệu và quỹ đạo đa dạng. **Giữ nguyên hoàn toàn 4 vũ khí còn lại** (*Nỏ Xương Đen*, *Song Đao Bóng Tối*, *Rìu Phán Xử*, *Đại Kiếm Lửa Ngục*) — không thêm vũ khí hay kỹ năng mới.
+>
+> **Trạng thái số liệu:** Đòn 1 kế thừa `windup = 0.10 s`, `active = 0.08 s`, `damage = 14` từ `game_data.gd`; đòn 6 kế thừa `hit_stop = 0.14 s` từ `sword-slash.json`. Toàn bộ bảng chuỗi 6 đòn mở rộng dưới đây gắn nhãn **`[CẦN XÁC MINH]`** qua QA playtest thực tế.
+
+### 23.1. Nhịp điệu Tổng thể & Bảng Số liệu 6 Đòn (`[CẦN XÁC MINH]`)
+
+- **Cấu trúc nhịp 6 đòn:** `Nhanh (1–2)` → `Đâm lướt tầm xa (3)` → `Bổ dọc (4)` → `Nén nặng (5)` → `Kết liễu toàn lực (6)`.
+- **Độ dài chuỗi & Cửa sổ nối combo:**
+  - `combo_count`: **`6`**
+  - `combo_window`: **`0.32 s`** sau khi kết thúc `recovery` của các đòn `1..5` (ngoài ra vẫn hỗ trợ bấm đệm `combo_queued` từ `40%` pha `windup` để nối đòn tức thì ngay khi kết thúc `active`, theo `PlayerStateMachine._step_gd1_attack`). Đòn `6` kết thúc chuỗi (`combo_window = 0.00 s`, tự reset về `combo1`).
+  - Tổng thời gian nối liền mạch 6 đòn (không tính hit-stop): `0.18 + 0.16 + 0.16 + 0.19 + 0.23 + 0.58 = 1.50 s` (cộng `0.42 s` hit-stop nếu cả 6 đòn đều trúng = `1.92 s` thời gian thực).
+- **Tổng sát thương & Tăng tiến:** `14 + 15 + 17 + 19 + 22 + 28 = 115 dmg` (đòn cuối đạt đúng **`2.00×`** sát thương đòn đầu).
+
+| Đòn | Tên & Động tác | Animation key (`designer`) | Hệ số dmg | Sát thương (`damages`) | `windup` (s) | `active` (s) | `recovery` (s) | `hitstop` (s) | `knockback` (`push` / `px`) | `lunge_vx` (`px/s`) | `combo_window` (s) | Hitbox (`w × h` px) | Screen shake (`amp` / `dur`) | Poise / Ngắt đòn |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|---|---|
+| **1** | **Hoành Trảm** *(Chém ngang từ ngoài vào)* | `combo1` | `1.00×` | **`14`** | `0.10` | `0.08` | `0.14` | `0.04` | `1.0` / `10 px` | `45` | `0.32` | `44 × 30` | `0.8 px` / `0.07 s` | `0` / Không |
+| **2** | **Nghịch Thăng** *(Chém ngược chéo từ dưới lên)* | `combo2` | `1.10×` | **`15`** | `0.09` | `0.07` | `0.14` | `0.05` | `1.2` / `12 px` | `50` | `0.32` | `46 × 34` | `1.0 px` / `0.08 s` | `0` / Không |
+| **3** | **Tật Đột** *(Đâm thẳng mũi kiếm về trước, lướt nhanh)* | `combo3` | `1.20×` | **`17`** | `0.08` | `0.08` | `0.15` | `0.05` | `1.4` / `14 px` | **`95`** | `0.32` | **`54 × 22`** | `1.2 px` / `0.09 s` | `0` / Không |
+| **4** | **Trực Phách** *(Chém dọc từ trên đầu bổ thẳng xuống)* | `combo4` | `1.35×` | **`19`** | `0.11` | `0.08` | `0.16` | `0.06` | `1.6` / `16 px` | `45` | `0.32` | **`44 × 42`** | `1.5 px` / `0.11 s` | `0` / Không |
+| **5** | **Tà Liệt** *(Vặn hông bổ chéo nặng từ vai xuống)* | `combo5` | `1.55×` | **`22`** | `0.14` | `0.09` | `0.18` | `0.08` | `2.2` / `22 px` | `60` | `0.32` | `52 × 36` | `2.0 px` / `0.14 s` | `0` / Không |
+| **6** | **Tuyệt Mệnh Trảm** *(Bước dài vung kiếm toàn lực kết liễu)* | `combo6` | **`2.00×`** | **`28`** | `0.22` | `0.10` | `0.26` | **`0.14`** | **`3.4` / `34 px`** | **`85`** | `0.00` *(kết chuỗi)* | **`62 × 40`** | **`3.0 px` / `0.22 s`** | **`1` Poise + Ngắt `WINDUP`** |
+
+> **Lưu ý không kích trên không (`air_attack`):** Khi `!is_on_floor()`, `player.gd` giữ nguyên animation `air_attack` cho đòn trên không để bảo toàn cảm giác nhảy chém và tương thích test GĐ3.
+
+### 23.2. Hiệu ứng Thị giác, Cảm giác Đánh & Hướng dẫn Vẽ (`combo1`..`combo6`)
+
+| Đòn (`anim_key`) | Hướng dẫn acting cho `designer` (`104×64` hoặc `48×48` theo sheet hiện hành) | VFX `sword-slash` & Phản hồi (`gameplay`) |
+|---|---|---|
+| **`combo1`** | Chân trước bước nhẹ, kiếm vung ngang từ hông sau ra trước ngang ngực | `scale (0.80, 0.80)`, `speed_scale 2.5`, `flip_v = false`, tia lửa thường |
+| **`combo2`** | Xoay cổ tay kéo mũi kiếm từ thấp hất chéo lên quá vai | `scale (0.84, 0.84)`, `speed_scale 2.5`, **`flip_v = true`** (vệt chém ngược lên) |
+| **`combo3`** | Hạ thấp trọng tâm, lao người về trước, tay duỗi thẳng đâm mũi kiếm | `scale (0.92, 0.58)` (vệt thu hẹp kéo dài theo chiều ngang), `speed_scale 2.6`, bụi chân bật ra sau |
+| **`combo4`** | Nhấc kiếm thẳng qua đầu (`windup`), chém dọc từ trên xuống sát mũi chân | `scale (0.88, 1.05)`, `speed_scale 2.2`, cắt tốt quái bay thấp (*Dơi*, *Ác Linh*) |
+| **`combo5`** | Vặn vai nén sâu (`0.14 s`), bổ chéo mạnh góc `45°` đầy uy lực | `scale (0.96, 0.96)`, `speed_scale 1.8`, vệt cam sáng nhẹ (`#ffd2a6`) báo sắp tới đòn kết |
+| **`combo6`** *(Đòn kết liễu)* | Kéo kiếm hết cỡ ra sau (`0.22 s`, mắt lóe cam `#ffc23d`), bước dài (`85 px/s`) xoay hông vung vòng cung rộng hết biên độ | - **Vệt chém lớn nhất:** `scale (1.22, 1.22)`, `speed_scale 0.95`, `modulate` rực cam-trắng (`#ffcf86`)<br>- **Hit-stop dài nhất:** **`0.14 s`** đóng băng khung hình + pause animation/FX<br>- **Screen shake mạnh nhất:** **`3.0 px` trong `0.22 s`**<br>- **Đẩy lùi & Sparks:** Hất lùi `34 px`, bật `HitSparks` lửa/thép dày hơn (`count ×1.5`), ngắt `WINDUP` quái thường & gây `1` Poise lên Elite/Boss |
+
+### 23.3. Kiểm chứng Cân bằng qua GĐ1 / GĐ2 / GĐ3 (`[CẦN XÁC MINH]`)
+
+- **Quái thường Biome 1 (*Dơi* `28 HP`, *Phù Thủy* `38 HP`, *Tù Nhân* `45 HP`):**
+  - 2 nhát đầu (`14 + 15 = 29`) hạ gọn *Dơi Huyết Đêm* (`28 HP`) giống bản 3 đòn cũ (`14 + 16 = 30`).
+  - 3 nhát đầu (`14 + 15 + 17 = 46`) hạ được *Phù Thủy Tro Tàn* (`38 HP`) và *Tù Nhân Xiềng Sắt* (`45 HP`) — giữ nguyên nhịp tiêu diệt 3-nhát ở Biome 1, trong khi đòn 3 là cú đâm lướt `95 px/s` giúp đuổi theo *Phù Thủy* khi vừa áp sát!
+- **Quái Biome 2 (`42 / 60 / 85 HP`) & Biome 3 (`54 / 64 / 105 / 135 HP`):**
+  - 4 nhát (`65 dmg`) đủ hạ *Bộ Xương Cầm Giáo* (`60 HP`) và *Tế Tư Huyết Ấn* (`64 HP`); trọn 6 nhát (`115 dmg`) hạ đẹp *Hắc Kỵ Sĩ Xiềng Lửa* (`105 HP`) trong 1 chuỗi nếu giữ được Đuốc sáng hoặc đứng góc an toàn.
+- **Boss *Malakor* (`650 HP`) & *Vua Nguyền Azrael* (`950 HP`):**
+  - Cửa sổ `Recovery` của Boss dài `0.50–0.75 s`: người chơi thường tung an toàn `2–3` nhát (`29–46 dmg`), hoặc mạo hiểm nối tới nhát `5–6` (`22 + 28 = 50 dmg` + `1` Poise) khi Boss bị choáng/đâm tường (`0.70–0.75 s`).
+  - Không lấn át vai trò của 4 vũ khí còn lại: *Song Đao* vẫn dẫn đầu sát thương dồn nhanh & chí mạng (`0.68 s` / chuỗi), *Rìu Phán Xử* vẫn mạnh nhất về phá giáp/Poise (`2×` Poise mọi đòn) & hất văng, *Đại Kiếm Lửa Ngục* vẫn có tầm quét rộng nhất (`68×44 px`) + Thiêu Đốt/Chói Sáng, còn *Nỏ Xương Đen* giữ vai trò tầm xa an toàn.
+
+### 23.4. Ghi chú Tương thích Code & Test cho `gameplay` (Không phá test cũ)
+
+1. **Giữ nguyên ID & Tên trong `game_data.gd`:** Giữ `"id": "warden_blade"` và `"name_vi": "Kiếm Gác Ngục"` (`"name_en": "Warden’s Rusted Blade"`). Không đổi sang `"rusted_sword"` vì `test_gd1_seams.gd` (dòng 89–90, 299) và `test_gd1_frontend.gd` (dòng 100) đang assert trực tiếp `"warden_blade"` và `"Kiếm Gác Ngục"`.
+2. **Giữ nguyên Seam 1 (`PlayerStateMachine`) & GĐ0 (`test_seams.gd`):** `PlayerStateMachine._step_gd1_attack()` đã hỗ trợ động mảng `weapon_steps` có độ dài bất kỳ; nhánh GĐ0 (`weapon_steps.is_empty()`) giữ nguyên nên `test_seams.gd` không bị ảnh hưởng.
+3. **Tương thích `test_gd1_gameplay.gd` (dòng 77–108):** Test này nạp `GameData.get_weapon(0)`, chạy step 0 qua `0.10 s` windup và `0.08 s` active rồi kiểm tra `attack_step_index == 1`. Vì **Đòn 1** trong thiết kế mới giữ nguyên `windup = 0.10 s` và `active = 0.08 s`, test Seam 1 này **vẫn PASS tự động**.
+4. **Điểm cần cập nhật có kiểm soát ở `test_gd1_seams.gd` & `player.gd` / `knight_red_cape.json`:**
+   - `test_gd1_seams.gd` (dòng 91) đang assert cứng `w0.get("damages", []) == [14, 16, 26]` → khi `gameplay` áp dụng chuỗi 6 đòn vào `game_data.gd`, cần cập nhật assertion này sang `[14, 15, 17, 19, 22, 28]` (và `combo_count == 6`).
+   - `player.gd` (`_resolve_attack_anim_name`, dòng 929) hiện chỉ map `["combo1", "combo2", "combo3"]` → cần mở rộng sang `["combo1", "combo2", "combo3", "combo4", "combo5", "combo6"]`, **với fallback an toàn** về `combo3` / `combo1` nếu `SpriteFrames` chưa có frame `combo4..6` để `test_gd3_gameplay.gd` (dòng 260, 309, 314–316) không fail trước khi `designer` vẽ xong `combo4..6`.
+
 

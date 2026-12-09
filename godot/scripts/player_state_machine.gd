@@ -497,7 +497,7 @@ static func _step_gd1_attack(
 		snap.combo_queued = false
 		if step_idx + 1 < cfg.weapon_steps.size():
 			snap.combo_step = step_idx + 1
-			snap.combo_reset_timer = cfg.combo_window
+			snap.combo_reset_timer = float(step_cfg.get("combo_window", cfg.combo_window))
 		else:
 			snap.combo_step = 0
 			snap.combo_reset_timer = 0.0

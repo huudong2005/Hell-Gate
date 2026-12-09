@@ -15,6 +15,7 @@ const _AzraelMachine := preload("res://scripts/enemies/azrael_phase_machine.gd")
 const _SpriteSheetLoader := preload("res://scripts/art/sprite_sheet_loader.gd")
 const _JuiceEffects := preload("res://scripts/art/juice_effects.gd")
 const _GameData := preload("res://scripts/run/game_data.gd")
+const _PlayerStateMachine := preload("res://scripts/player_state_machine.gd")
 
 const GD3_SCENES := [
 	"res://scenes/Biome3.tscn",
@@ -53,6 +54,7 @@ func _run_deferred() -> void:
 	_test_art_pass_loader_and_juice(logs)
 	_test_gd3_scenes_load(logs)
 	await _test_player_artpass_and_visual_pivot(logs)
+	await _test_warden_blade_6_combo_and_slash_fx(logs)
 	await _test_ember_grate_and_lore_tablet(logs)
 	await _test_biome3_enemies_and_azrael(logs)
 	await _test_god_mode_full_immunity(logs)
@@ -257,7 +259,7 @@ func _test_art_pass_loader_and_juice(logs: Array[String]) -> void:
 	var k_frames: SpriteFrames = knight_loaded.get("frames", null)
 	_assert_true(k_frames != null, "knight_red_cape SpriteFrames valid", logs)
 	if k_frames != null:
-		for anim in ["idle", "walk", "run", "jump", "fall", "dash", "dodge", "combo1", "combo2", "combo3", "air_attack", "hurt", "die", "death", "interact", "injured_recover", "jump_anticipation", "jump_up", "land", "attack_windup", "attack_strike", "attack_recovery"]:
+		for anim in ["idle", "walk", "run", "jump", "fall", "dash", "dodge", "combo1", "combo2", "combo3", "combo4", "combo5", "combo6", "air_attack", "hurt", "die", "death", "interact", "injured_recover", "jump_anticipation", "jump_up", "land", "attack_windup", "attack_strike", "attack_recovery"]:
 			_assert_true(k_frames.has_animation(anim), "knight_red_cape has '%s' animation" % anim, logs)
 
 	var sq_jump := _JuiceEffects.compute_squash_target("jumped")
@@ -306,14 +308,13 @@ func _test_player_artpass_and_visual_pivot(logs: Array[String]) -> void:
 	_assert_true(vp != null, "Player has VisualPivot", logs)
 	_assert_true(cape != null, "VisualPivot has CapeTrail", logs)
 	_assert_true(spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation("jump_anticipation"), "Player uses 12-row artpass sheet", logs)
-	_assert_true(spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation("combo1") and spr.sprite_frames.has_animation("combo2") and spr.sprite_frames.has_animation("combo3") and spr.sprite_frames.has_animation("air_attack"), "Player knight sheet has combo1..3 & air_attack", logs)
+	_assert_true(spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation("combo1") and spr.sprite_frames.has_animation("combo2") and spr.sprite_frames.has_animation("combo3") and spr.sprite_frames.has_animation("combo4") and spr.sprite_frames.has_animation("combo5") and spr.sprite_frames.has_animation("combo6") and spr.sprite_frames.has_animation("air_attack"), "Player knight sheet has combo1..6 & air_attack", logs)
 	_assert_true(spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation("walk") and spr.sprite_frames.has_animation("interact") and spr.sprite_frames.has_animation("injured_recover"), "Player knight sheet has walk, interact, injured_recover", logs)
 	_assert_eq(spr.offset, Vector2(0, -27), "Player AnimatedSprite2D offset matches knight_red_cape.json (0,-27)", logs)
 
-	# Attack step anim mapping: combo1..3 on ground, air_attack in air
-	_assert_eq(str(player.call("_resolve_attack_anim_name", 0)), "combo1", "Ground step 0 resolves to combo1", logs)
-	_assert_eq(str(player.call("_resolve_attack_anim_name", 1)), "combo2", "Ground step 1 resolves to combo2", logs)
-	_assert_eq(str(player.call("_resolve_attack_anim_name", 2)), "combo3", "Ground step 2 resolves to combo3", logs)
+	# Attack step anim mapping: combo1..6 on ground, air_attack in air
+	for s_i in range(6):
+		_assert_eq(str(player.call("_resolve_attack_anim_name", s_i)), "combo%d" % (s_i + 1), "Ground step %d resolves to combo%d" % [s_i, s_i + 1], logs)
 
 	# Airborne attack resolves to air_attack
 	player.position = Vector2(200.0, 180.0)
@@ -350,6 +351,111 @@ func _test_player_artpass_and_visual_pivot(logs: Array[String]) -> void:
 
 	arena.free()
 	logs.append("[PASS] Player VisualPivot isolation & Art Pass animations")
+
+
+func _test_warden_blade_6_combo_and_slash_fx(logs: Array[String]) -> void:
+	# 1. GameData warden_blade 6-hit combo spec verification
+	var wb := _GameData.get_weapon(0)
+	_assert_eq(str(wb.get("id", "")), "warden_blade", "warden_blade is slot 0", logs)
+	_assert_eq(int(wb.get("combo_count", 0)), 6, "warden_blade combo_count == 6", logs)
+	var dmgs: Array = wb.get("damages", [])
+	_assert_eq(dmgs, [14, 15, 17, 19, 22, 28], "warden_blade damages == [14, 15, 17, 19, 22, 28]", logs)
+	for i in range(dmgs.size() - 1):
+		_assert_true(int(dmgs[i]) < int(dmgs[i + 1]), "warden_blade dmg[%d] < dmg[%d]" % [i, i + 1], logs)
+	_assert_eq(int(dmgs[5]), int(dmgs[0]) * 2, "warden_blade combo6 damage == 2.0x combo1", logs)
+
+	var steps: Array = wb.get("steps", [])
+	_assert_eq(steps.size(), 6, "warden_blade has 6 steps (combo1..combo6)", logs)
+	var s5: Dictionary = steps[5]
+	_assert_approx(float(s5.get("hit_stop", 0.0)), 0.14, 0.001, "combo6 hit_stop == 0.14", logs)
+	_assert_approx(float(s5.get("shake_amp", 0.0)), 3.0, 0.001, "combo6 shake_amp == 3.0", logs)
+	_assert_approx(float(s5.get("shake_duration", 0.0)), 0.22, 0.001, "combo6 shake_duration == 0.22", logs)
+	_assert_approx(float(s5.get("combo_window", -1.0)), 0.0, 0.001, "combo6 combo_window == 0.0", logs)
+	for i in range(5):
+		var si: Dictionary = steps[i]
+		_assert_true(float(s5.get("hit_stop", 0.0)) > float(si.get("hit_stop", 0.0)), "combo6 hit_stop > combo%d" % (i + 1), logs)
+		_assert_true(float(s5.get("shake_amp", 0.0)) > float(si.get("shake_amp", 0.0)), "combo6 shake_amp > combo%d" % (i + 1), logs)
+
+	# 2. PlayerStateMachine chains all 6 steps (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> reset 0)
+	var cfg := _PlayerStateMachine.Config.new()
+	cfg.apply_weapon(wb)
+	var st := _PlayerStateMachine.StateSnapshot.new()
+	var res := _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, true),
+		_PlayerStateMachine.PhysicsSensors.create(true, Vector2.ZERO),
+		st, 0.016, cfg
+	)
+	st = res.next_snapshot
+	for step_i in range(6):
+		_assert_eq(res.attack_step_index, step_i, "StateMachine reaches warden_blade step %d" % step_i, logs)
+		var sc: Dictionary = steps[step_i]
+		var w_dur := float(sc.get("windup", 0.10))
+		var a_dur := float(sc.get("active", 0.08))
+		var r_dur := float(sc.get("recovery", 0.14))
+		# Press attack during windup/active to queue next combo step
+		res = _PlayerStateMachine.step(
+			_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, step_i < 5),
+			_PlayerStateMachine.PhysicsSensors.create(true, res.next_velocity),
+			st, w_dur + 0.005, cfg
+		)
+		st = res.next_snapshot
+		if step_i < 5:
+			res = _PlayerStateMachine.step(
+				_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, false),
+				_PlayerStateMachine.PhysicsSensors.create(true, res.next_velocity),
+				st, a_dur + 0.005, cfg
+			)
+			st = res.next_snapshot
+		else:
+			res = _PlayerStateMachine.step(
+				_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, false),
+				_PlayerStateMachine.PhysicsSensors.create(true, res.next_velocity),
+				st, a_dur + r_dur + 0.02, cfg
+			)
+			st = res.next_snapshot
+			_assert_eq(st.combo_step, 0, "StateMachine resets combo_step to 0 after combo6", logs)
+
+	# 3. SlashFxSprite alignment (position + offset stays at sword height, never y < -35)
+	var rm := root.get_node_or_null("RunManager")
+	var sm := root.get_node_or_null("SaveManager")
+	if sm != null and sm.has_method("unlock_blueprint"):
+		sm.call("unlock_blueprint", "hellfire_greatsword")
+	rm.call("start_run", 306)
+	rm.call("select_weapon", 0)
+
+	var arena := Node2D.new()
+	root.add_child(arena)
+	_add_test_floor(arena, 256.0, 800.0)
+	var player := (load("res://scenes/Player.tscn") as PackedScene).instantiate() as CharacterBody2D
+	player.position = Vector2(200.0, 256.0)
+	arena.add_child(player)
+	await physics_frame
+
+	var sfx := player.get_node("SlashFxSprite") as AnimatedSprite2D
+	for facing in [1, -1]:
+		for step_i in range(6):
+			player.call("_trigger_weapon_slash_fx", facing, step_i)
+			var eff := sfx.position + sfx.offset
+			_assert_true(eff.y >= -35.0 and eff.y <= 0.0, "warden_blade step %d facing %d SlashFx y=%.1f in [-35..0]" % [step_i, facing, eff.y], logs)
+			_assert_true(eff.x * float(facing) > 0.0, "warden_blade step %d facing %d SlashFx x=%.1f in front of player" % [step_i, facing, eff.x], logs)
+			if step_i == 5:
+				_assert_eq(sfx.scale, Vector2(1.22, 1.22), "combo6 SlashFx scale == (1.22, 1.22)", logs)
+				_assert_true(sfx.modulate.is_equal_approx(Color("#ffcf86")), "combo6 SlashFx modulate == #ffcf86", logs)
+
+	# Also verify other melee weapons (dagger_slash, axe_cleave, heavy_cleave) do not float above head
+	for w_info in [[2, 4], [3, 2], [4, 2]]:
+		var w_idx: int = w_info[0]
+		var w_steps: int = w_info[1]
+		rm.call("select_weapon", w_idx)
+		for facing in [1, -1]:
+			for step_i in range(w_steps):
+				player.call("_trigger_weapon_slash_fx", facing, step_i)
+				var eff := sfx.position + sfx.offset
+				_assert_true(eff.y >= -35.0 and eff.y <= 0.0, "weapon %d step %d facing %d SlashFx y=%.1f in [-35..0]" % [w_idx, step_i, facing, eff.y], logs)
+
+	arena.free()
+	rm.call("reset_run", false)
+	logs.append("[PASS] warden_blade 6-hit combo (14..28) & SlashFxSprite sword alignment")
 
 
 func _test_ember_grate_and_lore_tablet(logs: Array[String]) -> void:
