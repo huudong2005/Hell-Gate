@@ -32,8 +32,8 @@
       "image": "run.png",
       "row": 0,
       "col_start": 0,
-      "frames": 5,
-      "fps": 8,
+      "frames": 8,
+      "fps": 12,
       "loop": true
     },
     "jump": {
