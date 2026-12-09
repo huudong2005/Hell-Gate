@@ -55,6 +55,7 @@ func _run_deferred() -> void:
 	await _test_player_artpass_and_visual_pivot(logs)
 	await _test_ember_grate_and_lore_tablet(logs)
 	await _test_biome3_enemies_and_azrael(logs)
+	await _test_god_mode_full_immunity(logs)
 	await _test_biome2_to_biome3_and_debug_warp(logs)
 
 	if FileAccess.file_exists(TEST_SAVE_PATH):
@@ -490,6 +491,108 @@ func _test_biome3_enemies_and_azrael(logs: Array[String]) -> void:
 
 	arena.free()
 	logs.append("[PASS] Biome 3 enemies (CinderKnight, WickLeechImp, ObsidianGoliath, Gatekeeper) & AzraelBoss")
+
+
+func _test_god_mode_full_immunity(logs: Array[String]) -> void:
+	var rm := root.get_node_or_null("RunManager")
+	var dm := root.get_node_or_null("DebugManager")
+	dm.call("set_test_override_mode", 1)
+	rm.call("start_run", 309)
+	rm.call("debug_set_torch", 80.0)
+
+	var arena := Node2D.new()
+	root.add_child(arena)
+	_add_test_floor(arena, 256.0, 1200.0)
+
+	var player := (load("res://scenes/Player.tscn") as PackedScene).instantiate() as CharacterBody2D
+	player.position = Vector2(200.0, 256.0)
+	arena.add_child(player)
+
+	var azrael := (load("res://scenes/enemies/AzraelBoss.tscn") as PackedScene).instantiate()
+	azrael.position = Vector2(260.0, 256.0)
+	azrael.set("arena_x_min", 60.0)
+	azrael.set("arena_x_max", 580.0)
+	arena.add_child(azrael)
+
+	# 1. Enable God Mode BEFORE hazard eruption -> complete immunity
+	dm.call("set_god_mode", true)
+
+	var grate := (load("res://scenes/props/EmberGrate.tscn") as PackedScene).instantiate()
+	grate.position = Vector2(200.0, 256.0)
+	arena.add_child(grate)
+	grate.call("configure", "god_test_grate", 3, 2.65)
+
+	await physics_frame
+	await physics_frame
+
+	_assert_eq(bool(rm.get("debug_god_mode")), true, "God Mode enabled on RunManager", logs)
+	_assert_eq(bool(player.call("is_invulnerable")), true, "Player.is_invulnerable() true in God Mode", logs)
+
+	var pos_before := player.global_position
+	var hit_ok := bool(player.call("receive_hit", 35, azrael.global_position, 190.0))
+	_assert_eq(hit_ok, false, "God Mode: Player.receive_hit() returns false immediately", logs)
+	_assert_eq(int(rm.get("player_hp")), 100, "God Mode: Player HP unchanged after receive_hit", logs)
+	_assert_true(int(player.get("_state").state) != 6, "God Mode: Player does not enter HURT state", logs)
+	_assert_approx(float(player.get("_hurt_flash_timer")), 0.0, 0.001, "God Mode: no hurt red flash", logs)
+	_assert_approx(float(player.get("_shake_time_left")), 0.0, 0.001, "God Mode: no camera shake", logs)
+	_assert_approx(player.velocity.x, 0.0, 0.01, "God Mode: no knockback velocity", logs)
+
+	# Azrael roar pushback ignored
+	azrael.call("_push_player_from_roar")
+	_assert_approx(player.global_position.x, pos_before.x, 0.01, "God Mode: Azrael._push_player_from_roar() does not push Player", logs)
+
+	# Direct torch drain & step torch drain blocked
+	rm.call("drain_torch_direct", 12.0)
+	rm.call("step", 5.0)
+	_assert_approx(float(rm.get("torch_fuel")), 80.0, 0.01, "God Mode: torch_fuel does not decrease from drain_torch_direct or step", logs)
+
+	# EmberGrate ERUPT & EnemyProjectile (with torch_drain + pull_px) blocked
+	await physics_frame
+	_assert_eq(int(rm.get("player_hp")), 100, "God Mode: EmberGrate ERUPT does not damage Player", logs)
+
+	var proj := (load("res://scenes/enemies/EnemyProjectile.tscn") as PackedScene).instantiate()
+	proj.global_position = player.global_position + Vector2(0.0, -16.0)
+	arena.add_child(proj)
+	proj.call("configure", {
+		"direction": Vector2.LEFT,
+		"damage": 20,
+		"torch_drain": 8.0,
+		"pull_px": 48.0,
+		"pull_origin_x": azrael.global_position.x,
+		"json_path": "res://art/projectile_shadow_orb.json",
+	})
+	proj.call("_hit_player", player)
+	_assert_eq(int(rm.get("player_hp")), 100, "God Mode: EnemyProjectile does not damage Player", logs)
+	_assert_approx(float(rm.get("torch_fuel")), 80.0, 0.01, "God Mode: EnemyProjectile does not drain torch", logs)
+	_assert_approx(player.global_position.x, pos_before.x, 0.01, "God Mode: EnemyProjectile does not pull Player", logs)
+	if is_instance_valid(proj):
+		proj.queue_free()
+	if is_instance_valid(grate):
+		grate.free()
+
+	# 2. Disable God Mode -> normal damage, knockback, pushback, and torch drain restored
+	dm.call("set_god_mode", false)
+	_assert_eq(bool(rm.get("debug_god_mode")), false, "God Mode disabled on RunManager", logs)
+	_assert_eq(bool(player.call("is_invulnerable")), false, "Player.is_invulnerable() false after disabling God Mode", logs)
+
+	rm.call("drain_torch_direct", 10.0)
+	_assert_approx(float(rm.get("torch_fuel")), 70.0, 0.01, "God Mode OFF: drain_torch_direct() reduces torch normally", logs)
+
+	var pre_roar_x := player.global_position.x
+	azrael.call("_push_player_from_roar")
+	_assert_true(player.global_position.x < pre_roar_x - 10.0, "God Mode OFF: Azrael._push_player_from_roar() pushes Player normally", logs)
+
+	var hurt_ok := bool(player.call("receive_hit", 25, azrael.global_position, 150.0))
+	_assert_eq(hurt_ok, true, "God Mode OFF: Player.receive_hit() returns true", logs)
+	_assert_eq(int(rm.get("player_hp")), 75, "God Mode OFF: Player HP reduced normally (100 -> 75)", logs)
+	_assert_eq(int(player.get("_state").state), 6, "God Mode OFF: Player enters HURT state", logs)
+	await physics_frame
+	_assert_true(player.velocity.x < -50.0, "God Mode OFF: Player receives knockback velocity", logs)
+
+	dm.call("reset_debug_flags")
+	arena.free()
+	rm.call("reset_run", false)
+	logs.append("[PASS] God Mode full immunity (receive_hit, Azrael roar push, torch drain, hazards) & normal restore")
 
 
 func _test_biome2_to_biome3_and_debug_warp(logs: Array[String]) -> void:

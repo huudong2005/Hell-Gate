@@ -357,15 +357,26 @@ func _extinguish_arena_braziers() -> void:
 			node.call("extinguish")
 
 
+func _is_god_mode_active() -> bool:
+	if is_instance_valid(RunManager) and bool(RunManager.get("debug_god_mode")):
+		return true
+	if is_inside_tree():
+		var dm := get_node_or_null("/root/DebugManager")
+		if dm != null and dm.has_method("is_god_mode") and bool(dm.call("is_god_mode")):
+			return true
+	return false
+
+
 func _push_player_from_roar() -> void:
+	if _is_god_mode_active():
+		return
 	var player := _get_player()
 	if player == null:
 		return
 	if global_position.distance_to(player.global_position) <= 140.0 and absf(player.global_position.y - global_position.y) <= 44.0:
 		if player.has_method("move_and_collide"):
 			var dir := -1.0 if player.global_position.x < global_position.x else 1.0
-			if player.has_method("move_and_collide"):
-				player.call("move_and_collide", Vector2(dir * 36.0, 0.0))
+			player.call("move_and_collide", Vector2(dir * 36.0, 0.0))
 
 
 func _spawn_pixelfx_burst(json_path: String, fx_facing: int, fx_scale: float = 1.0) -> void:

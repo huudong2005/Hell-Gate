@@ -193,8 +193,18 @@ func _physics_process(delta: float) -> void:
 	_update_debug_hud(res)
 
 
+func _is_god_mode_active() -> bool:
+	if is_instance_valid(RunManager) and bool(RunManager.get("debug_god_mode")):
+		return true
+	if is_inside_tree():
+		var dm := get_node_or_null("/root/DebugManager")
+		if dm != null and dm.has_method("is_god_mode") and bool(dm.call("is_god_mode")):
+			return true
+	return false
+
+
 func is_invulnerable() -> bool:
-	return _is_dead or _state.invuln_timer > 0.0
+	return _is_dead or _is_god_mode_active() or _state.invuln_timer > 0.0
 
 
 func get_facing() -> int:
@@ -202,6 +212,8 @@ func get_facing() -> int:
 
 
 func receive_hit(damage: int, source_pos: Vector2, knockback_speed: float = -1.0) -> bool:
+	if _is_god_mode_active():
+		return false
 	if is_invulnerable():
 		if not _is_dead and _state.state == _PlayerStateMachine.State.DODGE and _state.invuln_timer > 0.0:
 			_try_trigger_ashen_retaliation()

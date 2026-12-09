@@ -92,9 +92,9 @@
 
 ## 4. Màn Thắng Cuối (3-Biome Victory) & UI Hệ thống GĐ3
 
-### 4.1. Màn Thắng Cuối (`VictoryScreen` khi `biome_id >= 3`)
+### 4.1. Màn Thắng Cuối (`VictoryScreen` khi `biome_id >= 3`) `[ĐÃ CHỐT]`
 
-> **Phân biệt rõ với màn thắng tạm GĐ2:** Trong `COPY-GD2.md`, `biome2_victory_title` (`VƯỢT QUA CỔNG ĐỊA NGỤC`) dùng cho trạng thái tạm dừng ở cuối Biome 2 (`"qua cả hai tầng ngục"`). Ở GĐ3, khi hạ *Vua Nguyền Azrael* và hoàn thành cả 3 tầng, dùng bộ key `biome3_victory_*` để khẳng định thắng trọn vẹn toàn bộ run.
+> **Chốt tiêu đề màn thắng cuối:** Dùng **`PHÁ TAN CỔNG ĐỊA NGỤC`** (`biome3_victory_title`) thay cho phương án còn lại `"VƯỢT QUA CỔNG ĐỊA NGỤC"` (vốn là `biome2_victory_title` cho trạng thái thắng tạm cuối Biome 2 trong `COPY-GD2.md`). Ở GĐ3, khi hạ *Vua Nguyền Azrael* và hoàn thành cả 3 tầng, dùng bộ key `biome3_victory_*` để khẳng định thắng trọn vẹn toàn bộ run.
 
 - **Tiêu đề (`biome3_victory_title`):** `PHÁ TAN CỔNG ĐỊA NGỤC`
 - **Phụ đề *(tùy chọn)* (`biome3_victory_subtitle`):** `CURSE BROKEN — HELL GATE UNSEALED`
@@ -123,9 +123,13 @@
 
 ---
 
-## 5. Danh mục `[CẦN XÁC MINH]` & Bàn giao
+## 5. Trạng thái Chốt, `[CẦN XÁC MINH]` & Bàn giao
 
+### 5.1. Đã chốt
+1. **Tiêu đề màn thắng cuối (`[ĐÃ CHỐT]`):** Chốt dùng **`PHÁ TAN CỔNG ĐỊA NGỤC`** (`biome3_victory_title`), thay cho phương án còn lại `"VƯỢT QUA CỔNG ĐỊA NGỤC"`.
+2. **Số lượng vũ khí (`[ĐÃ CHỐT]`):** Ghi nhận giữ nguyên **`5` vũ khí** (`4` vũ khí gốc: *Kiếm Gác Ngục*, *Nỏ Xương Đen*, *Song Đao Bóng Tối*, *Rìu Phán Xử* + `1` Blueprint: *Đại Kiếm Lửa Ngục*), không mở rộng lên `10+` trong GĐ3.
+
+### 5.2. Danh mục `[CẦN XÁC MINH]` còn mở
 1. **Chốt ngữ cảnh ngưỡng pha Boss *Azrael* (`<= 70%` / `<= 35%`):** Câu thoại Pha 2 và Pha 3 gắn theo ngưỡng từ `GAME-DESIGN.md §20`, chờ QA playtest GĐ3 kiểm tra thời gian hiển thị thực tế (`2–3s`) trên `BossBarBox`.
-2. **Tiêu đề màn thắng cuối (`PHÁ TAN CỔNG ĐỊA NGỤC` vs `VƯỢT QUA CỔNG ĐỊA NGỤC`):** Đã tách `biome3_victory_*` khỏi `biome2_victory_*` để phân biệt thắng 3 tầng thật với thắng tạm GĐ2 — *cần `frontend` & chủ dự án xác nhận có giữ tên mới này hay hoán đổi.*
-3. **Phạm vi Lore Bia Đá (`lore_b3_*`):** Đã chuẩn bị 3 bia đá ngắn khớp `GD3-PLAN.md §2.4`; nếu GĐ3 chưa mở `LoreTablet` thì chỉ cần giữ `biome3_intro` + `biome3_intro_short`.
-4. **Hành vi `God Mode` & nhãn Debug (`F1`):** Ngắn gọn cho card `220×230 px`; *cần `frontend` / `backend` xác nhận độ dài nhãn nút không bị tràn chữ trên font pixel.*
+2. **Phạm vi Lore Bia Đá (`lore_b3_*`):** Đã chuẩn bị 3 bia đá ngắn khớp `GD3-PLAN.md §2.4`; nếu GĐ3 chưa mở `LoreTablet` thì chỉ cần giữ `biome3_intro` + `biome3_intro_short`.
+3. **Hành vi `God Mode` & nhãn Debug (`F1`):** Ngắn gọn cho card `220×230 px`; *cần `frontend` / `backend` xác nhận độ dài nhãn nút không bị tràn chữ trên font pixel.*

@@ -208,7 +208,7 @@ func step(delta: float) -> void:
 
 	if is_near_lit_brazier:
 		torch_fuel = minf(max_torch_fuel, torch_fuel + _GameData.BRAZIER_AURA_REFILL_PER_SEC * safe_dt)
-	elif not debug_torch_frozen:
+	elif not debug_torch_frozen and not _is_god_mode_active():
 		var mut_mods := get_mutation_modifiers()
 		var drain_mult := shop_torch_drain_mult * float(mut_mods.get("torch_drain_mult", 1.0))
 		var base_drain := torch_drain_override if torch_drain_override >= 0.0 else _GameData.get_torch_drain_per_sec(current_biome)
@@ -232,13 +232,23 @@ func step(delta: float) -> void:
 		torch_changed.emit(torch_fuel, max_torch_fuel, new_tier)
 
 
+func _is_god_mode_active() -> bool:
+	if debug_god_mode:
+		return true
+	if is_inside_tree():
+		var dm := get_node_or_null("/root/DebugManager")
+		if dm != null and dm.has_method("is_god_mode") and bool(dm.call("is_god_mode")):
+			return true
+	return false
+
+
 ## Applies damage to the player; transitions to GAME_OVER if HP reaches 0.
 ## On death, unsubmitted run_cells, active_mutations, and shop_purchases are cleared
 ## while persistent meta in SaveManager stays intact.
 func apply_damage(amount: int) -> int:
 	if run_state != RunState.PLAYING or amount <= 0:
 		return player_hp
-	if debug_god_mode:
+	if _is_god_mode_active():
 		return player_hp
 
 	player_hp = maxi(0, player_hp - amount)
@@ -756,7 +766,7 @@ static func run_state_name(state: int) -> String:
 func drain_torch_direct(amount: float) -> float:
 	if run_state != RunState.PLAYING or amount <= 0.0:
 		return torch_fuel
-	if debug_torch_frozen or debug_god_mode:
+	if debug_torch_frozen or _is_god_mode_active():
 		return torch_fuel
 
 	var old_fuel := torch_fuel

@@ -47,7 +47,7 @@ theme_override_constants/separation = 5
 [node name="TitleLabel" type="Label" parent="CenterContainer/CardPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "VƯỢT QUA NGỤC TỐI"
+text = "PHÁ TAN CỔNG ĐỊA NGỤC"
 horizontal_alignment = 1
 
 [node name="SubtitleLabel" type="Label" parent="CenterContainer/CardPanel/MarginContainer/VBoxContainer"]

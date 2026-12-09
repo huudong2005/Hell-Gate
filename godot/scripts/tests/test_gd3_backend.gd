@@ -394,6 +394,23 @@ func _test_debug_manager_and_commands(logs: Array[String]) -> void:
 	rm.apply_damage(999)
 	_assert_eq(rm.player_hp, 100, "god_mode blocks all damage", logs)
 	_assert_eq(rm.run_state, _RunManager.RunState.PLAYING, "god_mode prevents GAME_OVER", logs)
+	rm.step(10.0)
+	_assert_approx(rm.torch_fuel, 100.0, 0.01, "god_mode blocks torch drain during step()", logs)
+	rm.drain_torch_direct(15.0)
+	_assert_approx(rm.torch_fuel, 100.0, 0.01, "god_mode blocks drain_torch_direct()", logs)
+
+	# Disabling God Mode restores normal damage + torch drain
+	dm.set_god_mode(false)
+	_assert_eq(rm.debug_god_mode, false, "set_god_mode(false) clears debug_god_mode", logs)
+	rm.drain_torch_direct(10.0)
+	_assert_approx(rm.torch_fuel, 90.0, 0.01, "disabling god_mode allows drain_torch_direct()", logs)
+	rm.step(5.0)
+	_assert_approx(rm.torch_fuel, 81.0, 0.01, "disabling god_mode allows torch drain during step()", logs)
+	rm.apply_damage(20)
+	_assert_eq(rm.player_hp, 80, "disabling god_mode allows apply_damage()", logs)
+	dm.heal_full()
+	dm.set_torch(100.0)
+	dm.set_god_mode(true)
 
 	# Torch frozen + set_torch
 	_assert_eq(dm.set_torch(40.0), true, "set_torch(40.0) succeeds", logs)

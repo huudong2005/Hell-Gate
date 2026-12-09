@@ -26,6 +26,13 @@
 - **Bản vá cuối trước close-out:** Sửa `shop_overlay.gd:330` từ chuỗi hard-code `"Chỉ bán ở Tầng 2: Hầm Mộ Tro Tàn."` sang đọc động danh sách `biomes` của món qua `_format_allowed_biomes()` (đồng bộ với dòng 235), chạy lại `test_gd2_frontend.gd` (`163/163 PASS`) và `test_gd3_frontend.gd` (`81/81 PASS`).
 - **Nghiệm thu QA (GĐ3 close-out trước đợt nối sprite):** **PASS KIỂM TRA HEADLESS** — `1338/1338` assertions PASS qua 11 bộ test (`823/823` GĐ0–GĐ2 + `515/515` GĐ3) + `4/4` smoke test scene (`MainMenu`, `Biome1`, `Biome2`, `Biome3` exit `0`). Chi tiết và các mục chờ anh Đông playtest GUI thật trên máy xem [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md).
 - **Nghiệm thu QA mới nhất (sau nối sprite hiệp sĩ áo choàng đỏ):** **PASS** — **`1,374/1,374` assertions PASS**, **`4/4` smoke test scene exit `0`**, **`14/14` sheet PNG sạch alpha**.
+- **Nghiệm thu QA mới nhất (sau chốt 3 quyết định GĐ3 & vá God Mode):** **PASS KIỂM TRA HEADLESS** — **`1,402/1,402` assertions PASS** (`11/11` bộ test: `823/823` GĐ0–GĐ2 + `579/579` GĐ3), **`4/4` smoke test scene exit `0`** (chi tiết tại [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md)).
+
+### 3 Quyết định GĐ3 đã chốt
+
+- **Số vũ khí:** giữ nguyên **`5`** (`4` vũ khí cơ bản + `1` Blueprint *Đại Kiếm Lửa Ngục*), không thêm.
+- **God Mode (`Bất tử`):** miễn nhiễm hoàn toàn (máu, đuốc kể cả `step()` & `drain_torch_direct()`, knockback, trạng thái `HURT`/flash/shake, sóng đẩy lùi của Azrael, hiệu ứng bất lợi; tắt God Mode chơi bình thường).
+- **Tiêu đề màn thắng cuối:** **`"PHÁ TAN CỔNG ĐỊA NGỤC"`** (đồng bộ `VictoryScreen.tscn`, `victory_screen.gd`, `game_data.gd`, `docs/COPY-GD3.md`).
 
 ### Cập nhật Sprite Nhân vật — Bộ Hiệp sĩ Áo choàng đỏ
 
@@ -88,7 +95,7 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome2.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome3.tscn
     ```
-- Chạy 11 bộ unit test GĐ0–GĐ3 (tổng **`1338/1338` assertions PASS**, exit code `0` theo [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md)):
+- Chạy 11 bộ unit test GĐ0–GĐ3 (tổng **`1,402/1,402` assertions PASS**, `11/11` bộ test, `4/4` smoke test scene exit `0` theo [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md)):
   - **GĐ0 + GĐ1 (`323/323`):**
     - `test_seams.gd` (`74/74 assertions`)
     - `test_gd1_seams.gd` (`117/117 assertions`)
@@ -98,10 +105,10 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     - `test_gd2_backend.gd` (`173/173 assertions`)
     - `test_gd2_frontend.gd` (`163/163 assertions`)
     - `test_gd2_gameplay.gd` (`164/164 assertions`)
-  - **GĐ3 (`515/515`):**
-    - `test_gd3_backend.gd` (`155/155 assertions`)
+  - **GĐ3 (`579/579`):**
+    - `test_gd3_backend.gd` (`161/161 assertions`)
     - `test_gd3_frontend.gd` (`81/81 assertions`)
-    - `test_gd3_gameplay.gd` (`170/170 assertions`)
+    - `test_gd3_gameplay.gd` (`228/228 assertions`)
     - `test_gd3_audio.gd` (`109/109 assertions`)
   ```powershell
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_seams.gd

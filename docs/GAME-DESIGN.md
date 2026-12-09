@@ -583,7 +583,7 @@ Mỗi Biome có **1 Phòng Shop an toàn** (có sẵn `1` Đài Lửa miễn ph�
         │                                                  Giữ Meta (Blueprint, Mutation, Kỷ lục)
         │
         └──► [Hạ Vua Nguyền Azrael & bước qua Cổng Địa Ngục]
-                                                   ──► Màn hình Thắng ("VƯỢT QUA CỔNG ĐỊA NGỤC")
+                                                   ──► Màn hình Thắng ("PHÁ TAN CỔNG ĐỊA NGỤC")
                                                        └── Tự quy đổi Cells dư vào Meta + Lưu Kỷ lục -> Chơi lại
 ```
 
