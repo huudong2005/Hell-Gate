@@ -251,6 +251,14 @@ func _test_art_pass_loader_and_juice(logs: Array[String]) -> void:
 		var res := _SpriteSheetLoader.build_sprite_frames_from_json(json_path)
 		_assert_eq(bool(res.get("ok", false)), true, "ArtPass JSON valid: %s" % json_path, logs)
 
+	var knight_loaded := _SpriteSheetLoader.build_sprite_frames_from_json("res://art/knight/knight_red_cape.json")
+	_assert_eq(bool(knight_loaded.get("ok", false)), true, "SpriteSheetLoader loads knight_red_cape.json (per-anim image)", logs)
+	var k_frames: SpriteFrames = knight_loaded.get("frames", null)
+	_assert_true(k_frames != null, "knight_red_cape SpriteFrames valid", logs)
+	if k_frames != null:
+		for anim in ["idle", "walk", "run", "jump", "fall", "dash", "dodge", "combo1", "combo2", "combo3", "air_attack", "hurt", "die", "death", "interact", "injured_recover", "jump_anticipation", "jump_up", "land", "attack_windup", "attack_strike", "attack_recovery"]:
+			_assert_true(k_frames.has_animation(anim), "knight_red_cape has '%s' animation" % anim, logs)
+
 	var sq_jump := _JuiceEffects.compute_squash_target("jumped")
 	_assert_true(sq_jump.x < 1.0 and sq_jump.y > 1.0, "Jump stretches vertically", logs)
 	var sq_land := _JuiceEffects.compute_squash_target("landed", 360.0)
@@ -287,6 +295,7 @@ func _test_player_artpass_and_visual_pivot(logs: Array[String]) -> void:
 	player.position = Vector2(200.0, 256.0)
 	arena.add_child(player)
 	await physics_frame
+	await physics_frame
 
 	var vp := player.get_node_or_null("VisualPivot") as Node2D
 	var col := player.get_node_or_null("CollisionShape2D") as CollisionShape2D
@@ -296,6 +305,42 @@ func _test_player_artpass_and_visual_pivot(logs: Array[String]) -> void:
 	_assert_true(vp != null, "Player has VisualPivot", logs)
 	_assert_true(cape != null, "VisualPivot has CapeTrail", logs)
 	_assert_true(spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation("jump_anticipation"), "Player uses 12-row artpass sheet", logs)
+	_assert_true(spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation("combo1") and spr.sprite_frames.has_animation("combo2") and spr.sprite_frames.has_animation("combo3") and spr.sprite_frames.has_animation("air_attack"), "Player knight sheet has combo1..3 & air_attack", logs)
+	_assert_true(spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation("walk") and spr.sprite_frames.has_animation("interact") and spr.sprite_frames.has_animation("injured_recover"), "Player knight sheet has walk, interact, injured_recover", logs)
+	_assert_eq(spr.offset, Vector2(0, -27), "Player AnimatedSprite2D offset matches knight_red_cape.json (0,-27)", logs)
+
+	# Attack step anim mapping: combo1..3 on ground, air_attack in air
+	_assert_eq(str(player.call("_resolve_attack_anim_name", 0)), "combo1", "Ground step 0 resolves to combo1", logs)
+	_assert_eq(str(player.call("_resolve_attack_anim_name", 1)), "combo2", "Ground step 1 resolves to combo2", logs)
+	_assert_eq(str(player.call("_resolve_attack_anim_name", 2)), "combo3", "Ground step 2 resolves to combo3", logs)
+
+	# Airborne attack resolves to air_attack
+	player.position = Vector2(200.0, 180.0)
+	await physics_frame
+	await physics_frame
+	_assert_eq(str(player.call("_resolve_attack_anim_name", 0)), "air_attack", "Airborne attack resolves to air_attack", logs)
+	player.position = Vector2(200.0, 256.0)
+	await physics_frame
+	await physics_frame
+
+	# Brazier [E] triggers interact animation without locking state
+	var brazier := (load("res://scenes/props/Brazier.tscn") as PackedScene).instantiate()
+	brazier.set("brazier_id", "knight_test_brazier")
+	brazier.position = Vector2(210.0, 256.0)
+	arena.add_child(brazier)
+	brazier.call("interact")
+	_assert_eq(str(spr.animation), "interact", "Brazier interact triggers player interact animation", logs)
+
+	# First heal in run triggers injured_recover once per run, resets on start_run
+	rm.call("apply_damage", 25)
+	rm.call("heal_player", 10)
+	_assert_eq(str(spr.animation), "injured_recover", "First heal in run triggers injured_recover animation", logs)
+	_assert_eq(bool(player.get("_played_first_heal_recover")), true, "_played_first_heal_recover set after first heal", logs)
+	player.call("play_interact_anim")
+	rm.call("heal_player", 10)
+	_assert_eq(str(spr.animation), "interact", "Second heal in same run does not replay injured_recover", logs)
+	rm.call("start_run", 305)
+	_assert_eq(bool(player.get("_played_first_heal_recover")), false, "_played_first_heal_recover resets on new run", logs)
 
 	# Simulate squash on VisualPivot & ensure colliders stay unscaled
 	vp.scale = _JuiceEffects.compute_squash_target("landed", 360.0)

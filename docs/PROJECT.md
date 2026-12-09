@@ -21,10 +21,23 @@
 - **Nội dung đã triển khai & nghiệm thu:**
   - **Biome 3 (*Thánh Điện Lò Ngục* / `Biome3.tscn`):** layout từ `MapGenerator` + `BiomeLevelBuilder`, Sàn Lưới Than (`EmberGrate`), `3` Bia Cổ Tự (`LoreTablet` + `LorePanel`), `4` quái mới (`CinderKnight`, `WickLeechImp`, `BloodSigilAcolyte`, `ObsidianGoliath`), Elite *Kẻ Gác Cổng Hắc Diện* (`ObsidianGatekeeper`, `480 HP`), Boss cuối *Vua Nguyền Azrael* (`AzraelBoss`, `950 HP`, 3 pha `70%`/`35%`, 2 Đài Lửa đấu trường, `ShadowOrb`), `ExitGate` -> `VictoryScreen` (`PHÁ TAN CỔNG ĐỊA NGỤC`, `3/3 Tầng`).
   - **Tái cân bằng Đuốc & Save/Load:** `GameData.TORCH_DRAIN_PER_SEC = 1.8` (`55.6s`), quy tắc Đài Lửa `MapGenerator`, `SaveDataCodec` + `SaveManager` giữ `SCHEMA_VERSION = 1` tương thích ngược GĐ2 -> GĐ3 (`discovered_lore`, `best_biome`, `runs_won`, `runs_played`, `music_volume = 0.75`).
-  - **Art Pass, Juice & Âm thanh:** `Player.tscn` tách `VisualPivot` khỏi `CollisionShape2D` & `PlayerHurtbox`, `SpriteSheetLoader` + `JuiceEffects` (`CapeTrail`, squash/stretch), `AudioManager` autoload + `ProceduralAudio` (24 SFX + 5 loop nhạc), `default_bus_layout.tres` (`Master`, `SFX`, `Music`) & slider `Âm lượng nhạc` trong `SettingsMenu`.
+  - **Art Pass, Sprite Nhân vật & Âm thanh:** `Player.tscn` tách `VisualPivot` khỏi `CollisionShape2D` & `PlayerHurtbox`; sprite nhân vật đã chuyển sang bộ hiệp sĩ áo choàng đỏ (`godot/art/knight/knight_red_cape.json` — chi tiết ở mục bên dưới), `SpriteSheetLoader` + `JuiceEffects` (`CapeTrail`, squash/stretch), `AudioManager` autoload + `ProceduralAudio` (24 SFX + 5 loop nhạc), `default_bus_layout.tres` (`Master`, `SFX`, `Music`) & slider `Âm lượng nhạc` trong `SettingsMenu`.
   - **Debug Mode:** `DebugManager` autoload + `DebugOverlay [F1]` + `DebugCommands` (tắt toàn bộ khi chạy release build).
 - **Bản vá cuối trước close-out:** Sửa `shop_overlay.gd:330` từ chuỗi hard-code `"Chỉ bán ở Tầng 2: Hầm Mộ Tro Tàn."` sang đọc động danh sách `biomes` của món qua `_format_allowed_biomes()` (đồng bộ với dòng 235), chạy lại `test_gd2_frontend.gd` (`163/163 PASS`) và `test_gd3_frontend.gd` (`81/81 PASS`).
-- **Nghiệm thu QA:** **PASS KIỂM TRA HEADLESS** — **`1338/1338` assertions PASS** qua 11 bộ test (`823/823` GĐ0–GĐ2 + `515/515` GĐ3) + **`4/4` smoke test scene** (`MainMenu`, `Biome1`, `Biome2`, `Biome3` exit `0`). Chi tiết và các mục chờ anh Đông playtest GUI thật trên máy xem [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md).
+- **Nghiệm thu QA (GĐ3 close-out trước đợt nối sprite):** **PASS KIỂM TRA HEADLESS** — `1338/1338` assertions PASS qua 11 bộ test (`823/823` GĐ0–GĐ2 + `515/515` GĐ3) + `4/4` smoke test scene (`MainMenu`, `Biome1`, `Biome2`, `Biome3` exit `0`). Chi tiết và các mục chờ anh Đông playtest GUI thật trên máy xem [QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md).
+- **Nghiệm thu QA mới nhất (sau nối sprite hiệp sĩ áo choàng đỏ):** **PASS** — **`1,374/1,374` assertions PASS**, **`4/4` smoke test scene exit `0`**, **`14/14` sheet PNG sạch alpha**.
+
+### Cập nhật Sprite Nhân vật — Bộ Hiệp sĩ Áo choàng đỏ
+
+- **Bộ asset mới (`godot/art/knight/`):** chuyển từ sheet đơn cũ sang bộ hiệp sĩ áo choàng đỏ (kèm đèn lồng trên hông) gồm **14 sheet PNG** kích thước frame **`104×64`** (`idle.png`, `walk.png`, `run.png`, `jump.png`, `fall.png`, `dash.png`, `combo1.png`, `combo2.png`, `combo3.png`, `air_attack.png`, `hurt.png`, `die.png`, `interact.png`, `injured_recover.png`; kèm sheet tham chiếu `godot/art/knight_red_cape.png`).
+- **Cấu hình căn chỉnh & animation (`godot/art/knight/knight_red_cape.json`):**
+  - `frame_size`: `[104, 64]`, `pivot`: `[52, 59]`, `offset`: `[0, -27]` (đã đồng bộ tại `AnimatedSprite2D` trong `godot/scenes/Player.tscn`).
+  - Tổng **22 animations**: 14 animations gốc từ 14 sheet + 8 mapping/phân pha (`jump_anticipation`, `jump_up`, `land`, `dodge`, `attack_windup`, `attack_strike`, `attack_recovery`, `death`).
+- **Nâng cấp code & gameplay (`SpriteSheetLoader`, `Player`, `Brazier`, `RunManager`):**
+  - `godot/scripts/art/sprite_sheet_loader.gd`: `SpriteSheetLoader` hỗ trợ cấu trúc **multi-image per-animation** (đọc trường `"image"` riêng ở từng entry animation trong JSON, cache texture dùng chung) trong khi vẫn tương thích ngược với JSON 1 ảnh.
+  - `godot/scripts/player.gd`: nạp ưu tiên `res://art/knight/knight_red_cape.json` (fallback `player_sheet_artpass.json` -> `player_sheet.png`), map combo mặt đất `combo1` -> `combo2` -> `combo3` và đòn không trung `air_attack`.
+  - `godot/scripts/combat/brazier.gd`: kích hoạt animation `interact` trên Player khi tương tác Đài Lửa `[E]`.
+  - `godot/scripts/run/run_manager.gd` + `player.gd`: phát signal `player_healed` để kích hoạt animation `injured_recover` khi hồi máu lần đầu trong mỗi run (reset cờ mỗi run mới).
 
 ## Trạng thái đối chiếu `project.godot` hiện tại
 

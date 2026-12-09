@@ -1,0 +1,192 @@
+{
+  "frame_size": [
+    104,
+    64
+  ],
+  "pivot": [
+    52,
+    59
+  ],
+  "offset": [
+    0,
+    -27
+  ],
+  "animations": {
+    "idle": {
+      "image": "idle.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 5,
+      "fps": 8,
+      "loop": true
+    },
+    "walk": {
+      "image": "walk.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": true
+    },
+    "run": {
+      "image": "run.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 5,
+      "fps": 12,
+      "loop": true
+    },
+    "jump": {
+      "image": "jump.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 5,
+      "fps": 12,
+      "loop": false
+    },
+    "fall": {
+      "image": "fall.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": true
+    },
+    "dash": {
+      "image": "dash.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 16,
+      "loop": false
+    },
+    "combo1": {
+      "image": "combo1.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 8,
+      "fps": 15,
+      "loop": false
+    },
+    "combo2": {
+      "image": "combo2.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 5,
+      "fps": 13,
+      "loop": false
+    },
+    "combo3": {
+      "image": "combo3.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 5,
+      "fps": 14,
+      "loop": false
+    },
+    "air_attack": {
+      "image": "air_attack.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 14,
+      "loop": false
+    },
+    "hurt": {
+      "image": "hurt.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 3,
+      "fps": 12,
+      "loop": false
+    },
+    "die": {
+      "image": "die.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 9,
+      "loop": false
+    },
+    "interact": {
+      "image": "interact.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 3,
+      "fps": 8,
+      "loop": false
+    },
+    "injured_recover": {
+      "image": "injured_recover.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 3,
+      "fps": 8,
+      "loop": false
+    },
+    "jump_anticipation": {
+      "image": "jump.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 2,
+      "fps": 18,
+      "loop": false
+    },
+    "jump_up": {
+      "image": "jump.png",
+      "row": 0,
+      "col_start": 1,
+      "frames": 3,
+      "fps": 12,
+      "loop": false
+    },
+    "land": {
+      "image": "jump.png",
+      "row": 0,
+      "col_start": 4,
+      "frames": 1,
+      "fps": 16,
+      "loop": false
+    },
+    "dodge": {
+      "image": "dash.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 6,
+      "fps": 16,
+      "loop": false
+    },
+    "attack_windup": {
+      "image": "combo1.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 3,
+      "fps": 16,
+      "loop": false
+    },
+    "attack_strike": {
+      "image": "combo1.png",
+      "row": 0,
+      "col_start": 3,
+      "frames": 4,
+      "fps": 18,
+      "loop": false
+    },
+    "attack_recovery": {
+      "image": "combo1.png",
+      "row": 0,
+      "col_start": 7,
+      "frames": 1,
+      "fps": 12,
+      "loop": false
+    },
+    "death": {
+      "image": "die.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 9,
+      "loop": false
+    }
+  }
+}

@@ -49,7 +49,7 @@ default_color = Color(0.85098, 0.14902, 0.219608, 0.92)
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="VisualPivot"]
 z_index = 1
 centered = true
-offset = Vector2(0, -22)
+offset = Vector2(0, -27)
 
 [node name="SlashFxSprite" type="AnimatedSprite2D" parent="."]
 visible = false

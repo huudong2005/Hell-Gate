@@ -14,6 +14,7 @@ const _DamageNumberScene := preload("res://scenes/combat/DamageNumber.tscn")
 const _HitSparksScene := preload("res://scenes/combat/HitSparks.tscn")
 const _PixelfxBurstScene := preload("res://scenes/combat/PixelfxBurst.tscn")
 
+const PLAYER_KNIGHT_JSON_PATH := "res://art/knight/knight_red_cape.json"
 const PLAYER_ARTPASS_JSON_PATH := "res://art/player_sheet_artpass.json"
 const PLAYER_SHEET_PATH := "res://art/player_sheet.png"
 const SLASH_JSON_PATH := "res://fx/sword-slash.json"
@@ -86,6 +87,11 @@ var _cape_elapsed: float = 0.0
 var _attack_squash_phase: String = ""
 var _last_torch_tier: int = 2
 var _torch_tier_ready: bool = false
+var _active_attack_anim: String = ""
+var _paused_by_freeze: bool = false
+var _override_anim_name: String = ""
+var _override_anim_timer: float = 0.0
+var _played_first_heal_recover: bool = false
 
 
 func _ready() -> void:
@@ -112,7 +118,12 @@ func _ready() -> void:
 		RunManager.torch_changed.connect(_on_torch_changed)
 	if not RunManager.run_state_changed.is_connected(_on_run_state_changed):
 		RunManager.run_state_changed.connect(_on_run_state_changed)
+	if RunManager.has_signal("player_healed") and not RunManager.is_connected("player_healed", _on_player_healed):
+		RunManager.connect("player_healed", _on_player_healed)
+	if not RunManager.biome_changed.is_connected(_on_biome_changed):
+		RunManager.biome_changed.connect(_on_biome_changed)
 
+	_reset_run_anim_flags()
 	_update_visuals(_PlayerStateMachine.StepResult.new())
 	_update_debug_hud(_PlayerStateMachine.StepResult.new())
 
@@ -225,6 +236,10 @@ func receive_hit(damage: int, source_pos: Vector2, knockback_speed: float = -1.0
 
 func _enter_dead_state() -> void:
 	_is_dead = true
+	_active_attack_anim = ""
+	_override_anim_name = ""
+	_override_anim_timer = 0.0
+	_paused_by_freeze = false
 	_hide_slash_fx()
 	if cape_trail != null:
 		cape_trail.visible = false
@@ -232,6 +247,8 @@ func _enter_dead_state() -> void:
 		animated_sprite.modulate = Color(0.85, 0.35, 0.35, 0.90)
 		if animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("death"):
 			animated_sprite.play("death")
+		elif animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("die"):
+			animated_sprite.play("die")
 		else:
 			animated_sprite.animation = "dodge"
 			animated_sprite.frame = 0
@@ -241,8 +258,13 @@ func _enter_dead_state() -> void:
 func _setup_player_animations() -> void:
 	if animated_sprite == null:
 		return
-	var loaded := _SpriteSheetLoader.apply_to_animated_sprite(animated_sprite, PLAYER_ARTPASS_JSON_PATH)
+	var loaded := _SpriteSheetLoader.apply_to_animated_sprite(animated_sprite, PLAYER_KNIGHT_JSON_PATH)
 	if bool(loaded.get("ok", false)):
+		animated_sprite.play("idle")
+		return
+
+	var artpass_loaded := _SpriteSheetLoader.apply_to_animated_sprite(animated_sprite, PLAYER_ARTPASS_JSON_PATH)
+	if bool(artpass_loaded.get("ok", false)):
 		animated_sprite.play("idle")
 		return
 
@@ -437,6 +459,7 @@ func _on_torch_changed(fuel: float, max_fuel: float, tier: int) -> void:
 func _on_run_state_changed(new_state: int, _prev_state: int) -> void:
 	if new_state == RunManager.RunState.PLAYING:
 		_is_dead = false
+		_reset_run_anim_flags()
 		if cape_trail != null:
 			cape_trail.visible = true
 		if animated_sprite != null:
@@ -445,6 +468,60 @@ func _on_run_state_changed(new_state: int, _prev_state: int) -> void:
 		_on_torch_changed(RunManager.torch_fuel, RunManager.max_torch_fuel, RunManager.get_torch_tier())
 	elif new_state == RunManager.RunState.GAME_OVER:
 		_enter_dead_state()
+
+
+func _on_biome_changed(biome_id: int) -> void:
+	if biome_id == 1 and RunManager.enemies_killed == 0 and RunManager.run_time <= 0.05:
+		_reset_run_anim_flags()
+
+
+func _on_player_healed(amount: int, _current_hp: int, _max_hp: int) -> void:
+	if amount <= 0 or _is_dead or RunManager.run_state != RunManager.RunState.PLAYING:
+		return
+	if not _played_first_heal_recover:
+		_played_first_heal_recover = true
+		play_injured_recover_anim()
+
+
+func _reset_run_anim_flags() -> void:
+	_played_first_heal_recover = false
+	_override_anim_name = ""
+	_override_anim_timer = 0.0
+	_active_attack_anim = ""
+	_paused_by_freeze = false
+
+
+func play_interact_anim() -> void:
+	if _is_dead or animated_sprite == null or animated_sprite.sprite_frames == null:
+		return
+	if not animated_sprite.sprite_frames.has_animation("interact"):
+		return
+	if _state.state != _PlayerStateMachine.State.IDLE and _state.state != _PlayerStateMachine.State.RUN:
+		return
+	_start_override_anim("interact")
+
+
+func play_injured_recover_anim() -> void:
+	if _is_dead or animated_sprite == null or animated_sprite.sprite_frames == null:
+		return
+	if not animated_sprite.sprite_frames.has_animation("injured_recover"):
+		return
+	if _state.state != _PlayerStateMachine.State.IDLE and _state.state != _PlayerStateMachine.State.RUN:
+		return
+	_start_override_anim("injured_recover")
+
+
+func _start_override_anim(anim_name: String) -> void:
+	var frames := animated_sprite.sprite_frames
+	if frames == null or not frames.has_animation(anim_name):
+		return
+	var count := maxi(1, frames.get_frame_count(anim_name))
+	var fps := maxf(1.0, frames.get_animation_speed(anim_name))
+	_override_anim_name = anim_name
+	_override_anim_timer = float(count) / fps
+	animated_sprite.animation = anim_name
+	animated_sprite.frame = 0
+	animated_sprite.play(anim_name)
 
 
 func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
@@ -474,6 +551,8 @@ func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
 					_post_dodge_kill_timer = 2.0
 			"attack_started":
 				_land_anim_timer = 0.0
+				_override_anim_name = ""
+				_override_anim_timer = 0.0
 				_attack_squash_phase = "windup"
 				_visual_squash = _JuiceEffects.compute_squash_target("attack_windup")
 				_hit_targets_this_swing.clear()
@@ -485,7 +564,12 @@ func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
 					_active_step_cfg = _config.weapon_steps[step_idx]
 				else:
 					_active_step_cfg = {}
-				if animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("attack_windup"):
+				_active_attack_anim = _resolve_attack_anim_name(step_idx)
+				if not _active_attack_anim.is_empty():
+					animated_sprite.animation = _active_attack_anim
+					animated_sprite.frame = 0
+					animated_sprite.play(_active_attack_anim)
+				elif animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("attack_windup"):
 					animated_sprite.play("attack_windup")
 				elif animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("attack"):
 					animated_sprite.animation = "attack"
@@ -509,6 +593,7 @@ func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
 					)
 			"attack_finished":
 				_attack_squash_phase = ""
+				_active_attack_anim = ""
 				_hide_slash_fx()
 
 
@@ -823,29 +908,58 @@ func _on_slash_fx_finished() -> void:
 	slash_fx_sprite.visible = false
 
 
+func _resolve_attack_anim_name(step_idx: int) -> String:
+	if animated_sprite == null or animated_sprite.sprite_frames == null:
+		return ""
+	var frames := animated_sprite.sprite_frames
+	if not is_on_floor() and frames.has_animation("air_attack"):
+		return "air_attack"
+	var combo_names := ["combo1", "combo2", "combo3"]
+	var candidate: String = combo_names[mini(maxi(0, step_idx), combo_names.size() - 1)]
+	if frames.has_animation(candidate):
+		return candidate
+	return ""
+
+
 func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 	animated_sprite.flip_h = _state.facing < 0
 	var frames := animated_sprite.sprite_frames
 
 	if res.is_frozen:
-		animated_sprite.pause()
+		if animated_sprite.is_playing():
+			animated_sprite.pause()
+			_paused_by_freeze = true
 		if slash_fx_sprite.visible:
 			slash_fx_sprite.pause()
 		_was_frozen = true
+		return
 	elif _was_frozen:
 		_was_frozen = false
+		if _paused_by_freeze:
+			_paused_by_freeze = false
+			if not _is_dead and _state.state == _PlayerStateMachine.State.ATTACK:
+				animated_sprite.play()
 		if slash_fx_sprite.visible:
 			slash_fx_sprite.play()
 
+	if _state.state != _PlayerStateMachine.State.IDLE:
+		_override_anim_name = ""
+		_override_anim_timer = 0.0
+
 	match _state.state:
 		_PlayerStateMachine.State.IDLE:
-			if _land_anim_timer > 0.0 and frames != null and frames.has_animation("land"):
+			if not _override_anim_name.is_empty() and _override_anim_timer > 0.0 and frames != null and frames.has_animation(_override_anim_name):
+				_play_if_needed(_override_anim_name)
+			elif _land_anim_timer > 0.0 and frames != null and frames.has_animation("land"):
 				_play_if_needed("land")
 			else:
 				_play_if_needed("idle")
 		_PlayerStateMachine.State.RUN:
 			_land_anim_timer = 0.0
-			_play_if_needed("run")
+			if frames != null and frames.has_animation("walk") and absf(velocity.x) < _config.max_run_speed * 0.55:
+				_play_if_needed("walk")
+			else:
+				_play_if_needed("run")
 		_PlayerStateMachine.State.JUMP:
 			if _jump_anticipation_timer > 0.0 and frames != null and frames.has_animation("jump_anticipation"):
 				_play_if_needed("jump_anticipation")
@@ -856,7 +970,10 @@ func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 		_PlayerStateMachine.State.FALL:
 			_play_if_needed("fall")
 		_PlayerStateMachine.State.DODGE:
-			_play_if_needed("dodge")
+			if frames != null and frames.has_animation("dodge"):
+				_play_if_needed("dodge")
+			else:
+				_play_if_needed("dash")
 		_PlayerStateMachine.State.HURT:
 			if frames != null and frames.has_animation("hurt"):
 				_play_if_needed("hurt")
@@ -866,7 +983,9 @@ func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 				animated_sprite.pause()
 				animated_sprite.frame = 0
 		_PlayerStateMachine.State.ATTACK:
-			if frames != null and frames.has_animation("attack_windup"):
+			if not _active_attack_anim.is_empty() and frames != null and frames.has_animation(_active_attack_anim):
+				_play_if_needed(_active_attack_anim)
+			elif frames != null and frames.has_animation("attack_windup"):
 				match res.attack_phase:
 					"windup":
 						_play_if_needed("attack_windup")
@@ -894,6 +1013,10 @@ func _update_juice_timers(delta: float, res: _PlayerStateMachine.StepResult, pre
 	_cape_elapsed += delta
 	_land_anim_timer = maxf(0.0, _land_anim_timer - delta)
 	_jump_anticipation_timer = maxf(0.0, _jump_anticipation_timer - delta)
+	if _override_anim_timer > 0.0:
+		_override_anim_timer = maxf(0.0, _override_anim_timer - delta)
+		if _override_anim_timer <= 0.0:
+			_override_anim_name = ""
 
 	var on_floor := is_on_floor()
 	if not _was_on_floor and on_floor:

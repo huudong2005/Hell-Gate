@@ -113,6 +113,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func interact() -> void:
+	_trigger_player_interact_anim()
 	_set_lit(true)
 	RunManager.refill_torch(brazier_id, true)
 	RunManager.set_near_lit_brazier(true)
@@ -120,6 +121,16 @@ func interact() -> void:
 	var am := get_node_or_null("/root/AudioManager") if is_inside_tree() else null
 	if am != null and am.has_method("play_sfx"):
 		am.call("play_sfx", "torch_relight", 0.04)
+
+
+func _trigger_player_interact_anim() -> void:
+	if not is_inside_tree():
+		return
+	for node in get_tree().get_nodes_in_group("player"):
+		if is_instance_valid(node) and not node.is_queued_for_deletion():
+			if node.has_method("play_interact_anim"):
+				node.call("play_interact_anim")
+			break
 
 
 func extinguish() -> void:

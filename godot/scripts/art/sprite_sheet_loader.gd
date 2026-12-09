@@ -44,21 +44,20 @@ static func build_sprite_frames_from_json(json_path: String, texture_override: T
 	if off_raw is Array and (off_raw as Array).size() >= 2:
 		offset = Vector2(float(off_raw[0]), float(off_raw[1]))
 
-	var tex := texture_override
-	if tex == null:
-		var image_name := str(data.get("image", ""))
-		if image_name.is_empty():
-			return {"ok": false, "error": "Missing 'image' in %s" % json_path, "frames": null}
-		var tex_path := json_path.get_base_dir().path_join(image_name)
-		if not ResourceLoader.exists(tex_path):
-			return {"ok": false, "error": "Missing texture %s" % tex_path, "frames": null}
-		tex = load(tex_path) as Texture2D
-		if tex == null:
-			return {"ok": false, "error": "Failed to load texture %s" % tex_path, "frames": null}
-
 	var anims_raw: Variant = data.get("animations", null)
 	if not (anims_raw is Dictionary) or (anims_raw as Dictionary).is_empty():
 		return {"ok": false, "error": "Missing 'animations' in %s" % json_path, "frames": null}
+
+	var tex_cache: Dictionary = {}
+	var base_dir := json_path.get_base_dir()
+	var default_tex := texture_override
+	if default_tex == null:
+		var top_image_name := str(data.get("image", ""))
+		if not top_image_name.is_empty():
+			var top_res := _load_cached_texture(base_dir.path_join(top_image_name), tex_cache)
+			if not bool(top_res.get("ok", false)):
+				return {"ok": false, "error": top_res.get("error", ""), "frames": null}
+			default_tex = top_res["texture"] as Texture2D
 
 	var frames := SpriteFrames.new()
 	if frames.has_animation("default"):
@@ -71,6 +70,20 @@ static func build_sprite_frames_from_json(json_path: String, texture_override: T
 		if not (cfg_var is Dictionary):
 			continue
 		var cfg: Dictionary = cfg_var
+
+		var anim_tex := texture_override
+		if anim_tex == null:
+			var anim_image := str(cfg.get("image", ""))
+			if not anim_image.is_empty():
+				var anim_res := _load_cached_texture(base_dir.path_join(anim_image), tex_cache)
+				if not bool(anim_res.get("ok", false)):
+					return {"ok": false, "error": anim_res.get("error", ""), "frames": null}
+				anim_tex = anim_res["texture"] as Texture2D
+			else:
+				anim_tex = default_tex
+		if anim_tex == null:
+			return {"ok": false, "error": "Missing 'image' in %s (animation '%s')" % [json_path, anim_name], "frames": null}
+
 		var row := int(cfg.get("row", 0))
 		var col_start := int(cfg.get("col_start", 0))
 		var count := maxi(1, int(cfg.get("frames", cfg.get("cols", 1))))
@@ -82,7 +95,7 @@ static func build_sprite_frames_from_json(json_path: String, texture_override: T
 		frames.set_animation_loop(anim_name, loop)
 		for c in range(col_start, col_start + count):
 			var atlas := AtlasTexture.new()
-			atlas.atlas = tex
+			atlas.atlas = anim_tex
 			atlas.region = Rect2(c * frame_size.x, row * frame_size.y, frame_size.x, frame_size.y)
 			frames.add_frame(anim_name, atlas)
 
@@ -95,6 +108,18 @@ static func build_sprite_frames_from_json(json_path: String, texture_override: T
 		"offset": offset,
 		"animations": anims_dict.duplicate(true),
 	}
+
+
+static func _load_cached_texture(tex_path: String, tex_cache: Dictionary) -> Dictionary:
+	if tex_cache.has(tex_path):
+		return {"ok": true, "error": "", "texture": tex_cache[tex_path]}
+	if not ResourceLoader.exists(tex_path):
+		return {"ok": false, "error": "Missing texture %s" % tex_path, "texture": null}
+	var tex := load(tex_path) as Texture2D
+	if tex == null:
+		return {"ok": false, "error": "Failed to load texture %s" % tex_path, "texture": null}
+	tex_cache[tex_path] = tex
+	return {"ok": true, "error": "", "texture": tex}
 
 
 static func apply_to_animated_sprite(

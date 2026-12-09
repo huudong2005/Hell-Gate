@@ -21,6 +21,7 @@ enum TorchTier {
 }
 
 signal hp_changed(current_hp: int, max_hp: int)
+signal player_healed(amount: int, current_hp: int, max_hp: int)
 signal torch_changed(fuel: float, max_fuel: float, tier: int)
 signal weapon_changed(weapon_index: int, weapon_data: Dictionary)
 signal elite_defeated_changed(defeated: bool)
@@ -289,6 +290,7 @@ func heal_player(amount: int) -> int:
 	player_hp = mini(max_hp, player_hp + amount)
 	if player_hp != prev_hp:
 		hp_changed.emit(player_hp, max_hp)
+		player_healed.emit(player_hp - prev_hp, player_hp, max_hp)
 	return player_hp
 
 
