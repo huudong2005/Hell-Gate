@@ -20,7 +20,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.027451, 0.0352941, 0.0627451, 0.8)
+color = Color(0.027451, 0.0352941, 0.0627451, 0.82)
 
 [node name="CenterContainer" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -31,7 +31,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="CardPanel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(380, 0)
+custom_minimum_size = Vector2(396, 0)
 layout_mode = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="CenterContainer/CardPanel"]
@@ -53,17 +53,17 @@ theme_override_constants/separation = 6
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 10
-text = "CHỌN BIẾN DỊ"
+text = "CHUỖI KINH CẦU NGUYỆN"
 
 [node name="SlotInfoLabel" type="Label" parent="CenterContainer/CardPanel/MarginContainer/VBoxContainer/HeaderRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "Slot: 0 / 3  |  Cells: 0 (Kho: 0)"
+text = "Chuỗi kinh: 0 / 4"
 
 [node name="SubtitleLabel" type="Label" parent="CenterContainer/CardPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 7
-text = "Lời nguyền biến đổi theo dòng máu ngươi — tối đa 3 ô trong run."
+text = "Xâu từng hạt kinh thánh vào chuỗi—mang sức mạnh hộ thân suốt hành trình."
 
 [node name="CardsRow" type="HBoxContainer" parent="CenterContainer/CardPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -77,7 +77,7 @@ theme_override_constants/separation = 6
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 7
-text = "Chọn hoặc mở khóa biến dị cho run."
+text = "Chọn 1 hạt kinh để xâu vào chuỗi (tối đa 4 ô)."
 
 [node name="CloseButton" type="Button" parent="CenterContainer/CardPanel/MarginContainer/VBoxContainer/FooterRow"]
 layout_mode = 2

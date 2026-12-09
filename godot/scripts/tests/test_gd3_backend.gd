@@ -123,11 +123,11 @@ func _test_save_backward_compat_gd2_to_gd3(logs: Array[String]) -> void:
 	})
 
 	var decoded := _SaveCodec.decode(gd2_json)
-	_assert_eq(decoded.get("ok", false), true, "GĐ2 save JSON decodes cleanly in GĐ3", logs)
+	_assert_eq(decoded.get("ok", false), true, "GĐ2 save JSON decodes cleanly in GĐ5", logs)
 	var d: Dictionary = decoded.get("data", {})
-	_assert_eq(d.get("cells", 0), 120, "GĐ2 cells preserved (120)", logs)
-	_assert_eq(d.get("unlocked_blueprints", []), ["hellfire_greatsword"], "GĐ2 unlocked_blueprints preserved", logs)
-	_assert_eq(d.get("unlocked_mutations", []), ["ember_heart", "shadow_step"], "GĐ2 unlocked_mutations preserved", logs)
+	_assert_eq(d.get("cells", 0), 180, "GĐ2 cells preserved + 60 blueprint refund (120 -> 180)", logs)
+	_assert_eq(d.get("unlocked_blueprints", ["x"]), [], "GĐ5 migration clears legacy unlocked_blueprints", logs)
+	_assert_eq(d.get("unlocked_mutations", ["x"]), [], "GĐ5 migration clears legacy unlocked_mutations", logs)
 	_assert_eq(d.get("discovered_lore", ["x"]), [], "missing discovered_lore defaults to []", logs)
 
 	var settings: Dictionary = d.get("settings", {})
@@ -231,7 +231,7 @@ func _test_game_data_gd3(logs: Array[String]) -> void:
 	_assert_eq(_GameData.MAX_BIOME, 3, "GameData.MAX_BIOME == 3", logs)
 	_assert_approx(_GameData.TORCH_DRAIN_PER_SEC, 1.8, 0.001, "GameData.TORCH_DRAIN_PER_SEC == 1.8", logs)
 	_assert_approx(_GameData.get_torch_drain_per_sec(3), 1.8, 0.001, "get_torch_drain_per_sec(3) == 1.8", logs)
-	_assert_eq(_GameData.get_weapon_count(), 4, "GameData.WEAPONS keeps 4 original GĐ1 weapons", logs)
+	_assert_eq(_GameData.get_weapon_count(), 1, "GameData.WEAPONS has 1 weapon in GĐ5 (warden_blade)", logs)
 
 	var b3 := _GameData.get_biome_info(3)
 	_assert_eq(b3.get("name_vi", ""), "Thánh Điện Lò Ngục", "Biome 3 name_vi == Thánh Điện Lò Ngục", logs)
@@ -256,7 +256,7 @@ func _test_game_data_gd3(logs: Array[String]) -> void:
 	_assert_eq(_GameData.get_cells_drop_for_enemy("azrael", 3).get("avg", 0), 80, "Azrael cells drop avg == 80", logs)
 	_assert_eq(_GameData.get_cells_drop_for_enemy("obsidian_gatekeeper", 3).get("avg", 0), 34, "Obsidian Gatekeeper cells avg == 34", logs)
 
-	_assert_eq(_GameData.get_shop_items_for_biome(3).size(), 5, "Biome 3 shop offers all 5 items", logs)
+	_assert_true(_GameData.get_shop_items_for_biome(3).size() >= 14, "Biome 3 shop offers full GĐ5 catalog", logs)
 	_assert_eq(_GameData.get_all_lore_entries().size(), 3, "GameData has 3 Biome 3 lore entries", logs)
 	_assert_eq(_GameData.get_copy("biome3_victory_title"), "PHÁ TAN CỔNG ĐỊA NGỤC", "biome3_victory_title copy present", logs)
 	logs.append("[PASS] GameData GĐ3 (Biome 3, 4 regular + Elite, Azrael, Shop, Lore, 1.8%/s torch)")
@@ -267,27 +267,21 @@ func _test_run_manager_gd3_torch_and_3biome_flow(logs: Array[String]) -> void:
 	var sm := _SaveManager.new()
 	sm.set_save_path(TEST_SAVE_PATH)
 	sm.load_from_disk()
-	sm.unlock_mutation("ember_heart")
 
 	var rm := _RunManager.new()
 	rm.set_save_manager(sm)
 
-	# 1. Torch rebalance: 1.8%/s default, 1.26%/s with ember_heart, 0.945%/s with sacred_oil + ember_heart
+	# 1. Torch rebalance: 1.8%/s default, 1.35%/s with sacred_oil (-25%)
 	rm.start_run(30303)
 	rm.step(10.0)
 	_assert_approx(rm.torch_fuel, 82.0, 0.01, "10s drains torch at 1.8%/s -> 82.0%", logs)
 
-	rm.refill_torch("", false)
-	rm.equip_mutation("ember_heart")
-	rm.step(10.0)
-	_assert_approx(rm.torch_fuel, 87.4, 0.01, "ember_heart drains at 1.26%/s -> 87.4% after 10s", logs)
-
 	rm.add_run_cells(25)
 	_assert_eq(rm.buy_shop_item("sacred_oil").get("ok", false), true, "sacred_oil purchased", logs)
 	rm.step(10.0)
-	_assert_approx(rm.torch_fuel, 90.55, 0.02, "sacred_oil + ember_heart drains at 0.945%/s -> 90.55% after 10s", logs)
+	_assert_approx(rm.torch_fuel, 86.5, 0.02, "sacred_oil drains at 1.35%/s -> 86.5% after 10s", logs)
 
-	rm.drain_torch_direct(10.55)
+	rm.drain_torch_direct(6.5)
 	_assert_approx(rm.torch_fuel, 80.0, 0.02, "drain_torch_direct reduces torch directly", logs)
 
 	# 2. Full 3-Biome run: Biome 1 -> Biome 2 -> Biome 3 -> Victory

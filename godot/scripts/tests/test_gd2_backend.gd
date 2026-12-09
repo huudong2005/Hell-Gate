@@ -80,20 +80,11 @@ func _assert_approx(actual: float, expected: float, eps: float, label: String, l
 
 func _test_input_map_and_audio_buses(logs: Array[String]) -> void:
 	var required_actions := [
-		"move_left", "move_right", "jump", "dodge", "attack",
-		"weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5", "weapon_next", "interact",
-		"weapon_prev", "pause",
+		"move_left", "move_right", "jump", "dodge", "attack", "interact", "pause",
 	]
 	for action in required_actions:
 		_assert_true(InputMap.has_action(action), "InputMap has action '%s'" % action, logs)
 		_assert_true(InputMap.action_get_events(action).size() > 0, "InputMap '%s' has events" % action, logs)
-
-	var w5_events := InputMap.action_get_events("weapon_5")
-	var w5_ev := w5_events[0] as InputEventKey if w5_events.size() > 0 else null
-	_assert_true(w5_ev != null and w5_ev.physical_keycode == KEY_5, "weapon_5 bound to 5", logs)
-
-	var prev_ev := InputMap.action_get_events("weapon_prev")[0] as InputEventKey
-	_assert_true(prev_ev != null and prev_ev.physical_keycode == KEY_R, "weapon_prev bound to R", logs)
 
 	var pause_ev := InputMap.action_get_events("pause")[0] as InputEventKey
 	_assert_true(pause_ev != null and pause_ev.physical_keycode == KEY_ESCAPE, "pause bound to Esc", logs)
@@ -106,12 +97,12 @@ func _test_input_map_and_audio_buses(logs: Array[String]) -> void:
 		_assert_eq(AudioServer.get_bus_send(sfx_idx), &"Master", "SFX bus sends to Master", logs)
 
 	_assert_true(root.get_node_or_null("SaveManager") != null, "SaveManager autoload registered", logs)
-	logs.append("[PASS] InputMap (GD0+GD1+GD2), AudioBusLayout (Master/SFX) & SaveManager autoload")
+	logs.append("[PASS] InputMap (core+pause), AudioBusLayout (Master/SFX) & SaveManager autoload")
 
 
 func _test_save_data_codec(logs: Array[String]) -> void:
 	var def := _SaveCodec.create_default()
-	_assert_eq(def.get("schema_version", 0), 1, "default schema_version == 1", logs)
+	_assert_eq(def.get("schema_version", 0), 3, "default schema_version == 3 (GĐ5)", logs)
 	_assert_eq(def.get("cells", -1), 0, "default cells == 0", logs)
 	_assert_eq(def.get("unlocked_blueprints", ["x"]), [], "default unlocked_blueprints == []", logs)
 	_assert_eq(def.get("unlocked_mutations", ["x"]), [], "default unlocked_mutations == []", logs)
@@ -127,7 +118,7 @@ func _test_save_data_codec(logs: Array[String]) -> void:
 	_assert_eq(def_best.get("best_kills", -1), 0, "default best_kills == 0", logs)
 	_assert_eq(def_best.get("biomes_cleared", -1), 0, "default biomes_cleared == 0", logs)
 
-	# Round-trip encode/decode + sanitization
+	# Round-trip encode/decode + GĐ5 migration (+60 refund for legacy hellfire_greatsword)
 	var custom := {
 		"schema_version": 1,
 		"cells": 42,
@@ -149,9 +140,9 @@ func _test_save_data_codec(logs: Array[String]) -> void:
 	var decoded := _SaveCodec.decode(encoded)
 	_assert_eq(decoded.get("ok", false), true, "SaveDataCodec.decode valid JSON returns ok=true", logs)
 	var d: Dictionary = decoded.get("data", {})
-	_assert_eq(d.get("cells", 0), 42, "round-trip cells == 42", logs)
-	_assert_eq(d.get("unlocked_blueprints", []), ["hellfire_greatsword"], "round-trip deduplicates & drops empty blueprints", logs)
-	_assert_eq(d.get("unlocked_mutations", []), ["ember_heart", "blood_ignite"], "round-trip preserves unlocked_mutations", logs)
+	_assert_eq(d.get("cells", 0), 102, "round-trip migrates legacy blueprint (+60 -> 102)", logs)
+	_assert_eq(d.get("unlocked_blueprints", ["x"]), [], "GĐ5 migration clears legacy unlocked_blueprints", logs)
+	_assert_eq(d.get("unlocked_mutations", ["x"]), [], "GĐ5 migration clears legacy unlocked_mutations", logs)
 	_assert_approx(float(d["settings"]["master_volume"]), 0.60, 0.001, "round-trip master_volume == 0.60", logs)
 	_assert_approx(float(d["settings"]["sfx_volume"]), 1.0, 0.001, "round-trip clamps sfx_volume to 1.0", logs)
 	_assert_eq(d["settings"]["fullscreen"], true, "round-trip fullscreen == true", logs)
@@ -211,22 +202,11 @@ func _test_save_manager_round_trip(logs: Array[String]) -> void:
 	_assert_approx(db_to_linear(AudioServer.get_bus_volume_db(sfx_idx)), 0.25, 0.02, "AudioServer SFX bus applied 0.25", logs)
 	_assert_eq(sm1.is_fullscreen_applied(), true, "DisplayServer fullscreen flag tracked", logs)
 
-	# Partial blueprint contribution (60 Cells) + mutation unlock auto-save
+	# GĐ5 meta skill pool & prayer unlocks auto-save
 	sm1.add_cells(100)
-	var c1: Dictionary = sm1.contribute_blueprint("hellfire_greatsword", 35, 60)
-	_assert_eq(c1.get("ok", false), true, "partial blueprint contribution 35/60 succeeds", logs)
-	_assert_eq(c1.get("unlocked", true), false, "not unlocked yet at 35/60", logs)
-	_assert_eq(sm1.get_cells(), 65, "cells reduced 100 -> 65", logs)
-
-	var c2: Dictionary = sm1.contribute_blueprint("hellfire_greatsword", 40, 60)
-	_assert_eq(c2.get("ok", false), true, "completing blueprint contribution succeeds", logs)
-	_assert_eq(c2.get("unlocked", false), true, "unlocked at 60/60", logs)
-	_assert_eq(c2.get("spent", 0), 25, "only spent remaining 25 cells", logs)
-	_assert_eq(sm1.get_cells(), 40, "cells reduced 65 -> 40", logs)
-
-	_assert_eq(sm1.purchase_mutation("ember_heart", 35), true, "purchase ember_heart for 35 cells succeeds", logs)
-	_assert_eq(sm1.get_cells(), 5, "cells reduced 40 -> 5", logs)
-	_assert_eq(sm1.purchase_mutation("blood_ignite", 40), false, "purchase blood_ignite rejected when cells < 40", logs)
+	_assert_eq(sm1.purchase_skill_pool("charged_slash", 30), true, "purchase_skill_pool charged_slash succeeds", logs)
+	_assert_eq(sm1.get_cells(), 70, "cells reduced 100 -> 70", logs)
+	_assert_eq(sm1.unlock_prayer("prayer_light_pillar"), true, "unlock_prayer succeeds", logs)
 
 	sm1.record_run_end({
 		"victory": true,
@@ -243,10 +223,9 @@ func _test_save_manager_round_trip(logs: Array[String]) -> void:
 	sm2.load_from_disk()
 	sm2.apply_settings()
 
-	_assert_eq(sm2.get_cells(), 15, "reloaded cells == 15 (5 + 10 banked)", logs)
-	_assert_true(sm2.has_blueprint("hellfire_greatsword"), "reloaded blueprint hellfire_greatsword unlocked", logs)
-	_assert_true(sm2.has_mutation("ember_heart"), "reloaded mutation ember_heart unlocked", logs)
-	_assert_true(not sm2.has_mutation("blood_ignite"), "unpurchased mutation stays locked", logs)
+	_assert_eq(sm2.get_cells(), 80, "reloaded cells == 80 (70 + 10 banked)", logs)
+	_assert_true(sm2.has_skill_in_pool("charged_slash"), "reloaded skill pool includes charged_slash", logs)
+	_assert_true(sm2.has_unlocked_prayer("prayer_light_pillar"), "reloaded unlocked prayer persisted", logs)
 	_assert_approx(float(sm2.get_settings().get("master_volume", 0.0)), 0.50, 0.001, "reloaded master_volume == 0.50", logs)
 	_assert_eq(sm2.get_settings().get("fullscreen", false), true, "reloaded fullscreen == true", logs)
 	_assert_approx(float(sm2.get_best_run().get("best_time", 0.0)), 199.2, 0.01, "reloaded best_time == 199.2", logs)
@@ -260,7 +239,7 @@ func _test_save_manager_round_trip(logs: Array[String]) -> void:
 	# Restore live audio bus dB
 	AudioServer.set_bus_volume_db(master_idx, orig_master_db)
 	AudioServer.set_bus_volume_db(sfx_idx, orig_sfx_db)
-	logs.append("[PASS] SaveManager disk round-trip, partial blueprint, auto-save & AudioServer")
+	logs.append("[PASS] SaveManager disk round-trip, GĐ5 meta pool, auto-save & AudioServer")
 
 
 func _test_game_data_gd2(logs: Array[String]) -> void:
@@ -270,7 +249,7 @@ func _test_game_data_gd2(logs: Array[String]) -> void:
 	_assert_eq(malakor.get("max_hp", 0), 650, "Malakor max_hp == 650", logs)
 	_assert_eq(malakor.get("phases", 0), 3, "Malakor has 3 phases", logs)
 	_assert_eq(malakor.get("cells_drop", 0), 45, "Malakor drops 45 Cells", logs)
-	_assert_eq(malakor.get("drops_blueprint", ""), "hellfire_greatsword", "Malakor drops hellfire_greatsword", logs)
+	_assert_eq(malakor.get("bonus_max_flask", 0), 1, "Malakor grants +1 bonus_max_flask in GĐ5", logs)
 
 	# Biome 2 enemies & elite
 	var b2 := _GameData.get_biome2_enemies()
@@ -282,37 +261,18 @@ func _test_game_data_gd2(logs: Array[String]) -> void:
 	_assert_eq(inq.get("max_hp", 0), 360, "ashen_inquisitor 360 HP", logs)
 	_assert_eq(inq.get("is_elite", false), true, "ashen_inquisitor is_elite == true", logs)
 
-	# Shop items (5 items)
-	var shop_all := _GameData.get_all_shop_items()
-	_assert_eq(shop_all.size(), 5, "Shop has 5 items", logs)
-	_assert_eq(_GameData.get_shop_item("crimson_vial").get("cost", 0), 20, "crimson_vial == 20 Cells", logs)
+	# GĐ5 Shop items (skills, prayers, hearts, flasks, sacred_oil)
 	_assert_eq(_GameData.get_shop_item("sacred_oil").get("cost", 0), 25, "sacred_oil == 25 Cells", logs)
-	_assert_eq(_GameData.get_shop_item("vitality_charm").get("cost", 0), 30, "vitality_charm == 30 Cells", logs)
-	_assert_eq(_GameData.get_shop_item("soul_whetstone").get("cost", 0), 35, "soul_whetstone == 35 Cells", logs)
-	_assert_eq(_GameData.get_shop_item("elixir_of_ember").get("cost", 0), 40, "elixir_of_ember == 40 Cells", logs)
-	_assert_eq(_GameData.get_shop_items_for_biome(1).size(), 4, "Biome 1 shop offers 4 items", logs)
-	_assert_eq(_GameData.get_shop_items_for_biome(2).size(), 5, "Biome 2 shop offers 5 items", logs)
-
-	# Blueprint #1
-	var bp := _GameData.get_blueprint("hellfire_greatsword")
-	_assert_eq(bp.get("name_vi", ""), "Đại Kiếm Lửa Ngục", "Blueprint #1 name_vi", logs)
-	_assert_eq(bp.get("unlock_cost", 0), 60, "Blueprint #1 cost == 60 Cells", logs)
-	var bp_w := _GameData.get_blueprint_weapon("hellfire_greatsword")
-	_assert_eq(bp_w.get("damages", []), [32, 48], "Hellfire Greatsword damages [32, 48]", logs)
-
-	# 3 Mutations
-	var muts := _GameData.get_all_mutations()
-	_assert_eq(muts.size(), 3, "GameData has 3 Mutations", logs)
-	_assert_eq(_GameData.get_mutation("ember_heart").get("unlock_cost", 0), 35, "ember_heart cost == 35", logs)
-	_assert_eq(_GameData.get_mutation("blood_ignite").get("unlock_cost", 0), 40, "blood_ignite cost == 40", logs)
-	_assert_eq(_GameData.get_mutation("shadow_step").get("unlock_cost", 0), 45, "shadow_step cost == 45", logs)
+	_assert_eq(_GameData.get_shop_item("flask_upgrade").get("cost", 0), 90, "flask_upgrade == 90 Cells", logs)
+	_assert_eq(_GameData.get_all_blueprints().size(), 0, "GĐ5 BLUEPRINTS empty", logs)
+	_assert_eq(_GameData.get_all_mutations().size(), 0, "GĐ5 MUTATIONS empty", logs)
 
 	# Cells drops
 	_assert_eq(_GameData.get_cells_drop_range("biome1_boss").get("avg", 0), 45, "biome1_boss drops 45 Cells", logs)
 	_assert_eq(_GameData.get_cells_drop_range("secret_chest").get("min", 0), 15, "secret_chest min == 15 Cells", logs)
 	_assert_eq(_GameData.get_cells_drop_for_enemy("ashen_inquisitor", 2).get("max", 0), 28, "ashen_inquisitor max == 28 Cells", logs)
 
-	logs.append("[PASS] GameData GĐ2 tables (Boss Malakor, Biome 2, Shop, Blueprint #1, 3 Mutations, Cells)")
+	logs.append("[PASS] GameData GĐ2 tables (Boss Malakor, Biome 2, GĐ5 Shop, Cells)")
 
 
 func _test_run_manager_gd2_progression_and_death_meta(logs: Array[String]) -> void:
@@ -320,54 +280,49 @@ func _test_run_manager_gd2_progression_and_death_meta(logs: Array[String]) -> vo
 	var sm := _SaveManager.new()
 	sm.set_save_path(TEST_SAVE_PATH)
 	sm.load_from_disk()
-	sm.unlock_mutation("ember_heart")
-	sm.unlock_mutation("blood_ignite")
-	sm.unlock_mutation("shadow_step")
+	sm.unlock_skill_pool("charged_slash")
 
 	var rm := _RunManager.new()
 	rm.set_save_manager(sm)
 
-	# 1. Start run with seed, check cycle_weapon_prev before blueprint unlock
+	# 1. Start run with seed, verify GĐ5 single-sword lock
 	rm.start_run(12345)
 	_assert_eq(rm.run_seed, 12345, "run_seed == 12345", logs)
 	_assert_eq(rm.current_biome, 1, "starts in Biome 1", logs)
-	_assert_eq(rm.cycle_weapon_prev(), 3, "cycle_weapon_prev wraps 0 -> 3", logs)
-	_assert_eq(rm.cycle_weapon_prev(), 2, "cycle_weapon_prev 3 -> 2", logs)
-	_assert_eq(rm.select_weapon(4), false, "slot 4 locked before blueprint unlock", logs)
+	_assert_eq(rm.cycle_weapon_prev(), 0, "GĐ5 cycle_weapon_prev stays at 0", logs)
+	_assert_eq(rm.select_weapon(4), false, "slot 4 rejected in GĐ5", logs)
 
-	# 2. Run cells, Shop, and Mutation equip
-	rm.add_run_cells(100)
-	_assert_eq(rm.run_cells, 100, "add_run_cells == 100", logs)
-	_assert_eq(rm.buy_shop_item("elixir_of_ember").get("ok", true), false, "elixir_of_ember blocked in Biome 1", logs)
-	_assert_eq(rm.buy_shop_item("vitality_charm").get("ok", false), true, "vitality_charm purchased in Biome 1", logs)
-	_assert_eq(rm.max_hp, 125, "vitality_charm raises max_hp 100 -> 125", logs)
-	_assert_eq(rm.run_cells, 70, "run_cells reduced 100 -> 70", logs)
-	_assert_eq(rm.shop_purchases.get("vitality_charm", 0), 1, "shop_purchases tracks vitality_charm", logs)
+	# 2. Run cells, GĐ5 Shop, and Rosary Bead equip
+	rm.add_run_cells(150)
+	_assert_eq(rm.run_cells, 150, "add_run_cells == 150", logs)
+	_assert_eq(rm.buy_shop_item("heart_blood").get("ok", true), false, "heart_blood blocked in Biome 1", logs)
+	_assert_eq(rm.buy_shop_item("sacred_oil").get("ok", false), true, "sacred_oil purchased in Biome 1", logs)
+	_assert_eq(rm.run_cells, 125, "run_cells reduced 150 -> 125", logs)
+	_assert_eq(rm.shop_purchases.get("sacred_oil", 0), 1, "shop_purchases tracks sacred_oil", logs)
 
-	_assert_eq(rm.equip_mutation("ember_heart"), true, "equip ember_heart succeeds", logs)
-	_assert_eq(rm.equip_mutation("blood_ignite"), true, "equip blood_ignite succeeds", logs)
-	_assert_eq(rm.equip_mutation("ember_heart"), false, "duplicate mutation blocked", logs)
-	_assert_eq(rm.active_mutations.size(), 2, "2 active mutations equipped", logs)
+	_assert_eq(rm.equip_bead("bead_max_hp"), true, "equip bead_max_hp succeeds", logs)
+	_assert_eq(rm.max_hp, 120, "bead_max_hp raises max_hp 100 -> 120", logs)
+	_assert_eq(rm.equip_bead("bead_max_hp"), false, "duplicate bead blocked", logs)
 
-	# Ember Heart slows torch drain by 30% (2.5 * 0.7 = 1.75/s -> 4s = 7.0 drain)
-	rm.torch_drain_override = 2.5
+	# Sacred Oil slows torch drain by 25% (2.0 * 0.75 = 1.5/s -> 4s = 6.0 drain)
+	rm.torch_drain_override = 2.0
 	rm.step(4.0)
-	_assert_approx(rm.torch_fuel, 93.0, 0.01, "ember_heart slows torch drain to 1.75%/s", logs)
+	_assert_approx(rm.torch_fuel, 94.0, 0.01, "sacred_oil slows torch drain by 25%", logs)
 	rm.torch_drain_override = -1.0
 
-	# 3. Death resets run state (loses run_cells, active_mutations, shop_purchases), keeps meta
+	# 3. Death resets run state (loses run_cells, beads, shop_purchases), keeps meta
 	rm.apply_damage(999)
 	_assert_eq(rm.run_state, _RunManager.RunState.GAME_OVER, "lethal damage enters GAME_OVER", logs)
 	_assert_eq(rm.run_cells, 0, "death loses unsubmitted run_cells", logs)
-	_assert_eq(rm.active_mutations.size(), 0, "death clears active_mutations", logs)
+	_assert_eq(rm.equipped_beads.size(), 0, "death clears equipped_beads", logs)
 	_assert_eq(rm.shop_purchases.size(), 0, "death clears shop_purchases", logs)
-	_assert_true(sm.has_mutation("ember_heart"), "meta unlocked_mutations preserved after death", logs)
+	_assert_true(sm.has_skill_in_pool("charged_slash"), "meta unlocked_skill_pool preserved after death", logs)
 
 	# 4. Run 2: Biome 1 -> Malakor -> Biome 2 -> Ashen Inquisitor -> Victory
 	rm.reset_run(true, 67890)
 	_assert_eq(rm.current_biome, 1, "new run resets to Biome 1", logs)
 	_assert_eq(rm.max_hp, 100, "new run resets max_hp to 100", logs)
-	rm.add_run_cells(50)
+	rm.add_run_cells(110)
 	rm.set_layout_signature("b1_sig_01")
 	_assert_eq(sm.get_last_layout_signature(), "b1_sig_01", "set_layout_signature saves to SaveManager", logs)
 
@@ -380,14 +335,14 @@ func _test_run_manager_gd2_progression_and_death_meta(logs: Array[String]) -> vo
 	rm.register_enemy_killed("faceless_warden", true)
 	_assert_true("CAI NGỤC VÔ DIỆN ĐÃ NGÃ XUỐNG" in b1_elite_banners, "faceless_warden emits Biome 1 Elite banner", logs)
 
-	# Defeat Malakor -> unlocks Biome 1 exit & marks hellfire_greatsword found
+	# Defeat Malakor -> unlocks Biome 1 exit & grants +1 max flask in GĐ5
 	rm.register_enemy_killed("malakor", true)
 	_assert_eq(rm.boss_defeated, true, "Malakor kill sets boss_defeated", logs)
-	_assert_true(sm.is_blueprint_found("hellfire_greatsword"), "Malakor marks hellfire_greatsword found", logs)
+	_assert_eq(rm.max_flasks, 3, "Malakor kill grants +1 max_flasks (2 -> 3)", logs)
 
 	# Advance Biome 1 -> Biome 2
 	rm.apply_damage(50) # HP = 50/100
-	rm.step(10.0) # Torch = 75%
+	rm.step(10.0)
 	_assert_eq(rm.reach_exit_gate("NEXT_BIOME"), true, "NEXT_BIOME advances Biome 1 -> Biome 2", logs)
 	_assert_eq(rm.run_state, _RunManager.RunState.PLAYING, "remains PLAYING in Biome 2", logs)
 	_assert_eq(rm.current_biome, 2, "current_biome == 2", logs)
@@ -396,17 +351,10 @@ func _test_run_manager_gd2_progression_and_death_meta(logs: Array[String]) -> vo
 	_assert_eq(rm.player_hp, 90, "biome transition heals +40% max_hp (50 -> 90)", logs)
 	_assert_approx(rm.torch_fuel, 100.0, 0.01, "biome transition refills torch to 100%", logs)
 
-	# Unlock hellfire_greatsword at Soul Forge & test 5th weapon slot
-	sm.add_cells(60)
-	_assert_eq(sm.purchase_blueprint("hellfire_greatsword", 60), true, "unlock hellfire_greatsword with 60 Cells", logs)
-	_assert_eq(rm.get_available_weapon_count(), 5, "available weapon count becomes 5", logs)
-	_assert_eq(rm.select_weapon(4), true, "slot 4 selectable after blueprint unlock", logs)
-	_assert_eq(rm.get_current_weapon().get("id", ""), "hellfire_greatsword", "slot 4 is hellfire_greatsword", logs)
-
-	# Biome 2 Shop allows elixir_of_ember
-	_assert_eq(rm.buy_shop_item("elixir_of_ember").get("ok", false), true, "elixir_of_ember allowed in Biome 2", logs)
-	_assert_eq(rm.player_hp, 100, "elixir_of_ember full-heals to 100", logs)
-	_assert_eq(rm.run_cells, 10, "run_cells reduced 50 -> 10", logs)
+	# Biome 2 Shop allows heart_blood (100 Cells)
+	_assert_eq(rm.buy_shop_item("heart_blood").get("ok", false), true, "heart_blood allowed in Biome 2", logs)
+	_assert_eq(rm.equipped_heart, "heart_blood", "heart_blood equipped", logs)
+	_assert_eq(rm.run_cells, 10, "run_cells reduced 110 -> 10", logs)
 
 	# Defeat Biome 2 Elite & reach Victory (verify Biome 2 Elite banner title)
 	var elite_banners: Array[String] = []
@@ -424,4 +372,4 @@ func _test_run_manager_gd2_progression_and_death_meta(logs: Array[String]) -> vo
 
 	rm.free()
 	sm.free()
-	logs.append("[PASS] RunManager GĐ2 progression, shop, mutations, death reset vs meta & Biome 1 -> 2 -> Victory")
+	logs.append("[PASS] RunManager GĐ2 progression, GĐ5 shop/beads/hearts, death reset vs meta & Biome 1 -> 2 -> Victory")

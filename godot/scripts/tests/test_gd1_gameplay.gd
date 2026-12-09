@@ -107,39 +107,12 @@ func _test_weapon_state_machines(logs: Array[String]) -> void:
 	st = res.next_snapshot
 	_assert_eq(res.attack_step_index, 1, "Sword chained to step 1", logs)
 
-	# 2. Nỏ Xương Đen (ranged cooldown 0.55s)
-	cfg.apply_weapon(_GameData.get_weapon(1))
-	st = _PlayerStateMachine.StateSnapshot.new()
-	res = _PlayerStateMachine.step(
-		_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, true),
-		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(0.0, 50.0)),
-		st, 0.016, cfg
-	)
-	st = res.next_snapshot
-	res = _PlayerStateMachine.step(
-		_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, false),
-		_PlayerStateMachine.PhysicsSensors.create(false, res.next_velocity),
-		st, 0.16, cfg
-	)
-	st = res.next_snapshot
-	_assert_true("ranged_fire" in res.events, "Crossbow emits ranged_fire after 0.16s windup", logs)
-	_assert_true(st.attack_cooldown_timer > 0.45, "Crossbow starts 0.55s cooldown", logs)
-	_assert_true(st.air_stall_timer > 0.0, "Crossbow air stall active", logs)
-
-	# Finish recovery (0.20s) and verify cannot fire immediately while cooldown > 0
-	res = _PlayerStateMachine.step(
-		_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, false),
-		_PlayerStateMachine.PhysicsSensors.create(true, Vector2.ZERO),
-		st, 0.25, cfg
-	)
-	st = res.next_snapshot
-	res = _PlayerStateMachine.step(
-		_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, true),
-		_PlayerStateMachine.PhysicsSensors.create(true, Vector2.ZERO),
-		st, 0.016, cfg
-	)
-	_assert_true(res.next_state != _PlayerStateMachine.State.ATTACK, "Crossbow blocked during 0.55s cooldown", logs)
-	logs.append("[PASS] PlayerStateMachine multi-weapon combos & ranged cooldown")
+	# 2. GĐ5 Single-Sword verification (only warden_blade exists, 6-hit combo)
+	_assert_eq(_GameData.WEAPON_COUNT, 1, "GĐ5 single-sword rule: WEAPON_COUNT == 1", logs)
+	_assert_eq(_GameData.WEAPONS.size(), 1, "GĐ5 single-sword rule: WEAPONS.size() == 1", logs)
+	_assert_eq(str(_GameData.get_weapon(0).get("id", "")), "warden_blade", "Sole weapon is warden_blade", logs)
+	_assert_eq((_GameData.get_weapon(0).get("steps", []) as Array).size(), 6, "warden_blade has 6 combo steps", logs)
+	logs.append("[PASS] PlayerStateMachine warden_blade combo & GĐ5 single-sword verification")
 
 
 func _test_dodge_and_hurt_iframes(logs: Array[String]) -> void:

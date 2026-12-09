@@ -38,6 +38,8 @@ var _burn_tick_accum: float = 0.0
 var _illuminated_timer: float = 0.0
 var _illuminated_mult: float = 1.25
 var _external_stun_timer: float = 0.0
+var riposte_stun_timer: float = 0.0
+var _riposte_blink_accum: float = 0.0
 
 
 func _ready() -> void:
@@ -131,6 +133,9 @@ func take_hit(hit_info: Dictionary) -> Dictionary:
 		_burn_timer = maxf(_burn_timer, float(hit_info.get("burn_duration", 3.0)))
 		_illuminated_timer = maxf(_illuminated_timer, float(hit_info.get("burn_lit_duration", hit_info.get("illuminated_duration", 2.0))))
 		_illuminated_mult = maxf(_illuminated_mult, float(hit_info.get("burn_lit_dmg_mult", hit_info.get("illuminated_bonus_mult", 1.25))))
+	elif float(hit_info.get("illuminated_duration", 0.0)) > 0.0 or float(hit_info.get("burn_lit_duration", 0.0)) > 0.0:
+		_illuminated_timer = maxf(_illuminated_timer, float(hit_info.get("illuminated_duration", hit_info.get("burn_lit_duration", 2.0))))
+		_illuminated_mult = maxf(_illuminated_mult, float(hit_info.get("burn_lit_dmg_mult", hit_info.get("illuminated_bonus_mult", 1.25))))
 
 	hp = maxi(0, hp - final_dmg)
 	hp_changed.emit(hp, max_hp)
@@ -175,7 +180,7 @@ func _deal_damage_to_player(player: Node2D, base_damage: int, knockback_speed: f
 		return false
 	var ctx := _get_torch_context()
 	var dmg := maxi(1, roundi(float(base_damage) * float(ctx.get("damage_mult", 1.0))))
-	return bool(player.call("receive_hit", dmg, global_position, knockback_speed))
+	return bool(player.call("receive_hit", dmg, global_position, knockback_speed, self))
 
 
 func _tick_hit_stop_and_flash(delta: float, sprite: AnimatedSprite2D) -> bool:
@@ -202,6 +207,18 @@ func _tick_hit_stop_and_flash(delta: float, sprite: AnimatedSprite2D) -> bool:
 			sprite.pause()
 		return true
 
+	if riposte_stun_timer > 0.0:
+		riposte_stun_timer = maxf(0.0, riposte_stun_timer - delta)
+		_riposte_blink_accum += delta
+		if sprite != null:
+			var flash_on := (int(_riposte_blink_accum * 10.0) % 2) == 0
+			sprite.modulate = Color(2.0, 0.25, 0.25, 1.0) if flash_on else Color(1.0, 0.48, 0.48, 1.0)
+			if sprite.is_playing():
+				sprite.pause()
+		velocity.x = move_toward(velocity.x, 0.0, 480.0 * delta)
+		move_and_slide()
+		return true
+
 	if _external_stun_timer > 0.0:
 		_external_stun_timer = maxf(0.0, _external_stun_timer - delta)
 		if sprite != null:
@@ -211,6 +228,45 @@ func _tick_hit_stop_and_flash(delta: float, sprite: AnimatedSprite2D) -> bool:
 		return true
 
 	return false
+
+
+func enter_riposte_stun(duration: float = 2.5) -> void:
+	if is_dead:
+		return
+	riposte_stun_timer = maxf(riposte_stun_timer, duration)
+	_riposte_blink_accum = 0.0
+	velocity = Vector2.ZERO
+
+
+func is_execution_ready() -> bool:
+	return not is_dead and riposte_stun_timer > 0.0
+
+
+func execute_by_player(player_node: Node2D) -> Dictionary:
+	if is_dead:
+		return {"ok": false, "damage": 0, "killed": false, "base_cells": 0}
+	riposte_stun_timer = 0.0
+	var biome_id := int(RunManager.get("current_biome")) if RunManager.get("current_biome") != null else 1
+	var drop_cfg: Dictionary = _GameData.get_cells_drop_for_enemy(enemy_id, biome_id)
+	var base_cells := int(drop_cfg.get("max", drop_cfg.get("min", 4)))
+	var is_boss_or_elite := is_elite or is_in_group("bosses")
+	var exec_dmg := maxi(80, roundi(float(max_hp) * 0.18)) if is_boss_or_elite else (hp + 999)
+	var src_pos := player_node.global_position if player_node != null else global_position
+	var res := take_hit({
+		"damage": exec_dmg,
+		"source_pos": src_pos,
+		"knockback_px": 24.0,
+		"hit_stop": 0.16,
+		"is_crit": true,
+		"interrupts_windup": true,
+		"poise_damage": 3,
+	})
+	return {
+		"ok": true,
+		"damage": int(res.get("damage", exec_dmg)),
+		"killed": bool(res.get("killed", is_dead or hp <= 0)),
+		"base_cells": base_cells,
+	}
 
 
 func apply_stun(duration: float) -> void:

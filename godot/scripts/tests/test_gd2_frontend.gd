@@ -236,7 +236,6 @@ func _test_shop_overlay(logs: Array[String]) -> void:
 	rm.set_save_manager(sm)
 	root.add_child(rm)
 	rm.start_run(202)
-	rm.apply_damage(50) # HP = 50/100
 
 	var packed := load("res://scenes/ui/ShopOverlay.tscn") as PackedScene
 	_assert_true(packed != null, "ShopOverlay.tscn loads", logs)
@@ -246,50 +245,31 @@ func _test_shop_overlay(logs: Array[String]) -> void:
 	shop.call("set_save_manager", sm)
 	await process_frame
 
-	var items_list := shop.get_node("CenterContainer/CardPanel/MarginContainer/VBoxContainer/ItemsList") as VBoxContainer
-	_assert_eq(items_list.get_child_count(), 5, "ShopOverlay displays all 5 items from GameData.SHOP_ITEMS", logs)
-
-	var bp_icon := shop.get_node("CenterContainer/CardPanel/MarginContainer/VBoxContainer/BlueprintPanel/MarginContainer/HBoxContainer/BlueprintIcon") as TextureRect
-	_assert_true(bp_icon.texture != null and bp_icon.texture.resource_path == "res://art/icon_greatsword.png", "ShopOverlay Blueprint #1 uses icon_greatsword.png", logs)
+	var items_list := shop.get_node("CenterContainer/CardPanel/MarginContainer/VBoxContainer/ScrollContainer/ItemsList") as VBoxContainer
+	_assert_eq(items_list.get_child_count(), _GameData.get_all_shop_items().size(), "ShopOverlay displays all GĐ5 items from GameData.SHOP_ITEMS", logs)
+	_assert_true(shop.get_node_or_null("CenterContainer/CardPanel/MarginContainer/VBoxContainer/BlueprintPanel") == null, "ShopOverlay has no weapon BlueprintPanel in GĐ5", logs)
 
 	shop.call("open_shop")
 	_assert_eq(shop.visible, true, "open_shop() shows ShopOverlay", logs)
 	_assert_eq(paused, true, "ShopOverlay pauses gameplay while open", logs)
 
-	var vial_btn := shop.call("get_item_button", "crimson_vial") as Button
-	var elixir_btn := shop.call("get_item_button", "elixir_of_ember") as Button
-	var bp_btn := shop.call("get_blueprint_button") as Button
-	_assert_eq(vial_btn.text, "Không đủ Cells", "crimson_vial shows 'Không đủ Cells' at 0 Cells", logs)
-	_assert_eq(vial_btn.disabled, true, "crimson_vial button disabled at 0 Cells", logs)
-	_assert_eq(elixir_btn.text, "TẦNG 2/3", "elixir_of_ember shows TẦNG 2/3 in Biome 1", logs)
-	_assert_eq(bp_btn.text, "Không đủ Cells", "Blueprint button shows 'Không đủ Cells' at 0 Cells", logs)
+	var oil_btn := shop.call("get_item_button", "sacred_oil") as Button
+	var heart_blood_btn := shop.call("get_item_button", "heart_blood") as Button
+	_assert_eq(oil_btn.text, "Không đủ Cells", "sacred_oil shows 'Không đủ Cells' at 0 Cells", logs)
+	_assert_eq(oil_btn.disabled, true, "sacred_oil button disabled at 0 Cells", logs)
+	_assert_eq(heart_blood_btn.text, "TẦNG 2/3", "heart_blood shows TẦNG 2/3 in Biome 1", logs)
 
-	# Give 25 run_cells -> buy crimson_vial (20 Cells)
-	rm.add_run_cells(25)
+	# Give 30 run_cells -> buy sacred_oil (25 Cells)
+	rm.add_run_cells(30)
 	shop.call("refresh_ui")
-	_assert_eq(vial_btn.text, "MUA", "crimson_vial shows 'MUA' at 25 Cells", logs)
-	_assert_eq(vial_btn.disabled, false, "crimson_vial enabled at 25 Cells", logs)
+	_assert_eq(oil_btn.text, "MUA", "sacred_oil shows 'MUA' at 30 Cells", logs)
+	_assert_eq(oil_btn.disabled, false, "sacred_oil enabled at 30 Cells", logs)
 
-	var buy_res: Dictionary = shop.call("buy_item", "crimson_vial")
-	_assert_eq(buy_res.get("ok", false), true, "buy_item('crimson_vial') succeeds", logs)
-	_assert_eq(rm.run_cells, 5, "run_cells reduced 25 -> 5", logs)
-	_assert_eq(rm.player_hp, 90, "crimson_vial healed 50 -> 90 HP", logs)
-	_assert_eq(vial_btn.text, "ĐÃ MUA", "crimson_vial updates to 'ĐÃ MUA'", logs)
-	_assert_eq(vial_btn.disabled, true, "crimson_vial disabled after purchase", logs)
-
-	# Blueprint partial + full unlock (60 Cells)
-	rm.add_run_cells(25) # total 30 run_cells
-	shop.call("refresh_ui")
-	var c1: Dictionary = shop.call("contribute_blueprint_step")
-	_assert_eq(c1.get("ok", false), true, "Partial blueprint contribution 30/60 succeeds", logs)
-	_assert_eq(sm.call("has_blueprint", "hellfire_greatsword"), false, "Not unlocked at 30/60", logs)
-
-	sm.call("add_cells", 30)
-	shop.call("refresh_ui")
-	var c2: Dictionary = shop.call("contribute_blueprint_step")
-	_assert_eq(c2.get("ok", false), true, "Completing blueprint contribution succeeds", logs)
-	_assert_eq(sm.call("has_blueprint", "hellfire_greatsword"), true, "Blueprint hellfire_greatsword unlocked at 60/60", logs)
-	_assert_eq(bp_btn.text, "ĐÃ MUA", "Blueprint button shows 'ĐÃ MUA' after unlock", logs)
+	var buy_res: Dictionary = shop.call("buy_item", "sacred_oil")
+	_assert_eq(buy_res.get("ok", false), true, "buy_item('sacred_oil') succeeds", logs)
+	_assert_eq(rm.run_cells, 5, "run_cells reduced 30 -> 5", logs)
+	_assert_eq(oil_btn.text, "ĐÃ MUA", "sacred_oil updates to 'ĐÃ MUA'", logs)
+	_assert_eq(oil_btn.disabled, true, "sacred_oil disabled after purchase", logs)
 
 	shop.call("close_shop")
 	_assert_eq(shop.visible, false, "close_shop() hides ShopOverlay", logs)
@@ -299,7 +279,7 @@ func _test_shop_overlay(logs: Array[String]) -> void:
 	rm.queue_free()
 	sm.free()
 	await process_frame
-	logs.append("[PASS] ShopOverlay (5 items, Cells states MUA/ĐÃ MUA/Không đủ Cells, Blueprint #1)")
+	logs.append("[PASS] ShopOverlay (GĐ5 catalog, Cells states MUA/ĐÃ MUA/Không đủ Cells, no weapons)")
 
 
 func _test_mutation_overlay(logs: Array[String]) -> void:
@@ -317,44 +297,24 @@ func _test_mutation_overlay(logs: Array[String]) -> void:
 	mut_ui.call("set_save_manager", sm)
 	await process_frame
 
+	var title_lbl := mut_ui.get_node("CenterContainer/CardPanel/MarginContainer/VBoxContainer/HeaderRow/TitleLabel") as Label
 	var cards_row := mut_ui.get_node("CenterContainer/CardPanel/MarginContainer/VBoxContainer/CardsRow") as HBoxContainer
-	_assert_eq(cards_row.get_child_count(), 3, "MutationOverlay displays 3 Mutation cards", logs)
-
-	var expected_icons := {
-		"ember_heart": "res://art/icon_mut_flame.png",
-		"blood_ignite": "res://art/icon_mut_blood.png",
-		"shadow_step": "res://art/icon_mut_ash.png",
-	}
-	for mut_id in expected_icons.keys():
-		var card := mut_ui.call("get_mutation_card", mut_id) as Control
-		_assert_true(card != null, "Mutation card exists for %s" % mut_id, logs)
-		var icon := card.find_child("Icon", true, false) as TextureRect
-		_assert_true(icon != null and icon.texture != null and icon.texture.resource_path == expected_icons[mut_id], "Mutation %s uses %s" % [mut_id, expected_icons[mut_id]], logs)
+	_assert_eq(title_lbl.text, "CHUỖI KINH CẦU NGUYỆN", "MutationOverlay title == CHUỖI KINH CẦU NGUYỆN (GĐ5)", logs)
+	_assert_eq(cards_row.get_child_count(), 3, "MutationOverlay displays 3 Rosary Bead cards", logs)
 
 	mut_ui.call("open_overlay")
 	_assert_eq(paused, true, "MutationOverlay pauses gameplay while open", logs)
 
-	var ember_btn := mut_ui.call("get_mutation_button", "ember_heart") as Button
-	_assert_eq(ember_btn.text, "Không đủ Cells", "Locked ember_heart shows 'Không đủ Cells' at 0 Cells", logs)
+	var displayed: Array = mut_ui.call("get_displayed_bead_ids")
+	_assert_eq(displayed.size(), 3, "MutationOverlay offers 3 bead choices", logs)
+	var first_bead := str(displayed[0])
+	var first_btn := mut_ui.call("get_bead_button", first_bead) as Button
+	_assert_eq(first_btn.text, "XÂU HẠT", "Available bead button == XÂU HẠT", logs)
 
-	# Give 120 Cells -> unlock all 3 (35 + 40 + 45 = 120) and equip all 3 (max 3 slots)
-	rm.add_run_cells(120)
-	mut_ui.call("refresh_ui")
-	_assert_eq(ember_btn.text, "MỞ KHÓA (35 C)", "ember_heart shows unlock price with sufficient Cells", logs)
-
-	var u1: Dictionary = mut_ui.call("activate_or_unlock_mutation", "ember_heart")
-	_assert_eq(u1.get("action", ""), "unlocked", "ember_heart unlocked via Cells", logs)
-	_assert_eq(ember_btn.text, "CHỌN", "Unlocked ember_heart button changes to 'CHỌN'", logs)
-
-	var e1: Dictionary = mut_ui.call("activate_or_unlock_mutation", "ember_heart")
-	_assert_eq(e1.get("action", ""), "equipped", "ember_heart equipped into run", logs)
-	_assert_eq(ember_btn.text, "ĐÃ CHỌN", "Equipped ember_heart button changes to 'ĐÃ CHỌN'", logs)
-
-	mut_ui.call("activate_or_unlock_mutation", "blood_ignite")
-	mut_ui.call("activate_or_unlock_mutation", "blood_ignite")
-	mut_ui.call("activate_or_unlock_mutation", "shadow_step")
-	mut_ui.call("activate_or_unlock_mutation", "shadow_step")
-	_assert_eq(rm.active_mutations.size(), 3, "All 3 Mutations equipped into active_mutations (max 3 slots)", logs)
+	var e1: Dictionary = mut_ui.call("select_bead", first_bead)
+	_assert_eq(e1.get("ok", false), true, "select_bead equips Rosary Bead into run", logs)
+	_assert_eq(first_btn.text, "ĐÃ XÂU", "Equipped bead button changes to ĐÃ XÂU", logs)
+	_assert_eq(rm.equipped_beads.size(), 1, "RunManager.equipped_beads updated to 1", logs)
 
 	mut_ui.call("close_overlay")
 	_assert_eq(paused, false, "MutationOverlay unpauses gameplay on close", logs)
@@ -363,7 +323,7 @@ func _test_mutation_overlay(logs: Array[String]) -> void:
 	rm.queue_free()
 	sm.free()
 	await process_frame
-	logs.append("[PASS] MutationOverlay (3 mutations, icons, Cells unlock & equip 3 slots)")
+	logs.append("[PASS] MutationOverlay (GĐ5 CHUỖI KINH CẦU NGUYỆN, 3 Rosary Bead choices)")
 
 
 func _test_hud_gd2_and_biome_transition(logs: Array[String]) -> void:
@@ -392,14 +352,15 @@ func _test_hud_gd2_and_biome_transition(logs: Array[String]) -> void:
 	hud.call("set_room_info", "Phòng 3")
 	_assert_true(biome_room_lbl.text.contains("Phòng 3"), "HUD set_room_info updates BiomeRoomLabel", logs)
 
-	# 2. Active Mutations icons on HUD
-	_assert_eq(active_muts_row.visible, false, "ActiveMutationsRow hidden when 0 mutations", logs)
-	sm.call("unlock_mutation", "ember_heart")
-	sm.call("unlock_mutation", "shadow_step")
-	rm.equip_mutation("ember_heart")
-	rm.equip_mutation("shadow_step")
-	_assert_eq(active_muts_row.visible, true, "ActiveMutationsRow visible when mutations active", logs)
-	_assert_eq(active_muts_row.get_child_count(), 2, "ActiveMutationsRow displays 2 mutation icons", logs)
+	# 2. GĐ5: 4 Rosary Bead slots on HUD (replaces old ActiveMutationsRow)
+	var beads_slots_row := hud.get_node("RootControl/BottomRightMargin/BottomRightVBox/BeadsRow/BeadsSlotsRow") as HBoxContainer
+	_assert_eq(active_muts_row.visible, false, "Legacy ActiveMutationsRow stays hidden in GĐ5", logs)
+	_assert_eq(beads_slots_row.get_child_count(), 4, "HUD displays 4 Rosary Bead slots", logs)
+	rm.equip_bead("bead_damage_up")
+	rm.equip_bead("bead_move_speed")
+	var b0_lbl := beads_slots_row.get_child(0).get_node("GlyphLabel") as Label
+	var b1_lbl := beads_slots_row.get_child(1).get_node("GlyphLabel") as Label
+	_assert_true(b0_lbl.text != "·" and b1_lbl.text != "·", "Equipped beads render glyphs in first 2 HUD bead slots", logs)
 
 	# 3. Boss Health Bar (Malakor, 65% & 30% markers, phase quotes)
 	var boss_box := hud.get_node("RootControl/BossBarBox") as VBoxContainer
@@ -430,31 +391,12 @@ func _test_hud_gd2_and_biome_transition(logs: Array[String]) -> void:
 	_assert_eq(boss_quote_lbl.text, "Ngọn đuốc chưa tắt... thì tro tàn này sẽ nuốt chửng ngươi!", "BossBarBox Phase 3 quote matches COPY-GD2.md", logs)
 	_assert_eq(elite_status_lbl.text, "Đại Cai Ngục Malakor: Cuồng Bạo!", "TopLeft EliteStatusLabel shows Cuồng Bạo! in Pha III", logs)
 
-	# 4. weapon_prev (R key) before & after Blueprint #1 unlock
+	# 4. GĐ5: Single fixed Kiếm Gác Ngục slot (no weapon switching / no 5th slot)
 	var weapon_name_lbl := hud.get_node("RootControl/BottomLeftMargin/WeaponVBox/WeaponNameLabel") as Label
 	var slot5_holder := hud.get_node("RootControl/WeaponSlot5Holder") as Control
-	_assert_eq(hud.call("get_visible_weapon_slot_count"), 4, "HUD has 4 weapon slots before Blueprint #1 unlock", logs)
-	_assert_eq(slot5_holder.visible, false, "WeaponSlot5Holder hidden before Blueprint #1 unlock", logs)
-
-	var r_ev := InputEventKey.new()
-	r_ev.physical_keycode = KEY_R
-	r_ev.pressed = true
-	rm._unhandled_input(r_ev)
-	_assert_eq(rm.current_weapon_index, 3, "Pressing R (weapon_prev) wraps 0 -> 3", logs)
-	_assert_eq(weapon_name_lbl.text, "Rìu Phán Xử", "HUD updates weapon label to Rìu Phán Xử on R", logs)
-
-	rm._unhandled_input(r_ev)
-	_assert_eq(rm.current_weapon_index, 2, "Pressing R again cycles 3 -> 2", logs)
-	_assert_eq(weapon_name_lbl.text, "Song Đao Bóng Tối", "HUD updates weapon label to Song Đao Bóng Tối", logs)
-
-	# Unlock Blueprint #1 -> 5th slot appears & R wraps 0 -> 4 (Đại Kiếm Lửa Ngục)
-	sm.call("unlock_blueprint", "hellfire_greatsword")
-	_assert_eq(hud.call("get_visible_weapon_slot_count"), 5, "HUD expands to 5 weapon slots after hellfire_greatsword unlock", logs)
-	_assert_eq(slot5_holder.visible, true, "WeaponSlot5Holder visible after hellfire_greatsword unlock", logs)
-	rm.select_weapon(0)
-	rm._unhandled_input(r_ev)
-	_assert_eq(rm.current_weapon_index, 4, "Pressing R from slot 0 wraps to slot 4 when Blueprint #1 unlocked", logs)
-	_assert_eq(weapon_name_lbl.text, "Đại Kiếm Lửa Ngục", "HUD shows Đại Kiếm Lửa Ngục at slot 4", logs)
+	_assert_eq(hud.call("get_visible_weapon_slot_count"), 1, "HUD has 1 fixed sword slot in GĐ5", logs)
+	_assert_eq(slot5_holder.visible, false, "WeaponSlot5Holder stays hidden in GĐ5", logs)
+	_assert_eq(weapon_name_lbl.text, "Kiếm Gác Ngục", "HUD shows Kiếm Gác Ngục", logs)
 
 	# 5. Public HUD overlay methods (incl. ShopAltar / MutationAltar aliases)
 	hud.call("open_shop_overlay")
@@ -572,7 +514,7 @@ func _test_overlay_guards_focus_and_altar_prompts(logs: Array[String]) -> void:
 	hud.call("open_pause_menu")
 	_assert_eq(pause_menu.visible, false, "Guard test: PauseMenu cannot open over ShopOverlay", logs)
 
-	var buy_res: Dictionary = shop.call("buy_item", "crimson_vial")
+	var buy_res: Dictionary = shop.call("buy_item", "sacred_oil")
 	_assert_eq(buy_res.get("ok", false), true, "Guard test: buying in ShopOverlay succeeds", logs)
 	var focus_before_close := root.gui_get_focus_owner()
 	_assert_true(focus_before_close != null and shop.is_ancestor_of(focus_before_close), "Guard test: ShopOverlay holds focus while open", logs)
@@ -595,10 +537,9 @@ func _test_overlay_guards_focus_and_altar_prompts(logs: Array[String]) -> void:
 	hud.call("open_pause_menu")
 	_assert_eq(pause_menu.visible, false, "Guard test: PauseMenu cannot open over MutationOverlay", logs)
 
-	var mut_u: Dictionary = mut_ui.call("activate_or_unlock_mutation", "ember_heart")
-	_assert_eq(mut_u.get("ok", false), true, "Guard test: unlocking mutation succeeds", logs)
-	var mut_e: Dictionary = mut_ui.call("activate_or_unlock_mutation", "ember_heart")
-	_assert_eq(mut_e.get("ok", false), true, "Guard test: equipping mutation succeeds", logs)
+	var offered: Array = mut_ui.call("get_displayed_bead_ids")
+	var mut_e: Dictionary = mut_ui.call("select_bead", str(offered[0]))
+	_assert_eq(mut_e.get("ok", false), true, "Guard test: equipping Rosary Bead succeeds", logs)
 
 	var esc_ev := InputEventKey.new()
 	esc_ev.physical_keycode = KEY_ESCAPE

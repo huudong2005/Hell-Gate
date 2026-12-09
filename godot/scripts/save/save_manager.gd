@@ -1,8 +1,9 @@
 extends Node
 
-## Persistent Meta Save & Settings Manager (Seam 9 Adapter).
+## Persistent Meta Save & Settings Manager (Seam 9 Adapter — GĐ5).
 ## Registered as Autoload `SaveManager`. Loads `user://hell_gate_save.json` at boot,
-## applies AudioServer & DisplayServer settings, and auto-saves on meta/settings changes.
+## runs GĐ5 Save Migration if needed, applies AudioServer & DisplayServer settings,
+## and auto-saves on meta/settings changes.
 
 const _Codec := preload("res://scripts/save/save_data_codec.gd")
 const _GameData := preload("res://scripts/run/game_data.gd")
@@ -13,6 +14,7 @@ signal save_loaded(data: Dictionary)
 signal save_written(path: String, ok: bool)
 signal settings_changed(settings: Dictionary)
 signal meta_changed(data: Dictionary)
+signal migration_refund_ready(refund_cells: int)
 
 var save_path: String = DEFAULT_SAVE_PATH
 var _data: Dictionary = _Codec.create_default()
@@ -47,7 +49,15 @@ func load_from_disk(path_override: String = "") -> Dictionary:
 
 	var decoded := _Codec.decode(text)
 	_data = decoded["data"]
+	var was_migrated := bool(decoded.get("migrated", false))
+	var refund := int(_data.get("migration_refund_cells", 0))
+
+	if was_migrated and bool(decoded.get("ok", false)):
+		save_to_disk(target_path)
+
 	save_loaded.emit(get_data())
+	if refund > 0:
+		migration_refund_ready.emit(refund)
 	return get_data()
 
 
@@ -76,6 +86,21 @@ func reset_to_defaults(auto_save: bool = true) -> void:
 
 func get_data() -> Dictionary:
 	return _data.duplicate(true)
+
+
+func get_migration_refund_cells() -> int:
+	return maxi(0, int(_data.get("migration_refund_cells", 0)))
+
+
+func consume_migration_refund(auto_save: bool = true) -> int:
+	var refund := get_migration_refund_cells()
+	if refund <= 0:
+		return 0
+	_data["migration_refund_cells"] = 0
+	meta_changed.emit(get_data())
+	if auto_save:
+		save_to_disk()
+	return refund
 
 
 func get_settings() -> Dictionary:
@@ -155,29 +180,27 @@ func spend_cells(amount: int, auto_save: bool = true) -> bool:
 	return true
 
 
-func get_unlocked_blueprints() -> Array[String]:
+## GĐ5 Meta Pool: Sword Skills, Prayers, Rosary Beads
+func get_unlocked_skill_pool() -> Array[String]:
 	var out: Array[String] = []
-	for item in _data.get("unlocked_blueprints", []):
+	for item in _data.get("unlocked_skill_pool", []):
 		out.append(str(item))
 	return out
 
 
-func has_blueprint(blueprint_id: String) -> bool:
-	return blueprint_id in _data.get("unlocked_blueprints", [])
+func has_skill_in_pool(branch_id: String) -> bool:
+	return branch_id in _data.get("unlocked_skill_pool", [])
 
 
-func is_blueprint_found(blueprint_id: String) -> bool:
-	return has_blueprint(blueprint_id) or (blueprint_id in _data.get("found_blueprints", []))
-
-
-func mark_blueprint_found(blueprint_id: String, auto_save: bool = true) -> bool:
-	if blueprint_id.strip_edges().is_empty():
+func unlock_skill_pool(branch_id: String, auto_save: bool = true) -> bool:
+	var clean_id := branch_id.strip_edges()
+	if not _GameData.SWORD_SKILLS.has(clean_id):
 		return false
-	var found: Array = _data.get("found_blueprints", [])
-	if blueprint_id in found:
+	var pool: Array = _data.get("unlocked_skill_pool", [])
+	if clean_id in pool:
 		return false
-	found.append(blueprint_id)
-	_data["found_blueprints"] = found
+	pool.append(clean_id)
+	_data["unlocked_skill_pool"] = pool
 	_data = _Codec.sanitize(_data)
 	meta_changed.emit(get_data())
 	if auto_save:
@@ -185,147 +208,123 @@ func mark_blueprint_found(blueprint_id: String, auto_save: bool = true) -> bool:
 	return true
 
 
-func get_blueprint_contribution(blueprint_id: String) -> int:
-	var contribs: Dictionary = _data.get("blueprint_contributions", {})
-	return int(contribs.get(blueprint_id, 0))
-
-
-func unlock_blueprint(blueprint_id: String, auto_save: bool = true) -> bool:
-	var clean_id := blueprint_id.strip_edges()
-	if clean_id.is_empty():
-		return false
-	var unlocked: Array = _data.get("unlocked_blueprints", [])
-	if clean_id in unlocked:
-		return false
-	unlocked.append(clean_id)
-	_data["unlocked_blueprints"] = unlocked
-	var found: Array = _data.get("found_blueprints", [])
-	if not (clean_id in found):
-		found.append(clean_id)
-		_data["found_blueprints"] = found
-	_data = _Codec.sanitize(_data)
-	meta_changed.emit(get_data())
-	if auto_save:
-		save_to_disk()
-	return true
-
-
-func contribute_blueprint(blueprint_id: String, amount: int, total_cost: int, auto_save: bool = true) -> Dictionary:
-	var clean_id := blueprint_id.strip_edges()
-	if clean_id.is_empty() or amount <= 0:
-		return {"ok": false, "unlocked": has_blueprint(clean_id), "spent": 0}
-	if has_blueprint(clean_id):
-		return {"ok": false, "unlocked": true, "spent": 0}
-
-	var contribs: Dictionary = _data.get("blueprint_contributions", {})
-	var cur_prog := int(contribs.get(clean_id, 0))
-	var remaining := maxi(0, total_cost - cur_prog)
-	var to_spend := mini(amount, remaining)
-	if to_spend <= 0:
-		unlock_blueprint(clean_id, auto_save)
-		return {"ok": true, "unlocked": true, "spent": 0}
-
-	if get_cells() < to_spend:
-		return {"ok": false, "unlocked": false, "spent": 0}
-
-	_data["cells"] = get_cells() - to_spend
-	var next_prog := cur_prog + to_spend
-	contribs[clean_id] = next_prog
-	_data["blueprint_contributions"] = contribs
-
-	var now_unlocked := next_prog >= total_cost
-	if now_unlocked:
-		unlock_blueprint(clean_id, false)
-	else:
-		_data = _Codec.sanitize(_data)
-		meta_changed.emit(get_data())
-
-	if auto_save:
-		save_to_disk()
-	return {"ok": true, "unlocked": now_unlocked, "spent": to_spend, "progress": next_prog}
-
-
-func purchase_blueprint(blueprint_id: String, cost: int, auto_save: bool = true) -> bool:
-	if has_blueprint(blueprint_id):
+func purchase_skill_pool(branch_id: String, cost: int = _GameData.SKILL_META_POOL_COST, auto_save: bool = true) -> bool:
+	if has_skill_in_pool(branch_id) or not _GameData.SWORD_SKILLS.has(branch_id):
 		return false
 	if cost > 0 and not spend_cells(cost, false):
 		return false
-	return unlock_blueprint(blueprint_id, auto_save)
+	return unlock_skill_pool(branch_id, auto_save)
+
+
+func get_unlocked_prayers() -> Array[String]:
+	var out: Array[String] = []
+	for item in _data.get("unlocked_prayers", []):
+		out.append(str(item))
+	return out
+
+
+func has_unlocked_prayer(prayer_id: String) -> bool:
+	return prayer_id in _data.get("unlocked_prayers", [])
+
+
+func unlock_prayer(prayer_id: String, auto_save: bool = true) -> bool:
+	var clean_id := prayer_id.strip_edges()
+	if not _GameData.PRAYERS.has(clean_id):
+		return false
+	var unlocked: Array = _data.get("unlocked_prayers", [])
+	if clean_id in unlocked:
+		return false
+	unlocked.append(clean_id)
+	_data["unlocked_prayers"] = unlocked
+	_data = _Codec.sanitize(_data)
+	meta_changed.emit(get_data())
+	if auto_save:
+		save_to_disk()
+	return true
+
+
+func get_unlocked_beads() -> Array[String]:
+	var out: Array[String] = []
+	for item in _data.get("unlocked_beads", []):
+		out.append(str(item))
+	return out
+
+
+func has_unlocked_bead(bead_id: String) -> bool:
+	return bead_id in _data.get("unlocked_beads", [])
+
+
+func unlock_bead(bead_id: String, auto_save: bool = true) -> bool:
+	var clean_id := bead_id.strip_edges()
+	if not _GameData.ROSARY_BEADS.has(clean_id):
+		return false
+	var unlocked: Array = _data.get("unlocked_beads", [])
+	if clean_id in unlocked:
+		return false
+	unlocked.append(clean_id)
+	_data["unlocked_beads"] = unlocked
+	_data = _Codec.sanitize(_data)
+	meta_changed.emit(get_data())
+	if auto_save:
+		save_to_disk()
+	return true
+
+
+## Deprecated GĐ2–GĐ4 blueprint & mutation stubs (safe no-ops for caller compatibility)
+func get_unlocked_blueprints() -> Array[String]:
+	return []
+
+
+func has_blueprint(_blueprint_id: String) -> bool:
+	return false
+
+
+func is_blueprint_found(_blueprint_id: String) -> bool:
+	return false
+
+
+func mark_blueprint_found(_blueprint_id: String, _auto_save: bool = true) -> bool:
+	return false
+
+
+func get_blueprint_contribution(_blueprint_id: String) -> int:
+	return 0
+
+
+func unlock_blueprint(_blueprint_id: String, _auto_save: bool = true) -> bool:
+	return false
+
+
+func contribute_blueprint(_blueprint_id: String, _amount: int, _total_cost: int, _auto_save: bool = true) -> Dictionary:
+	return {"ok": false, "unlocked": false, "spent": 0}
+
+
+func purchase_blueprint(_blueprint_id: String, _cost: int, _auto_save: bool = true) -> bool:
+	return false
 
 
 func get_unlocked_mutations() -> Array[String]:
-	var out: Array[String] = []
-	for item in _data.get("unlocked_mutations", []):
-		out.append(str(item))
-	return out
+	return []
 
 
-func has_mutation(mutation_id: String) -> bool:
-	return mutation_id in _data.get("unlocked_mutations", [])
+func has_mutation(_mutation_id: String) -> bool:
+	return false
 
 
-func get_mutation_contribution(mutation_id: String) -> int:
-	var contribs: Dictionary = _data.get("mutation_contributions", {})
-	return int(contribs.get(mutation_id, 0))
+func get_mutation_contribution(_mutation_id: String) -> int:
+	return 0
 
 
-func unlock_mutation(mutation_id: String, auto_save: bool = true) -> bool:
-	var clean_id := mutation_id.strip_edges()
-	if clean_id.is_empty():
-		return false
-	var unlocked: Array = _data.get("unlocked_mutations", [])
-	if clean_id in unlocked:
-		return false
-	unlocked.append(clean_id)
-	_data["unlocked_mutations"] = unlocked
-	_data = _Codec.sanitize(_data)
-	meta_changed.emit(get_data())
-	if auto_save:
-		save_to_disk()
-	return true
+func unlock_mutation(_mutation_id: String, _auto_save: bool = true) -> bool:
+	return false
 
 
-func contribute_mutation(mutation_id: String, amount: int, total_cost: int, auto_save: bool = true) -> Dictionary:
-	var clean_id := mutation_id.strip_edges()
-	if clean_id.is_empty() or amount <= 0:
-		return {"ok": false, "unlocked": has_mutation(clean_id), "spent": 0}
-	if has_mutation(clean_id):
-		return {"ok": false, "unlocked": true, "spent": 0}
-
-	var contribs: Dictionary = _data.get("mutation_contributions", {})
-	var cur_prog := int(contribs.get(clean_id, 0))
-	var remaining := maxi(0, total_cost - cur_prog)
-	var to_spend := mini(amount, remaining)
-	if to_spend <= 0:
-		unlock_mutation(clean_id, auto_save)
-		return {"ok": true, "unlocked": true, "spent": 0}
-
-	if get_cells() < to_spend:
-		return {"ok": false, "unlocked": false, "spent": 0}
-
-	_data["cells"] = get_cells() - to_spend
-	var next_prog := cur_prog + to_spend
-	contribs[clean_id] = next_prog
-	_data["mutation_contributions"] = contribs
-
-	var now_unlocked := next_prog >= total_cost
-	if now_unlocked:
-		unlock_mutation(clean_id, false)
-	else:
-		_data = _Codec.sanitize(_data)
-		meta_changed.emit(get_data())
-
-	if auto_save:
-		save_to_disk()
-	return {"ok": true, "unlocked": now_unlocked, "spent": to_spend, "progress": next_prog}
+func contribute_mutation(_mutation_id: String, _amount: int, _total_cost: int, _auto_save: bool = true) -> Dictionary:
+	return {"ok": false, "unlocked": false, "spent": 0}
 
 
-func purchase_mutation(mutation_id: String, cost: int, auto_save: bool = true) -> bool:
-	if has_mutation(mutation_id):
-		return false
-	if cost > 0 and not spend_cells(cost, false):
-		return false
-	return unlock_mutation(mutation_id, auto_save)
+func purchase_mutation(_mutation_id: String, _cost: int, _auto_save: bool = true) -> bool:
+	return false
 
 
 func get_best_run() -> Dictionary:

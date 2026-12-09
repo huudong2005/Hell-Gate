@@ -400,3 +400,70 @@ node tools/render.mjs melee/scythe-reap --sheet --no-actor
 - `flame-pillar.png` / `.json` (`fire/flame-pillar`, `184×256`, origin `[92, 232]`): dùng cho Pattern 2A *Giáng Trụ Hỏa Ngục* (`INFERNAL_PILLARS`) và *Kẻ Gác Cổng Hắc Diện* (`LEAP_SLAM`).
 - `double-slash.png` / `.json` (`melee/double-slash`, `164×108`, origin `[44, 92]`): dùng cho Pattern 1A *Song Trảm Huyết Kiếm* (`DUAL_BLADE_COMBO`).
 - `scythe-reap.png` / `.json` (`melee/scythe-reap`, `184×116`, origin `[84, 98]`): dùng cho Pattern 1B / Chuyển pha *Nhật Thực Cổng Địa Ngục*.
+
+---
+
+## 12. Art Bible GĐ5/GĐ6 — Phong cách Blasphemous (*Dark Gothic Penitence*)
+
+> **Phạm vi áp dụng:** GĐ5 bổ sung 8 animation moveset mới cho Hiệp sĩ Áo choàng đỏ và chốt chuẩn thẩm mỹ *Dark Gothic Penitence* (lấy cảm hứng tinh thần từ *Blasphemous*, **100% tài sản gốc tự dựng cho Hell Gate**). GĐ6 sẽ dựa trực tiếp vào mục này để vẽ lại đồng bộ 3 Biome và toàn bộ quái vật/boss.
+
+### 12.1. Bản sắc Nhân vật Chính (Bất biến qua mọi GĐ)
+
+- **Hình tượng:** **Hiệp sĩ Áo choàng đỏ** — giữ nguyên tuyệt đối bộ nhận diện đang dùng trong `godot/art/knight/`:
+  - **Mũ trụ sắt kín mặt bo tròn** có sống mũ nhỏ — **KHÔNG** copy mũ *capirote* nhọn của *Penitent One*.
+  - **Giáp thép lạnh:** `#13131B` (outline/bóng sâu) → `#2A253A` → `#3F4256` → `#4F5568`, rim lạnh `#8E98AB` và specular `#C6CEE0`.
+  - **Áo choàng đỏ sẫm rách mép:** `#360A15` → `#581222` → `#8A2036` → `#B82D44` (có tà rách răng cưa phía đuôi áo và đai thắt lưng đỏ).
+  - **Đèn lồng hông:** **KHÔNG vẽ lên sprite nhân vật** — luôn gắn tách rời qua node `VisualPivot/LanternSprite` để kiểm soát ánh sáng và độ lắc vật lý độc lập.
+- **Quy chuẩn kỹ thuật sprite `godot/art/knight/`:**
+  - Lưới chuẩn: **`frame_size: [104, 64]`**, **`pivot: [52, 59]`**, **`offset: [0, -27]`**.
+  - **Alpha nhị phân tuyệt đối (`0` hoặc `255`):** `0` pixel bán trong suốt (`1..254`), `0` frame rỗng, `0` frame chạm/cắt mép khung `104×64`.
+
+### 12.2. Bộ 8 Moveset Mới GĐ5 (`godot/art/knight/` & `knight_red_cape.json` — tổng 33 keys)
+
+Giữ nguyên 25 animation keys cũ trong `knight_red_cape.json` và bổ sung 8 sheet/key mới:
+
+| Key / File (`godot/art/knight/`) | Kích thước | Frames | FPS | Loop | Mô tả diễn xuất & Readability |
+|---|---:|---:|---:|---|---|
+| `slide` (`slide.png`) | `624×64` | `6` | `14` | `false` | Trượt thấp rạp sát sàn (chiều cao hạ thấp rõ rệt), chân trước duỗi trượt, áo choàng đỏ bay kéo dài phía sau, bụi tro nhẹ dưới gót |
+| `plunge` (`plunge.png`) | `416×64` | `4` | `12` | `true` | Bổ nhào thẳng đứng trên không, hai tay cầm kiếm đâm thẳng mũi xuống dưới, áo choàng đỏ dựng bay ngược lên trên kèm vệt gió |
+| `parry` (`parry.png`) | `416×64` | `4` | `14` | `false` | Đứng trụ rộng vững, dựng kiếm chéo chắn trước ngực, tia lóe thép trắng-vàng sắc nét + tia lửa ở frame `1–2` |
+| `execution` (`execution.png`) | `624×64` | `6` | `13` | `false` | Riposte / Execution: bước tới đâm xuyên & chém dứt khoát cực mạnh, vệt sáng đỏ-vàng rực rỡ (`#8A2036 → #FF8C24 → #FFFFF5`) ở đỉnh đòn frame `2–4` |
+| `charge` (`charge.png`) | `416×64` | `4` | `10` | `true` | Tích lực: hạ trọng tâm kéo kiếm ra sau hông, lưỡi kiếm sáng dần ánh đỏ-vàng kèm hạt lửa bốc lên báo hiệu đang gồng |
+| `ledge_grab` (`ledge_grab.png`) | `312×64` | `3` | `10` | `false` | Bám mép: hai tay bám mép tường phía trước (`+X`), thân treo gọn rồi kéo người lên |
+| `wall_climb` (`wall_climb.png`) | `416×64` | `4` | `10` | `true` | Leo tường: thân áp sát tường phía trước (`+X`), kiếm cắm bám tường đá và nhịp chân leo luân phiên rõ ràng |
+| `prayer_cast` (`prayer_cast.png`) | `416×64` | `4` | `10` | `false` | Niệm Prayer: giơ kiếm thẳng đứng trước mặt, đầu hơi cúi trang nghiêm, quầng sáng vàng-máu nhỏ quanh mũi kiếm |
+
+### 12.3. Bảng Màu Trầm Chủ Đạo *Dark Gothic Penitence* (Chuẩn GĐ6)
+
+Thay thế tông xanh lạnh thuần túy của GĐ0–GĐ2 bằng dải màu trầm, khô, cổ kính giàu chất liệu đá-sắt-đồng-sáp để giữ không khí sám hối nặng nề mà vẫn bảo đảm tương phản gameplay ở `480×270 Nearest`:
+
+| Nhóm vật liệu | Vai trò | Mã Hex chuẩn | Ứng dụng trong GĐ6 |
+|---|---|---|---|
+| **Nền bóng sâu** | Deep Shadow / Abyss / Outline | `#0F0B10` | Nền sâu nhất, khe vữa gạch, outline màu tối (cấm `#000000` kịt) |
+| **Đá vôi tro lạnh** | Kiến trúc nền, sàn, cột, tượng | `#262228`, `#443C46`, `#6A6068` | Khối đá chính, vòm nhà thờ, tượng cầu nguyện nứt vỡ |
+| **Gỉ sắt** | Kim loại cũ, song sắt, xích, vũ khí quái | `#4A352D`, `#704A38` | Chấn song, xích treo lư hương, gai sắt, giáp mục của quái |
+| **Đất son cháy** | Gạch nung cổ, tường thánh điện, đất khô | `#6B2E1E`, `#8F3F28` | Mảng tường ấm tối, mái vòm cháy xém, bậc đá Biome 3 |
+| **Đỏ khô huyết cổ** | Vải rách, cờ rủ, vết huyết cũ, aura Prayer | `#5C141E`, `#8A2036` | Khăn/cờ lễ rách, dấu ấn máu khô, đồng điệu với áo choàng đỏ Player |
+| **Vàng máu / Đồng cổ** | Thánh tích, chuông đồng, nến, telegraph | `#C89232`, `#E6B84C` | Hòm thánh tích, chuông đồng rạn, ánh nến sáp, điểm nhấn Parry/Prayer/Telegraph |
+
+> **Nguyên tắc tương phản 2.5×:** Nền tường hậu cảnh khóa ở dải tối (`#0F0B10`–`#262228`–`#4A352D`), sàn và mép va chạm nhấn bằng đá vôi sáng hơn (`#443C46`–`#6A6068`), còn nhân vật chính (thép rim `#8E98AB` + áo choàng `#8A2036`/`#B82D44`) và điểm sáng nóng (`#E6B84C`, `#FF8C24`) luôn nổi bật tức thì.
+
+### 12.4. 6 Motif Gothic Biểu Tượng (Cho GĐ6 Vẽ Lại Môi Trường & Quái)
+
+Mọi phòng chơi ở GĐ6 phải có ít nhất 2–3 motif dưới đây ở lớp tiền cảnh/trung cảnh để tạo dấu ấn thị giác thống nhất:
+
+1. **Nến sáp chảy chồng tầng:** Cột sáp trắng-vàng bẩn chảy dài thành tầng trên bệ đá, bậc thang và bàn thờ; ngọn lửa nhỏ ấm `#E6B84C` dùng thay/bổ trợ đuốc tường.
+2. **Dây gai sắt & Hoa hồng gai:** Cuốn quanh cột đá, khung cửa vòm, và bệ chắn; dùng tông gỉ sắt `#4A352D`/`#704A38` điểm nụ đỏ khô `#5C141E`.
+3. **Tượng đá nứt bịt mắt / cầu nguyện:** Tượng bán thân hoặc toàn thân cao `48–80 px` đặt trong hốc tường nền (`#262228`/`#443C46`), mặt bịt băng vải rách, vết nứt chạy dọc vai.
+4. **Quan tài đá & Hòm thánh tích:** Quan tài khắc phù điêu đặt dưới nền hầm mộ, nắp hé mở hoặc nứt; hòm thánh tích bọc đồng cổ `#C89232` cho bàn thờ/shop/điểm nâng cấp.
+5. **Chuông đồng lớn rạn nứt:** Chuông khổng lồ treo dưới vòm trần hoặc đặt vỡ trên sàn (`#704A38`/`#C89232`), vết nứt đen sắc nét, gợi âm vang nặng nề.
+6. **Lư hương treo xích:** Lư hương đồng-sắt treo lơ lửng bằng dây xích dài từ trần, tỏa vệt khói tro mảnh (`#6A6068`) và đốm than đỏ mờ.
+
+### 12.5. Định Hướng Áp Dụng cho 3 Biome & Quái Vật ở GĐ6
+
+| Khu vực / Nhóm | Trọng tâm Palette | Motif chủ đạo & Khí quyển |
+|---|---|---|
+| **Biome 1 — *Ngục Tối*** *(The Sorrowful Gaol)* | Đá vôi tro lạnh `#262228`/`#443C46` + Gỉ sắt `#4A352D`/`#704A38` + Đỏ khô `#5C141E` | Phòng giam vòm nhọn, chấn song gỉ, cụm nến sáp chảy dọc lối đi, lư hương treo xích thả khói tro, tượng cầu nguyện bịt mắt trong hốc tường. |
+| **Biome 2 — *Hầm Mộ Tro Tàn*** *(The Ashen Ossuary)* | Nền bóng sâu `#0F0B10` + Đá vôi `#443C46`/`#6A6068` + Đồng cổ `#C89232` | Dãy quan tài đá chồng tầng, hòm thánh tích bọc đồng cổ, chuông đồng lớn rạn nứt, dây gai sắt leo trên cột mộ, sương tro trầm. |
+| **Biome 3 — *Thánh Điện Lò Ngục*** *(The Cinder Basilica)* | Đất son cháy `#6B2E1E`/`#8F3F28` + Đỏ khô huyết cổ `#5C141E`/`#8A2036` + Vàng máu `#C89232`/`#E6B84C` | Đại giáo đường sụp đổ, cột đá cháy xém quấn gai sắt, lư hương khổng lồ, hàng nến sáp tầng cao, hòm thánh tích & chuông vỡ rực ánh đồng-máu. |
+| **Quái vật & Boss (GĐ6)** | Thân/áo trầm `#0F0B10`/`#262228`/`#4A352D`/`#5C141E`; vũ khí/phụ kiện đồng cổ `#C89232` | Thiết kế lại silhouette theo chủ đề *Sám Hối & Trừng Phạt*: mang xiềng xích, chuông đồng, tượng đá vỡ, mũ sắt rỉ, gai sắt, lư hương. Mọi đòn đánh bắt buộc có pha `windup` lóe `#E6B84C` / `#FF8C24` (đòn thường có thể Parry) hoặc `#8A2036` / `#D44422` (đòn nặng không thể Parry) để ăn khớp hệ thống Parry/Riposte GĐ5. |

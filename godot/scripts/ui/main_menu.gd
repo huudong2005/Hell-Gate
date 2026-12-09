@@ -119,7 +119,7 @@ func _apply_styles_and_copy() -> void:
 	_Theme.apply_secondary_button(settings_button, 12, 6)
 	_Theme.apply_secondary_button(quit_button, 12, 6)
 
-	controls_hint.text = "A/D: Di chuyển | Space: Nhảy (x2) | Shift: Né | J/LMB: Đánh | 1-5, Q/Tab, R: Vũ khí | E: Tương tác | Esc: Tạm dừng"
+	controls_hint.text = "A/D: Đi | Space: Nhảy | Shift: Trượt | J/LMB: Đánh | K/RMB: Đỡ | U: Khấn | I: Đạn Máu | F: Bình | E: Dùng | Esc: Dừng"
 	controls_hint.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
 
 

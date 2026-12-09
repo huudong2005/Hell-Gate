@@ -201,6 +201,9 @@ static func build_from_layout(
 		if lt.has_method("configure"):
 			lt.call("configure", str(lt_cfg.get("lore_id", "lore_b3_sanctum")))
 
+	# Spawn GĐ5 Climbable Wall zones (marked mossy brick / iron chain walls)
+	_spawn_climbable_walls(level_root, layout, biome_id)
+
 	# Spawn Enemies
 	for e_cfg in spawns.get("enemies", []):
 		var eid := str(e_cfg.get("enemy_id", ""))
@@ -302,6 +305,78 @@ static func build_from_layout(
 		level_root.add_child(gate)
 
 	return runtime_ctrl
+
+
+static func _spawn_climbable_walls(level_root: Node2D, layout: Dictionary, biome_id: int) -> void:
+	var holder := Node2D.new()
+	holder.name = "ClimbableWalls"
+	level_root.add_child(holder)
+
+	var placed: Array[Vector2] = []
+	# 1. Left outer dungeon wall in START room (x = 16, floor y = 256, climbs from y=112..256)
+	placed.append(Vector2(20.0, 184.0))
+
+	# 2. Mark vertical dividers / ceiling bridges that are >= 3 tiles tall, plus 1 wall per combat room
+	for br in layout.get("ceiling_bridges", []):
+		var h := int(br.get("height_rows", 1))
+		if h >= 3:
+			var cs := int(br.get("col_start", 1))
+			var r := int(br.get("row", 4))
+			placed.append(Vector2(float(cs * 16) - 4.0, float(r * 16) + float(h * 8)))
+
+	# Ensure at least 2 climbable walls per biome (add right edge of first combat room if needed)
+	if placed.size() < 2:
+		for room in layout.get("rooms", []):
+			if str(room.get("room_type_name", "")) == "COMBAT":
+				var rect: Rect2i = room.get("tile_rect", Rect2i())
+				var wall_x := float(rect.position.x * 16) + 20.0
+				placed.append(Vector2(wall_x, 184.0))
+				break
+
+	var moss_col := Color(0.22, 0.52, 0.38, 0.82)
+	var rung_col := Color(0.48, 0.56, 0.64, 0.88)
+	if biome_id == 2:
+		moss_col = Color(0.45, 0.40, 0.54, 0.82)
+		rung_col = Color(0.70, 0.65, 0.58, 0.88)
+	elif biome_id == 3:
+		moss_col = Color(0.58, 0.22, 0.16, 0.82)
+		rung_col = Color(0.85, 0.45, 0.24, 0.88)
+
+	var idx := 0
+	for pos in placed:
+		idx += 1
+		var area := Area2D.new()
+		area.name = "ClimbableWall%d" % idx
+		area.position = pos
+		area.collision_layer = 64
+		area.collision_mask = 0
+		area.add_to_group("climbable_walls")
+		area.set_meta("wall_dir", -1)
+
+		var cs := CollisionShape2D.new()
+		cs.name = "CollisionShape2D"
+		var rect_shape := RectangleShape2D.new()
+		rect_shape.size = Vector2(18.0, 128.0)
+		cs.shape = rect_shape
+		area.add_child(cs)
+
+		# Visual mossy brick / iron chain climbing markers
+		var strip := ColorRect.new()
+		strip.position = Vector2(-6.0, -64.0)
+		strip.size = Vector2(6.0, 128.0)
+		strip.color = moss_col
+		strip.z_index = 1
+		area.add_child(strip)
+
+		for ry in range(-56, 60, 12):
+			var rung := ColorRect.new()
+			rung.position = Vector2(-8.0, float(ry))
+			rung.size = Vector2(10.0, 2.0)
+			rung.color = rung_col
+			rung.z_index = 1
+			area.add_child(rung)
+
+		holder.add_child(area)
 
 
 static func _load_enemy_scene(enemy_id: String) -> PackedScene:

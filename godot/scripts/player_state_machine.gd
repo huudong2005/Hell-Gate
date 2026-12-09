@@ -19,22 +19,22 @@ enum State {
 
 
 class Config extends RefCounted:
-	var max_run_speed: float = 135.0
-	var ground_accel: float = 1400.0
-	var ground_decel: float = 1600.0
-	var air_accel: float = 950.0
-	var air_decel: float = 550.0
-	var jump_velocity: float = -275.0
-	var double_jump_velocity: float = -250.0
-	var gravity_up: float = 780.0
-	var gravity_fall: float = 1050.0
-	var jump_cut_gravity_multiplier: float = 2.2
-	var max_fall_speed: float = 360.0
+	var max_run_speed: float = 130.0
+	var ground_accel: float = 1600.0
+	var ground_decel: float = 2000.0
+	var air_accel: float = 780.0
+	var air_decel: float = 450.0
+	var jump_velocity: float = -312.0
+	var double_jump_velocity: float = -280.0
+	var gravity_up: float = 980.0
+	var gravity_fall: float = 1480.0
+	var jump_cut_gravity_multiplier: float = 2.6
+	var max_fall_speed: float = 460.0
 	var coyote_time: float = 0.10
 	var jump_buffer_time: float = 0.10
 	var air_jumps_max: int = 1
-	var dodge_speed: float = 260.0
-	var dodge_duration: float = 0.25
+	var dodge_speed: float = 270.0
+	var dodge_duration: float = 0.28
 	var dodge_cooldown: float = 0.45
 	var dodge_iframes: float = 0.22
 	var hurt_iframes: float = 0.65

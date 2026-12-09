@@ -28,15 +28,15 @@ mouse_filter = 2
 [node name="TopLeftMargin" type="MarginContainer" parent="RootControl"]
 layout_mode = 0
 offset_left = 8.0
-offset_top = 8.0
-offset_right = 200.0
-offset_bottom = 72.0
+offset_top = 6.0
+offset_right = 204.0
+offset_bottom = 68.0
 mouse_filter = 2
 
 [node name="TopLeftVBox" type="VBoxContainer" parent="RootControl/TopLeftMargin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="HpRow" type="HBoxContainer" parent="RootControl/TopLeftMargin/TopLeftVBox"]
 layout_mode = 2
@@ -45,7 +45,7 @@ theme_override_constants/separation = 5
 alignment = 0
 
 [node name="HpFrame" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/HpRow"]
-custom_minimum_size = Vector2(104, 8)
+custom_minimum_size = Vector2(104, 7)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -56,7 +56,7 @@ layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 103.0
-offset_bottom = 7.0
+offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.054902, 0.0705882, 0.109804, 1)
 
@@ -65,7 +65,7 @@ layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 103.0
-offset_bottom = 7.0
+offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.619608, 0.105882, 0.141176, 1)
 
@@ -83,6 +83,52 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "100/100"
 
+[node name="FervourRow" type="HBoxContainer" parent="RootControl/TopLeftMargin/TopLeftVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 0
+
+[node name="FervourFrame" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/FervourRow"]
+custom_minimum_size = Vector2(96, 5)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.270588, 0.337255, 0.470588, 1)
+
+[node name="FervourBg" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/FervourRow/FervourFrame"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 95.0
+offset_bottom = 4.0
+mouse_filter = 2
+color = Color(0.054902, 0.0705882, 0.109804, 1)
+
+[node name="FervourFill" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/FervourRow/FervourFrame"]
+visible = false
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 1.0
+offset_bottom = 4.0
+mouse_filter = 2
+color = Color(0.415686, 0.247059, 0.831373, 1)
+
+[node name="FervourHighlight" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/FervourRow/FervourFrame/FervourFill"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 1.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.705882, 0.54902, 1, 1)
+
+[node name="FervourLabel" type="Label" parent="RootControl/TopLeftMargin/TopLeftVBox/FervourRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "0/100"
+
 [node name="TorchRow" type="HBoxContainer" parent="RootControl/TopLeftMargin/TopLeftVBox"]
 layout_mode = 2
 mouse_filter = 2
@@ -90,7 +136,7 @@ theme_override_constants/separation = 5
 alignment = 0
 
 [node name="TorchFrame" type="ColorRect" parent="RootControl/TopLeftMargin/TopLeftVBox/TorchRow"]
-custom_minimum_size = Vector2(96, 6)
+custom_minimum_size = Vector2(96, 5)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -101,7 +147,7 @@ layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 95.0
-offset_bottom = 5.0
+offset_bottom = 4.0
 mouse_filter = 2
 color = Color(0.054902, 0.0705882, 0.109804, 1)
 
@@ -110,13 +156,13 @@ layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 95.0
-offset_bottom = 5.0
+offset_bottom = 4.0
 mouse_filter = 2
 color = Color(1, 0.760784, 0.239216, 1)
 
 [node name="TorchLabel" type="Label" parent="RootControl/TopLeftMargin/TopLeftVBox/TorchRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "100%"
 
 [node name="EliteStatusRow" type="HBoxContainer" parent="RootControl/TopLeftMargin/TopLeftVBox"]
@@ -192,8 +238,8 @@ anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 8.0
 offset_top = -44.0
-offset_right = 160.0
-offset_bottom = -8.0
+offset_right = 124.0
+offset_bottom = -6.0
 grow_vertical = 0
 mouse_filter = 2
 
@@ -212,6 +258,97 @@ text = "Kiếm Gác Ngục"
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 3
+
+[node name="GearBadgesRow" type="HBoxContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = -28.0
+offset_right = 124.0
+offset_bottom = -6.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 3
+alignment = 0
+
+[node name="FlaskPanel" type="PanelContainer" parent="RootControl/GearBadgesRow"]
+layout_mode = 2
+size_flags_vertical = 8
+mouse_filter = 2
+
+[node name="FlaskLabel" type="Label" parent="RootControl/GearBadgesRow/FlaskPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "[F] 2/2"
+
+[node name="HeartPanel" type="PanelContainer" parent="RootControl/GearBadgesRow"]
+layout_mode = 2
+size_flags_vertical = 8
+mouse_filter = 2
+
+[node name="HeartLabel" type="Label" parent="RootControl/GearBadgesRow/HeartPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 6
+text = "TIM: Trống"
+
+[node name="BottomRightMargin" type="MarginContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -124.0
+offset_top = -44.0
+offset_right = -8.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="BottomRightVBox" type="VBoxContainer" parent="RootControl/BottomRightMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+alignment = 2
+
+[node name="PrayerPanel" type="PanelContainer" parent="RootControl/BottomRightMargin/BottomRightVBox"]
+layout_mode = 2
+size_flags_horizontal = 8
+mouse_filter = 2
+
+[node name="PrayerRow" type="HBoxContainer" parent="RootControl/BottomRightMargin/BottomRightVBox/PrayerPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="PrayerKeyLabel" type="Label" parent="RootControl/BottomRightMargin/BottomRightVBox/PrayerPanel/PrayerRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "[U]"
+
+[node name="PrayerNameLabel" type="Label" parent="RootControl/BottomRightMargin/BottomRightVBox/PrayerPanel/PrayerRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Trống"
+
+[node name="BeadsRow" type="HBoxContainer" parent="RootControl/BottomRightMargin/BottomRightVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+alignment = 2
+
+[node name="BeadsTitleLabel" type="Label" parent="RootControl/BottomRightMargin/BottomRightVBox/BeadsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 6
+text = "KINH"
+
+[node name="BeadsSlotsRow" type="HBoxContainer" parent="RootControl/BottomRightMargin/BottomRightVBox/BeadsRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
 
 [node name="WeaponSlot5Holder" type="Control" parent="RootControl"]
 visible = false

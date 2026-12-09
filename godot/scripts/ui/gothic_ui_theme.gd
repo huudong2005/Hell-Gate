@@ -22,6 +22,10 @@ const COL_BLOOD_BRIGHT := Color("e03c3c")
 const COL_JADE_DEEP := Color("1aa89e")
 const COL_JADE_BRIGHT := Color("5ef2d6")
 
+const COL_FERVOUR_DEEP := Color("3b2478")
+const COL_FERVOUR_MID := Color("6a3fd4")
+const COL_FERVOUR_BRIGHT := Color("b48cff")
+
 const COL_STEEL_EDGE := Color("9ab0c4")
 const COL_SLASH_PEAK := Color("f2f6fa")
 

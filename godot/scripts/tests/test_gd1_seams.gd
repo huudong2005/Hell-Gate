@@ -72,18 +72,16 @@ func _assert_approx(actual: float, expected: float, eps: float, label: String, l
 
 func _test_input_map_actions(logs: Array[String]) -> void:
 	var required_actions := [
-		"move_left", "move_right", "jump", "dodge", "attack",
-		"weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_next", "interact",
+		"move_left", "move_right", "jump", "dodge", "attack", "interact",
 	]
 	for action in required_actions:
 		_assert_true(InputMap.has_action(action), "InputMap has action '%s'" % action, logs)
 		_assert_true(InputMap.action_get_events(action).size() > 0, "InputMap '%s' has events" % action, logs)
-	_assert_eq(InputMap.action_get_events("weapon_next").size(), 2, "weapon_next bound to Q and Tab", logs)
-	logs.append("[PASS] InputMap GD0 + GD1 actions")
+	logs.append("[PASS] InputMap core actions")
 
 
 func _test_game_data_weapons(logs: Array[String]) -> void:
-	_assert_eq(_GameData.get_weapon_count(), 4, "GameData has 4 weapons", logs)
+	_assert_eq(_GameData.get_weapon_count(), 1, "GameData has 1 weapon (GĐ5 Kiếm Gác Ngục)", logs)
 
 	var w0 := _GameData.get_weapon(0)
 	_assert_eq(w0.get("id", ""), "warden_blade", "slot 0 id == warden_blade", logs)
@@ -91,28 +89,9 @@ func _test_game_data_weapons(logs: Array[String]) -> void:
 	_assert_eq(int(w0.get("combo_count", 0)), 6, "Kiếm Gác Ngục combo_count == 6", logs)
 	_assert_eq(w0.get("damages", []), [14, 15, 17, 19, 22, 28], "Kiếm Gác Ngục damages [14, 15, 17, 19, 22, 28]", logs)
 
-	var w1 := _GameData.get_weapon(1)
-	_assert_eq(w1.get("id", ""), "blackbone_crossbow", "slot 1 id == blackbone_crossbow", logs)
-	_assert_eq(w1.get("name_vi", ""), "Nỏ Xương Đen", "slot 1 name_vi == Nỏ Xương Đen", logs)
-	_assert_eq(w1.get("damages", []), [22], "Nỏ Xương Đen damage [22]", logs)
-	_assert_approx(float(w1.get("projectile_speed", 0.0)), 380.0, 0.01, "Nỏ projectile_speed == 380", logs)
-	_assert_approx(float(w1.get("projectile_range", 0.0)), 360.0, 0.01, "Nỏ projectile_range == 360", logs)
-
-	var w2 := _GameData.get_weapon(2)
-	_assert_eq(w2.get("id", ""), "twin_shadowfangs", "slot 2 id == twin_shadowfangs", logs)
-	_assert_eq(w2.get("name_vi", ""), "Song Đao Bóng Tối", "slot 2 name_vi == Song Đao Bóng Tối", logs)
-	_assert_eq(w2.get("damages", []), [8, 8, 10, 18], "Song Đao damages [8, 8, 10, 18]", logs)
-	_assert_approx(float(w2.get("crit_multiplier", 0.0)), 1.75, 0.001, "Song Đao crit == 1.75", logs)
-
-	var w3 := _GameData.get_weapon(3)
-	_assert_eq(w3.get("id", ""), "executioner_cleaver", "slot 3 id == executioner_cleaver", logs)
-	_assert_eq(w3.get("name_vi", ""), "Rìu Phán Xử", "slot 3 name_vi == Rìu Phán Xử", logs)
-	_assert_eq(w3.get("damages", []), [28, 44], "Rìu Phán Xử damages [28, 44]", logs)
-	_assert_eq(w3.get("interrupts_windup", false), true, "Rìu Phán Xử interrupts_windup", logs)
-
 	_assert_eq(_GameData.get_weapon(-1), {}, "get_weapon(-1) returns empty dict", logs)
-	_assert_eq(_GameData.get_weapon(4), {}, "get_weapon(4) returns empty dict", logs)
-	logs.append("[PASS] GameData 4 weapons")
+	_assert_eq(_GameData.get_weapon(1), {}, "get_weapon(1) returns empty dict in GĐ5", logs)
+	logs.append("[PASS] GameData 1 weapon (warden_blade)")
 
 
 func _test_game_data_enemies(logs: Array[String]) -> void:
@@ -274,15 +253,16 @@ func _test_run_manager_torch_and_braziers(logs: Array[String]) -> void:
 	_assert_approx(rm.torch_fuel, 50.0, 0.01, "brazier aura refills +50% in 2s", logs)
 	rm.set_near_lit_brazier(false)
 
-	# Refill via [E] at brazier heals +20 HP once per brazier
+	# Refill via [E] at brazier refills torch to 100% and refills Bile Flasks (GĐ5 §25.7)
 	rm.apply_damage(40) # HP = 60
+	rm.use_flask() # flasks 2 -> 1, HP 60 -> 90
 	rm.refill_torch("brazier_1")
 	_assert_approx(rm.torch_fuel, 100.0, 0.001, "refill_torch sets fuel to 100%", logs)
-	_assert_eq(rm.player_hp, 80, "first brazier light heals +20 HP (60 -> 80)", logs)
+	_assert_eq(rm.flasks, rm.max_flasks, "brazier refills Bile Flasks to max", logs)
 	_assert_true(rm.is_brazier_lit("brazier_1"), "brazier_1 marked lit", logs)
 
 	rm.refill_torch("brazier_1")
-	_assert_eq(rm.player_hp, 80, "second interaction on same brazier does not double-heal", logs)
+	_assert_eq(rm.player_hp, 90, "brazier does not add extra flat HP heal in GĐ5", logs)
 
 	rm.free()
 	logs.append("[PASS] RunManager torch drain, warnings & brazier refill")
@@ -290,26 +270,15 @@ func _test_run_manager_torch_and_braziers(logs: Array[String]) -> void:
 
 func _test_run_manager_weapon_switching(logs: Array[String]) -> void:
 	var rm := _RunManager.new()
-	var weapon_changes: Array = []
-	rm.weapon_changed.connect(func(idx: int, data: Dictionary) -> void:
-		weapon_changes.append([idx, data.get("id", "")])
-	)
-
 	rm.start_run()
 	_assert_eq(rm.current_weapon_index, 0, "starts on weapon 0", logs)
 	_assert_eq(rm.get_current_weapon().get("name_vi", ""), "Kiếm Gác Ngục", "weapon 0 is Kiếm Gác Ngục", logs)
 
-	_assert_eq(rm.select_weapon(2), true, "select_weapon(2) succeeds", logs)
-	_assert_eq(rm.current_weapon_index, 2, "weapon index == 2", logs)
-	_assert_eq(rm.get_current_weapon().get("name_vi", ""), "Song Đao Bóng Tối", "weapon 2 is Song Đao Bóng Tối", logs)
-
+	_assert_eq(rm.select_weapon(2), false, "GĐ5 rejects select_weapon(2)", logs)
+	_assert_eq(rm.current_weapon_index, 0, "weapon index locked to 0", logs)
 	_assert_eq(rm.select_weapon(-1), false, "select_weapon(-1) rejected", logs)
-	_assert_eq(rm.select_weapon(4), false, "select_weapon(4) rejected", logs)
-	_assert_eq(rm.current_weapon_index, 2, "invalid select preserves index 2", logs)
-
-	_assert_eq(rm.cycle_weapon_next(), 3, "cycle_weapon_next 2 -> 3", logs)
-	_assert_eq(rm.cycle_weapon_next(), 0, "cycle_weapon_next 3 -> 0 wraps", logs)
-	_assert_true(weapon_changes.size() >= 3, "weapon_changed emitted on switches", logs)
+	_assert_eq(rm.cycle_weapon_next(), 0, "cycle_weapon_next stays at 0", logs)
+	_assert_eq(rm.cycle_weapon_prev(), 0, "cycle_weapon_prev stays at 0", logs)
 
 	rm.free()
-	logs.append("[PASS] RunManager weapon switching")
+	logs.append("[PASS] RunManager GĐ5 single-weapon lock")

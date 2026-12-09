@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player_gd"]
 [ext_resource type="Texture2D" path="res://art/soft_shadow.png" id="2_shadow_tex"]
@@ -14,6 +14,9 @@ size = Vector2(44, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_hurtbox"]
 size = Vector2(14, 34)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_climb"]
+size = Vector2(16, 26)
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_slash"]
 light_mode = 1
@@ -108,6 +111,24 @@ position = Vector2(0, -2)
 target_position = Vector2(0, 160)
 collision_mask = 1
 
+[node name="LedgeChestRay" type="RayCast2D" parent="."]
+position = Vector2(0, -22)
+target_position = Vector2(12, 0)
+collision_mask = 1
+
+[node name="LedgeHeadRay" type="RayCast2D" parent="."]
+position = Vector2(0, -32)
+target_position = Vector2(14, 0)
+collision_mask = 1
+
+[node name="ClimbDetector" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 64
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ClimbDetector"]
+position = Vector2(0, -15)
+shape = SubResource("RectangleShape2D_climb")
+
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(0, -24)
 position_smoothing_enabled = true
@@ -133,7 +154,7 @@ theme_override_constants/separation = 1
 [node name="ControlsLabel" type="Label" parent="DebugHud/PanelContainer/MarginContainer/VBoxContainer"]
 theme_override_colors/font_color = Color(0.603922, 0.690196, 0.768627, 1)
 theme_override_font_sizes/font_size = 8
-text = "A/D: Run | Space/W: Jump (x2) | Shift/K: Dodge | J/Z/LMB: Attack | 1-4/Q: Weapon | E: Interact"
+text = "A/D: Run | Space/W: Jump (x2) | Shift/L: Slide | J/LMB: Attack | K/RMB: Parry | U: Prayer | I: Blood | F/H: Flask | E: Interact"
 
 [node name="StateLabel" type="Label" parent="DebugHud/PanelContainer/MarginContainer/VBoxContainer"]
 theme_override_colors/font_color = Color(1, 0.760784, 0.239216, 1)

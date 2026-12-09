@@ -1035,6 +1035,245 @@ Tham chiếu trực tiếp từ sprite chuẩn nhân vật chính (`knight_red_c
 - **Nguồn hiển thị chuẩn:** Dùng duy nhất node **`VisualPivot/LanternSprite`** với asset **`res://art/player_lantern_prop.png`**, tự nhún theo nhịp chuyển động của nhân vật và điều chỉnh độ sáng / mờ / tắt theo **`torch_tier`** (đồng bộ 4 nấc Đuốc tại §4).
 - **Cấm vẽ trùng trên sprite sheet:** **Không vẽ đèn lồng thứ 2** lên các sprite sheet nhân vật trong **`godot/art/knight/*.png`** để tránh lỗi chồng hai đèn lồng hoặc còn hình đèn sáng khi Đuốc đã tắt (`0%`).
 
+---
+
+## 25. GĐ5 — Thiết kế lại theo Blasphemous (1 Kiếm + Kỹ năng, Fervour, Prayers, Beads, Hearts, Bình máu, Parry/Execution & Di chuyển)
+
+> **Phạm vi & Ràng buộc GĐ5:** Mục này định nghĩa bản thiết kế lại hệ thống chiến đấu, xây dựng nhân vật và di chuyển theo phong cách **Blasphemous** (nặng tay, dứt khoát, xoay quanh 1 thanh kiếm duy nhất cùng Fervour, Prayers, Rosary Beads, Sword Hearts, Bình Huyết Lộ và Parry/Execution).
+> - **Giữ nguyên tuyệt đối:** Toàn bộ §1–§24 được bảo toàn làm lịch sử thiết kế; **KHÔNG đổi** luật Đuốc (`1.8%/s`, 4 nấc sáng, Đài Lửa), tiền tệ `Cells`, cấu trúc **3 Biome** (*Ngục Tối*, *Hầm Mộ Tro Tàn*, *Thánh Điện Lò Ngục*) và **15 Quái / Boss** (*Malakor*, *Vua Nguyền Azrael*) — không thêm biome hay quái mới.
+> - **Trạng thái số liệu:** Toàn bộ số liệu cân bằng mới ở §25 gắn nhãn **`[CẦN XÁC MINH]`** cho đến khi QA playtest GĐ5 xác nhận.
+
+---
+
+### 25.1. 1 Vũ khí Duy nhất & Di trú Save Cũ (Save Migration)
+
+- **Vũ khí duy nhất:** **Kiếm Gác Ngục** (`id: "warden_blade"`, `name_vi: "Kiếm Gác Ngục"`, `name_en: "Warden’s Rusted Blade"`).
+  - Giữ nguyên chuỗi **combo 6 đòn** đã chốt ở **§23**: sát thương `[14, 15, 17, 19, 22, 28]` (tổng `115 dmg`), `combo_window = 0.32 s`, đòn 6 (`Tuyệt Mệnh Trảm`) có `hitstop = 0.14 s` và `+1` Poise.
+- **Xóa hoàn toàn khỏi gameplay, Shop, Blueprint & InputMap:**
+  - Xóa 4 vũ khí: *Nỏ Xương Đen* (`blackbone_crossbow`), *Song Đao Bóng Tối* (`twin_shadowfangs`), *Rìu Phán Xử* (`executioner_cleaver`), và Blueprint *Đại Kiếm Lửa Ngục* (`hellfire_greatsword`).
+  - Xóa toàn bộ phím chuyển vũ khí: `1–5` (`weapon_1..weapon_5`), `Q`, `R`, `Tab` (`weapon_next`).
+  - Xóa toàn bộ **3 Mutation cũ** (§15.2: *Ngọn Lửa Không Tắt*, *Huyết Tế Bóng Tối*, *Phản Đòn Tro Tàn*), thay thế bằng hệ thống **8 Rosary Beads** (§25.5).
+- **Quy tắc Di trú Save Cũ (`user://hell_gate_save.json`):**
+  - Khi nạp save cũ từ GĐ2–GĐ4 có trường blueprint `hellfire_greatsword` đã mở khóa (`unlocked == true`), hệ thống tự động xóa blueprint cũ và hoàn **`+60 Cells`** vào quỹ Meta (kèm cờ `gd5_migrated: true` để chỉ hoàn đúng 1 lần).
+  - Nếu save cũ đang góp dở blueprint `hellfire_greatsword` (`contributed_cells > 0` và `unlocked == false`), hoàn nguyên đúng số `contributed_cells` đã góp (tối đa `60 Cells`) vào quỹ Meta.
+
+---
+
+### 25.2. 4 Nhánh Kỹ năng Kiếm (`sword_skills`) `[CẦN XÁC MINH]`
+
+- **Cơ chế mở khóa & mua:**
+  - **Meta (Lò Luyện Hồn):** Người chơi nộp `Cells` để mở khóa các nhánh kỹ năng vào **pool khả dụng** của run (mặc định mở sẵn T1 của `charged_slash` hoặc toàn bộ nhánh T1 xuất hiện dần theo tiến bộ Meta; giá mở pool Meta = `30 Cells` / nhánh `[CẦN XÁC MINH]`).
+  - **Trong Run (Shop / Đền Sám Hối):** Mua trực tiếp kỹ năng đang có trong pool bằng `Cells`: **Tầng 1 (T1) = `40 Cells`**, **Tầng 2 (T2) = `80 Cells`** *(bắt buộc đã sở hữu T1 của nhánh đó trong run hiện tại)*. Kỹ năng mua trong run tồn tại suốt run đó và reset khi chết.
+
+| # | ID Chuẩn | Tên Kỹ năng | Kích hoạt | Tầng 1 (`40 Cells`) — Thông số & Cảm giác tay | Tầng 2 (`80 Cells`) — Nâng cấp |
+|---:|---|---|---|---|---|
+| **1** | `charged_slash` | **Tích Lực Trảm** *(Charged Slash)* | Giữ `Attack` (`J`/`LMB`) trên đất rồi thả | - Thời gian giữ tích đầy: **`0.55 s`** (kiếm lóe sáng vàng-cam khi đầy).<br>- Sát thương: **`×1.5`** sát thương đòn kiếm nặng cơ sở (**`24 × 1.5 = 36 dmg`**).<br>- Timing: `W: 0.14 s` → `A: 0.10 s` → `R: 0.24 s`, Hitbox **`60 × 38 px`**, `hitstop 0.14 s`, `shake 2.8 px`, **`+2` Poise** (phá thế khiên *Hắc Kỵ Sĩ*). | - Giảm thời gian giữ tích còn **`0.35 s`**.<br>- Khi thả lúc đầy lực, phóng thêm **Tia Kiếm Khí Sáng** bay ngang (`20 dmg`, hitbox `24 × 14 px`, tốc độ `340 px/s`, tầm `220 px`, xuyên mục tiêu, tự tỏa sáng làm quái bóng tối bị Chói Sáng `2.0 s`). |
+| **2** | `plunge_attack` | **Bổ Nhào Xuyên Tâm** *(Plunge Attack)* | `Down (S/↓) + Attack` khi đang trên không (`!is_on_floor()`) | - Lao thẳng xuống tốc độ **`vy = 480 px/s`**, khóa ngang.<br>- Sát thương tăng theo độ cao rơi `fall_h` (px): **`18 .. 42 dmg`**, công thức `clamp(18 + (fall_h - 32) * 0.25, 18, 42)` *(đạt tối thiểu `18` ở `<= 32 px`, tối đa `42` ở `>= 128 px`)*.<br>- Hitbox **`30 × 38 px`**, `recovery` chạm đất `0.22 s`, `hitstop 0.10 s`, **`+1` Poise**. | - Khi chạm đất kích nổ **Sóng Xung Kích** lan 2 bên (bán kính **`56 px`**, cao `24 px`), gây thêm **`18 dmg`**, hất văng quái xung quanh **`38 px`**, ngắt `WINDUP` quái thường và gây **`+2` Poise**. |
+| **3** | `dash_strike` | **Lao Né Đột Kích** *(Dash Strike)* | Bấm `Attack` trong lúc đang trượt né (`SLIDE`) | - Cắt ngang hoạt ảnh trượt để lao đâm thẳng về trước (`lunge_vx = 260 px/s` trong `0.14 s`).<br>- Sát thương: **`24 dmg`**, hitbox dài **`58 × 26 px`**, `W: 0.06 s` → `A: 0.12 s` → `R: 0.20 s`, `hitstop 0.07 s`, kế thừa `0.08 s` i-frames đầu đòn. | - Tạo thêm **Sóng Kiếm Quét Trên/Dưới** quanh mũi đâm: mở rộng hitbox lên **`66 × 52 px`** (cắt trúng cả quái bay thấp & quái sát sàn), tăng tổng sát thương lên **`34 dmg`** (`24` đâm + `10` sóng). |
+| **4** | `blood_projectile` | **Đạn Máu** *(Blood Projectile)* | Phím riêng **`I`** (`blood_projectile`) | - Tiêu hao: **`20 Fervour`**.<br>- Phóng 1 lưỡi đạn máu đỏ thẫm về trước: **`22 dmg`**, hitbox `16 × 10 px`, tốc độ **`320 px/s`**, tầm tối đa **`240 px`** (vỡ khi chạm tường), `W: 0.12 s` → `A: 0.06 s` → `R: 0.16 s`, cooldown **`0.45 s`**. | - Đạn máu trở thành **Boomerang Huyết**: khi bay hết tầm `240 px` (hoặc sau khi xuyên tối đa `2` mục tiêu) sẽ **quay ngược về vị trí Player** (`360 px/s`), xuyên mục tiêu và gây thêm **`16 dmg`** ở lượt về (tổng tối đa `38 dmg`). |
+
+---
+
+### 25.3. Hệ thống Fervour (Nhiệt Huyết / Lòng Sùng Kính) `[CẦN XÁC MINH]`
+
+- **Tài nguyên phép & kỹ năng máu:** Thanh **Fervour** hiển thị ngay dưới thanh HP trên HUD (tông lam-tím / huyết quang).
+- **Thông số chuẩn:**
+  - **Tối đa:** **`100 Fervour`** (khởi đầu mỗi run ở `0 Fervour`, giữ nguyên khi chuyển phòng/biome trong cùng run, reset về `0` khi chết).
+  - **Tích lũy cơ bản:**
+    - Mỗi đòn kiếm cận chiến trúng mục tiêu (combo `1–6`, `charged_slash`, `plunge_attack`, `dash_strike`): **`+8 Fervour`** *(nếu 1 nhát chém trúng nhiều quái cùng lúc, tối đa `+16 Fervour`/nhát để giữ cân bằng)*.
+    - **Execution** thành công: **`+25 Fervour`**.
+    - *Lưu ý chống vòng lặp vô hạn:* Đòn `blood_projectile` và các `Prayers` tiêu tốn Fervour **không** tự sinh lại Fervour khi trúng địch.
+  - **Quy tắc cộng dồn hệ số nhận Fervour:** Các buff tăng Fervour (*Hạt Lòng Sùng Kính* `+25%` và *Tim Huyết* `+50%`) cộng dồn theo công thức `base * (1.0 + sum_bonus)` làm tròn xuống (ví dụ cả hai cùng bật = `×1.75`: đòn kiếm `+8 → +14`, Execution `+25 → +43`).
+
+---
+
+### 25.4. 3 Prayers (Lời Cầu Nguyện) `[CẦN XÁC MINH]`
+
+- **Quy tắc trang bị & kích hoạt:**
+  - Người chơi chỉ được đeo **`1` Prayer duy nhất** cùng lúc.
+  - Mua bằng `Cells` tại **Shop / Đền** trong run; nếu đã sở hữu nhiều Prayer trong cùng run có thể đổi tại Đài Lửa an toàn / Shop.
+  - Kích hoạt bằng phím **`U`** (`prayer`) khi đủ `Fervour` và hết cooldown.
+
+| # | ID Chuẩn | Tên Prayer | Giá Shop | Tiêu hao Fervour | Cooldown | Timing (`W`/`A`/`R`) | Hiệu ứng & Thông số chiến đấu |
+|---:|---|---|---:|---:|---:|---|---|
+| **1** | `prayer_light_pillar` | **Cột Sáng** *(Pillar of Penance)* | **`120 Cells`** | **`50 Fervour`** | `1.5 s` | `0.25 s` / `0.45 s` / `0.20 s` | Triệu hồi **`3` cột ánh sáng thánh** giáng thẳng xuống quanh Player (tại vị trí Player và 2 bên cách `±44 px`, mỗi cột `28 × 140 px`), gây **`55 dmg`** diện rộng, **`+2` Poise**, đồng thời áp hiệu ứng **Chói Sáng** lên quái bóng tối trúng đòn trong `2.5 s` (nhận `+25%` dmg như ở vùng Đuốc `50–100%`). |
+| **2** | `prayer_twin_lightning` | **Sét 2 Hướng** *(Twin Bolts of Condemnation)* | **`150 Cells`** | **`60 Fervour`** | `1.5 s` | `0.22 s` / `0.25 s` / `0.22 s` | Phóng **2 luồng sét thánh** đánh dọc ngang đồng thời sang **trái & phải** từ thân Player (`tầm 180 px` mỗi bên, chiều cao `36 px`), xuyên toàn bộ kẻ địch trên đường thẳng, gây **`65 dmg`**, **`+1` Poise** và làm quái thường khựng `0.35 s`. |
+| **3** | `prayer_aegis` | **Hộ Thân** *(Sanctuary of the Penitent)* | **`180 Cells`** | **`80 Fervour`** | `4.0 s` *(sau khi hết)* | `0.15 s` / **`3.00 s`** / `0.10 s` | Tạo vòng hào quang bảo hộ giúp Player **bất tử hoàn toàn (`invulnerable`) trong `3.0 s`** — miễn toàn bộ sát thương đòn đánh, đạn bay, Sàn Lưới Than và hiệu ứng hút Đuốc *(không miễn rơi hố tử thần)*. Vẫn tự do di chuyển và chém kiếm bình thường. |
+
+---
+
+### 25.5. 8 Rosary Beads (Hạt Chuỗi Kinh — Thay toàn bộ Mutations cũ) `[CẦN XÁC MINH]`
+
+- **Quy tắc trang bị & nhận:**
+  - Thay thế hoàn toàn 3 Mutation cũ (§15.2).
+  - Người chơi có tối đa **`4` ô Rosary Beads** đang kích hoạt cùng lúc trong 1 run (không gắn trùng 2 hạt cùng ID).
+  - **Nguồn nhận trong run:** Rơi khi hạ Elite, mở Rương Phòng Bí Mật, chọn tại **Bệ Chuỗi Kinh** (`RosaryAltar`, thay `MutationAltar` ở Trạm Nghỉ — chọn `1` trong `3` hạt ngẫu nhiên). Có thể tháo/đổi hạt tại Trạm Nghỉ hoặc Đài Lửa an toàn.
+
+| # | ID Chuẩn | Tên Rosary Bead | Hiệu ứng Bị động trong Run | Ghi chú Tương tác |
+|---:|---|---|---|---|
+| **1** | `bead_damage_up` | **Hạt Tro Chiến** *(Bead of Whetstone Ash)* | **`+10%` sát thương** | Áp dụng cho combo Kiếm, Kỹ năng Kiếm, Đạn máu và Prayer (cộng dồn tuyến tính với *Tim Lửa Ngục*). |
+| **2** | `bead_max_hp` | **Hạt Huyết Thạch** *(Bead of Congealed Blood)* | **`+20` máu tối đa** | Tăng Max HP (`100 → 120`) và hồi ngay `+20 HP` khi gắn lần đầu trong run. |
+| **3** | `bead_fervour_gain` | **Hạt Lòng Sùng Kính** *(Bead of Devotion)* | **`+25%` tốc độ tích Fervour** | Đòn kiếm `+8 → +10`, Execution `+25 → +31`. |
+| **4** | `bead_cells_bonus` | **Hạt Hồn Lam** *(Bead of Blue Soul)* | **`+20%` Cells rơi** | Áp dụng cho quái, Elite, Boss và Rương (làm tròn lên, tối thiểu `+1` nếu nguồn `>= 3`). |
+| **5** | `bead_fire_resist` | **Hạt Tro Nguội** *(Bead of Cold Cinder)* | **Kháng lửa `25%`** | Giảm `25%` sát thương thuộc tính lửa (Cầu tàn hỏa *Phù Thủy*, tàn lửa *Malakor*, Sàn Lưới Than, *Cinder Knight*, đòn lửa *Azrael*). |
+| **6** | `bead_dark_resist` | **Hạt Ánh Nến** *(Bead of Vigil Flame)* | **Kháng bóng tối `25%`** | Giảm `25%` sát thương thuộc tính bóng tối/nguyền (*Hồn Ma*, *Tế Tư Huyết Ấn*, *Ác Linh Hút Đuốc*, *Thẩm Phán Tro Tàn*, *Azrael*) và giảm `25%` lượng Đuốc bị hút. |
+| **7** | `bead_move_speed` | **Hạt Gió Ngục** *(Bead of Swift Chains)* | **`+10%` tốc độ di chuyển** | `max_run_speed`: `130 → 143 px/s`, `wall_climb`: `75 → 82.5 px/s`. |
+| **8** | `bead_exec_heal` | **Hạt Xá Tội** *(Bead of Absolution)* | **Hồi `5 HP` khi Execution** | Kích hoạt ngay mỗi khi thực hiện đòn Execution thành công (không vượt Max HP). |
+
+---
+
+### 25.6. 3 Sword Hearts (Tim Kiếm — Buff kèm Phạt) `[CẦN XÁC MINH]`
+
+- **Quy tắc trang bị & nguồn nhận:**
+  - Tối đa **`1` ô Tim Kiếm** (gắn vào chuôi *Kiếm Gác Ngục*; chỉ được đổi/gỡ tại Đài Lửa an toàn, Trạm Nghỉ hoặc Shop — không đổi giữa giao chiến).
+  - **Nguồn nhận:** Vật phẩm hiếm — rơi từ Rương Phòng Bí Mật (tỷ lệ hiếm `25%`), hạ Elite (`20%`), hoặc bán đặc biệt ở **Shop Biome 2–3** với giá **`100 Cells`**.
+
+| # | ID Chuẩn | Tên Sword Heart | Lợi ích (Buff) | Cái giá phải trả (Phạt) | Lối chơi phù hợp |
+|---:|---|---|---|---|---|
+| **1** | `heart_hellfire` | **Tim Lửa Ngục** *(Heart of Hellfire)* | **`+25%` sát thương** *(Kiếm & Kỹ năng)* | **`-20%` máu tối đa** *(VD `100 → 80 HP`)* | Lối chơi thuần kỹ năng né/Parry, hạ Boss cực nhanh |
+| **2** | `heart_blood` | **Tim Huyết** *(Heart of Crimson Fervour)* | **`+50%` Fervour nhận được** *(đòn kiếm `+12`, Exec `+37`)* | **`-10%` sát thương** *(đòn kiếm thường)* | Lối chơi spam *Đạn Máu* & *Prayers* liên tục |
+| **3** | `heart_stone` | **Tim Đá** *(Heart of Obsidian Stone)* | **`+20%` phòng thủ** *(giảm `20%` mọi sát thương nhận vào)* | **`-10%` tốc độ di chuyển** *(`130 → 117 px/s`)* | Lối chơi thủ chắc, tập trung Parry & giữ mạng qua Biome 3 |
+
+---
+
+### 25.7. Hệ thống Bình Máu — *Bình Huyết Lộ* (`bile_flask`) `[CẦN XÁC MINH]`
+
+- **Số lượng khởi đầu:** Bắt đầu mỗi run với **`2` bình** (`max_flasks = 2`, `current_flasks = 2`).
+- **Hiệu quả hồi máu:** Mỗi lần bấm **`F`** hoặc **`H`** (`heal_flask`) tiêu hao `1` bình và hồi ngay **`+30 HP`** (không vượt quá Max HP).
+  - *Cảm giác dùng (Blasphemous):* Hoạt ảnh uống kéo dài **`0.35 s`** (tốc độ đi chậm còn `30 px/s`, không thể tấn công/parry trong lúc uống; hồi máu chốt tại mốc `0.20 s` — nếu trúng đòn trước `0.20 s` bị ngắt và không mất bình).
+- **Nạp đầy tại Đài Lửa (`Brazier`):**
+  - Khi bấm `[E]` tại bất kỳ **Đài Lửa** nào: vừa nạp **`100%` Đuốc** (giữ nguyên luật Đuốc) vừa **nạp đầy `current_flasks = max_flasks`**.
+  - *Điều chỉnh chống dư hồi máu:* Bỏ cơ chế tự động cộng thẳng `+20 HP` khi thắp Đài Lửa lần đầu của GĐ1 (§5.2) để *Bình Huyết Lộ* trở thành tài nguyên hồi máu chủ lực cần quản lý.
+- **Nâng cấp `+1` bình tối đa (`max_flasks`, tối đa `4` bình / run):**
+  - Là phần thưởng hiếm: nhận `+1` khi hạ **Boss** (*Đại Cai Ngục Malakor*), mở **Rương Phòng Bí Mật** đặc biệt, hoặc mua nâng cấp hiếm tại **Shop** (`90 Cells`, tối đa `1` lần/run).
+
+---
+
+### 25.8. Cơ chế Parry / Riposte / Execution & Bảng Phím Mới `[CẦN XÁC MINH]`
+
+#### A. Bảng Phím Điều Khiển Mới (GĐ5 — Xóa toàn bộ phím chuyển vũ khí)
+
+*(Không trùng phím với bảng cũ §5.3: chuyển `dodge` sang `Shift`/`L` để nhường `K`/Chuột phải cho `parry`; xóa hoàn toàn `1–5`, `Q`, `R`, `Tab`.)*
+
+| Hành động | Action Name (`InputMap`) | Phím mặc định GĐ5 | Ghi chú thay đổi so với GĐ1–GĐ4 |
+|---|---|---|---|
+| Di chuyển Trái / Phải | `move_left` / `move_right` | `A` / `D` hoặc `←` / `→` | Giữ nguyên |
+| Leo lên / Nhìn lên | `move_up` | `W` / `↑` | Dùng cho `wall_climb` & `ledge_grab` |
+| Xuống / Bổ nhào / Buông mép | `move_down` | `S` / `↓` | Dùng cho `plunge_attack` (`Down + Attack`), `wall_climb`, `ledge_grab` |
+| Nhảy / Nhảy đôi / Bật tường | `jump` | `Space` / `W` / `↑` | Giữ nguyên |
+| Tấn công / Tích lực / Execution | `attack` | `J` / `Chuột trái (LMB)` | Giữ để `charged_slash`; bấm gần quái choáng để `Execution` |
+| Trượt né (`Slide`) | `dodge` | `Shift` / `L` | **Đổi phím:** bỏ `K` để tránh trùng `parry` |
+| **Đỡ / Parry** | **`parry`** | **`K` / `Chuột phải (RMB)`** | **Mới (GĐ5)** |
+| **Lời Cầu Nguyện (Prayer)** | **`prayer`** | **`U`** | **Mới (GĐ5)** |
+| **Đạn Máu (Blood Projectile)** | **`blood_projectile`** | **`I`** | **Mới (GĐ5)** |
+| **Bình Máu (Bình Huyết Lộ)** | **`heal_flask`** | **`F` / `H`** | **Mới (GĐ5)** |
+| Tương tác (Đài Lửa / Shop / Cổng) | `interact` | `E` | Giữ nguyên |
+| Tạm dừng | `pause` | `Esc` | Giữ nguyên |
+| *(Đã xóa)* Chuyển vũ khí | ~~`weapon_1..5`, `weapon_next`~~ | ~~`1–5`, `Q`, `R`, `Tab`~~ | **Xóa hoàn toàn ở GĐ5** |
+
+#### B. Luồng Parry → Riposte → Execution
+
+1. **Pha Đỡ (`PARRY`):**
+   - Chỉ kích hoạt khi đứng trên mặt đất (`is_on_floor()`).
+   - **Cửa sổ Parry (`parry_window`):** **`0.22 s`** (kiếm dựng chéo trước ngực, lóe viền thép sáng).
+   - Nếu hết `0.22 s` không có đòn chạm: vào `recovery` hụt **`0.25 s`** (dễ bị phạt nếu bấm bừa).
+   - **Cooldown:** **`0.45 s`** (tính từ khi kết thúc `parry_window`; reset ngay còn `0.15 s` nếu Parry thành công).
+   - **Loại đòn đỡ được:** Mọi đòn cận chiến & lao húc của quái thường, Elite và Boss *(không đỡ được đạn phép tầm xa, sóng lửa sàn `Ember Grates`, và đòn chuyển pha nổ diện rộng của Boss)*.
+2. **Pha Phản Đòn (`RIPOSTE` — khi Parry thành công):**
+   - **Chặn `100%` sát thương**, kích hoạt **`hitstop = 0.12 s`**, rung màn hình `2.5 px`, bật VFX `impacts/shield-block` + tia lửa sáng.
+   - **Trên Quái thường:** Quái bị hất lùi nhẹ và rơi vào trạng thái **Choáng Nhấp Nháy Đỏ (`STUNNED_EXEC`) trong `2.5 s`** (hiện ấn kiếm đỏ phía trên đầu báo hiệu sẵn sàng Execution).
+   - **Trên Elite & Boss:** Gây **`+2` điểm Poise** và làm khựng phản công **`0.85 s`**; riêng khi **Elite/Boss còn `<= 20% HP`** (hoặc khi bị phá đủ ngưỡng Poise), Parry thành công sẽ đưa chúng vào trạng thái **`STUNNED_EXEC` (`2.5 s`)** để Execution!
+3. **Pha Kết Liễu (`EXECUTION`):**
+   - **Điều kiện kích hoạt:** Player đứng trong tầm **`<= 42 px`** trước mục tiêu đang ở trạng thái `STUNNED_EXEC` và bấm `Attack` (`J`/`LMB`).
+   - **Trình tự:** Player nhận **`i-frames` toàn thời gian** (`0.55 s`), áp sát xuyên kiếm kết liễu với **`hitstop = 0.16 s`**, rung màn hình **`3.5 px`**, bật VFX `impacts/crit-hit`.
+   - **Sát thương:**
+     - **Quái thường:** **Kết liễu tức thì (`Instant Kill`)** bất kể lượng HP còn lại.
+     - **Elite:** Gây **`90 dmg`** (kết liễu ngay nếu HP hiện tại `<= 90`).
+     - **Boss (*Malakor*, *Azrael*):** Gây **`120 dmg`** (kết liễu ngay nếu HP hiện tại `<= 120`).
+   - **Phần thưởng bắt buộc mỗi lần Execution:**
+     - **`+25 Fervour`** *(nhân hệ số nếu có `bead_fervour_gain` / `heart_blood`)*.
+     - **Thưởng thêm `+30%` Cells** rơi ra từ mục tiêu đó *(tối thiểu `+2 Cells`)*.
+     - Kích hoạt hồi **`+5 HP`** nếu đang đeo `bead_exec_heal`.
+
+---
+
+### 25.9. Di chuyển Nặng / Chắc Kiểu Blasphemous (Giữ Double-Jump + Trượt Né) `[CẦN XÁC MINH]`
+
+Để tạo cảm giác **nặng tay, dứt khoát** kiểu Blasphemous nhưng **không phá vỡ khả năng nhảy tới bục 1-way** (`48 px` / `3 tiles` cho nhảy đơn, `88 px` / `5.5 tiles` cho nhảy đôi) của toàn bộ 3 biome hiện có:
+
+#### A. Bảng So sánh Thông số Vật lý (GĐ0–GĐ4 vs GĐ5)
+
+| Thông số (`PlayerStateMachine.Config`) | GĐ0–GĐ4 (Cũ) | GĐ5 (Mới — Blasphemous) | Tác động cảm giác điều khiển |
+|---|---:|---:|---|
+| `max_run_speed` | `135 px/s` | **`130 px/s`** | Bước chạy đầm hơn (`143 px/s` khi đeo `bead_move_speed`) |
+| `ground_accel` / `ground_decel` | `1400` / `1600` | **`1600` / `2000 px/s²`** | Dừng bước dứt khoát, không bị trôi chân |
+| `air_accel` / `air_decel` | `950` / `550` | **`780` / `450 px/s²`** | Quỹ đạo nhảy có trọng lượng, cần tính trước hướng nhảy |
+| `gravity_up` | `780 px/s²` | **`980 px/s²`** | Lên đỉnh nhanh và chắc tay hơn (`0.318 s` thay vì `0.353 s`) |
+| `gravity_fall` | `1050 px/s²` | **`1480 px/s²`** | Rơi xuống nặng và dứt khoát rõ rệt |
+| `max_fall_speed` | `360 px/s` | **`460 px/s`** | Hỗ trợ cảm giác đâm mạnh cho `plunge_attack` |
+| `jump_cut_gravity_multiplier` | `2.2` | **`2.6`** | Nhả nút nhảy sớm cắt độ cao tức thì |
+| `jump_velocity` | `-275 px/s` | **`-312 px/s`** | Giữ nguyên đỉnh nhảy đơn **`~49.7 px` (`3.1 tiles`)** — khớp 100% map cũ |
+| `double_jump_velocity` (`air_jumps_max = 1`) | `-250 px/s` | **`-280 px/s`** | Giữ tổng độ cao nhảy đôi **`~89.7 px` (`5.6 tiles`)** |
+| `coyote_time` / `jump_buffer_time` | `0.10 s` / `0.10 s` | **`0.10 s` / `0.10 s`** | Giữ nguyên độ nhạy điều khiển |
+
+#### B. 3 Hành vi Di chuyển Mới / Chuyển đổi (GĐ5)
+
+1. **Trượt thấp (`SLIDE` — thay thế Lăn né `DODGE`):**
+   - `slide_speed = 270 px/s`, `slide_duration = 0.28 s` (quãng trượt `~75 px`), `slide_iframes = 0.22 s` đầu, `slide_cooldown = 0.45 s`.
+   - **Hạ thấp Hitbox / Hurtbox:** Thu chiều cao collider & hurtbox từ `14 × 30 px` xuống **`14 × 16 px`** (tâm chân `(0, -8)`), cho phép trượt chui dưới đạn ngang tầm đầu và đòn quét cao.
+   - Nếu đã sở hữu kỹ năng `dash_strike`, bấm `Attack` trong lúc `SLIDE` sẽ chuyển trực tiếp sang đòn đâm lao tới.
+2. **Bám mép (`LEDGE_GRAB`):**
+   - **Điều kiện bắt mép:** Khi Player đang rơi (`FALL`) hoặc gần đỉnh nhảy (`JUMP` với `vy > -60`) áp sát cạnh tường của **nền đặc** (không áp dụng cho bục 1-way), vùng bắt mép nằm trong khoảng `±8 px` theo trục Y so với đỉnh mép gạch và phía trên mép đủ chỗ đứng trống.
+   - **Trạng thái treo:** Player bám giữ mép cố định (`vx = 0, vy = 0`, tự xoay mặt vào tường), tối đa không giới hạn thời gian (nhưng vẫn tụt Đuốc bình thường và có thể bị đánh rớt).
+   - **Thoát bám mép:**
+     - Bấm **`Jump` / `W` / `↑`** (hoặc hướng vào nền): leo gọn lên bục trong **`0.16 s`** (`LEDGE_CLIMB`).
+     - Bấm **`S` / `↓`**: buông tay rơi xuống ngay (`0.20 s` cooldown bám lại mép cũ để không bị dính lại).
+     - Bấm **`Jump` + hướng ngược tường**: nhảy bật ra khỏi mép.
+3. **Leo tường có đánh dấu (`WALL_CLIMB`):**
+   - **Quy tắc bề mặt:** Chỉ kích hoạt trên các bức tường được gắn dấu/layer `climbable_wall` (tường gạch nứt / lưới sắt gỉ có vạch leo thị giác rõ ràng trong tileset 3 biome). Không leo bừa trên mọi tường trơn.
+   - **Hành vi:** Khi tiếp xúc tường `climbable_wall` trên không và giữ hướng vào tường (hoặc bấm `W`/`↑`), Player cắm mũi kiếm bám tường (`WALL_CLIMB`, `vy = 0`).
+   - **Leo & Nhảy tường:** Giữ `W`/`↑` hoặc `S`/`↓` để leo lên/xuống tốc độ **`75 px/s`** (`82.5 px/s` khi có `bead_move_speed`); bấm `Jump` để nhảy bật chéo khỏi tường (`vx = 185 px/s`, `vy = -285 px/s`) và vẫn giữ quyền dùng nhảy đôi nếu chưa tiêu hao.
+
+---
+
+### 25.10. Cơ cấu Shop / Đền Mới (GĐ5) `[CẦN XÁC MINH]`
+
+- **Nguyên tắc cứng:** **KHÔNG bán vũ khí** ở bất kỳ Shop nào.
+- **Shop / Đền Sám Hối trong Run** (vẫn có 1 phòng Shop an toàn mỗi Biome kèm Đài Lửa miễn phí, tạm dừng đếm ngược Đuốc khi mở bảng mua):
+
+| Danh mục hàng Shop GĐ5 | Mặt hàng cụ thể | Giá (`Cells`) | Quy tắc xuất hiện & Giới hạn |
+|---|---|---:|---|
+| **1. Kỹ năng Kiếm (`sword_skills`)** | 4 nhánh (`charged_slash`, `plunge_attack`, `dash_strike`, `blood_projectile`) | **T1: `40`**<br>**T2: `80`** | Xuất hiện từ pool đã mở ở Meta; mỗi Shop bày `2–3` ô kỹ năng chưa mua (chỉ hiện T2 khi đã có T1 trong run). |
+| **2. Lời Cầu Nguyện (`Prayers`)** | `prayer_light_pillar` (*Cột Sáng*)<br>`prayer_twin_lightning` (*Sét 2 Hướng*)<br>`prayer_aegis` (*Hộ Thân*) | **`120`**<br>**`150`**<br>**`180`** | Mỗi Shop bày `1–2` Prayer chưa sở hữu; chỉ đeo `1` cái cùng lúc. |
+| **3. Tim Kiếm Hiếm (`Sword Hearts`)** | `heart_hellfire` / `heart_blood` / `heart_stone` | **`100`** | Bán đặc biệt tại Shop Biome 2 & 3 (hoặc xuất hiện hiếm `1` món ở Shop Biome 1); chỉ đeo `1` ô. |
+| **4. Nâng cấp Bình Huyết Lộ** | **`+1` Bình tối đa** (`max_flasks + 1`, nạp đầy ngay) | **`90`** | Tối đa `1` lần/run tại Shop (cộng thưởng Boss/Secret tối đa `4` bình). |
+| **5. Phụ trợ Đuốc *(giữ từ §14.2)*** | **Dầu Đuốc Vĩnh Cửu** (`-25%` tốc độ tắt đuốc + nạp `100%`) | **`25`** | Tối đa `1` lần/run *(bảo toàn liên kết kinh tế với cơ chế Đuốc)*. |
+
+- **Lò Luyện Hồn (Meta giữa các Run):**
+  - Không còn Blueprint vũ khí hay 3 Mutation cũ.
+  - Dùng `Cells` (góp từng phần được) để mở khóa vĩnh viễn **Pool Kỹ năng Kiếm** (`30 Cells`/nhánh) và các **Rosary Beads** hiếm vào kho xuất hiện của các run sau.
+
+---
+
+### 25.11. Art Bible Blasphemous (Chuẩn Thẩm Mỹ cho GĐ6)
+
+*(Chi tiết kỹ thuật đầy đủ tại [docs/DESIGN.md §12](file:///D:/Job/web-factory/projects/Hell_Gate/docs/DESIGN.md#L406); GĐ5 đã bổ sung sẵn 8 sheet moveset Hiệp sĩ để chuẩn bị cho GĐ6 vẽ lại 3 Biome và 15 quái/boss đồng bộ phong cách Dark Gothic Penitence — 100% tài sản gốc tự dựng cho Hell Gate.)*
+
+- **Bản sắc Hiệp sĩ Áo choàng đỏ (bất biến):** Giữ nguyên mũ trụ sắt kín mặt bo tròn + giáp thép lạnh (`#2A253A`–`#4F5568`, rim `#8E98AB`) + áo choàng đỏ sẫm rách mép (`#360A15`–`#B82D44`) và `LanternSprite` tách rời; **KHÔNG** dùng mũ *capirote* nhọn. Đủ **25 PNG / 33 animation keys** (`104×64`, pivot `[52, 59]`, `0` pixel bán trong suốt).
+- **Bảng màu trầm chủ đạo (GĐ6):** Thay tông xanh lạnh thuần túy bằng dải trầm cổ kính giàu chất liệu mà vẫn bảo đảm tương phản gameplay `2.5×` ở `480×270 Nearest`:
+  - Nền bóng sâu / outline: `#0F0B10` (cấm `#000000` kịt); Đá vôi tro lạnh: `#262228` / `#443C46` / `#6A6068`.
+  - **Gỉ sắt:** `#4A352D` / `#704A38`; **Đất son cháy:** `#6B2E1E` / `#8F3F28`.
+  - **Đỏ khô huyết cổ:** `#5C141E` / `#8A2036`; **Vàng máu / Đồng cổ:** `#C89232` / `#E6B84C` (telegraph Parry/Prayer/Thánh tích).
+- **6 Motif Gothic biểu tượng (mỗi phòng GĐ6 dùng tối thiểu 2–3 motif):**
+  1. **Nến sáp chảy chồng tầng** (ngọn lửa `#E6B84C`).
+  2. **Dây gai sắt & hoa hồng gai** (`#4A352D`/`#704A38` điểm `#5C141E`).
+  3. **Tượng đá nứt bịt mắt / cầu nguyện** trong hốc tường nền.
+  4. **Quan tài đá & hòm thánh tích bọc đồng cổ** (`#C89232`).
+  5. **Chuông đồng lớn rạn nứt** treo vòm trần hoặc vỡ trên sàn.
+  6. **Lư hương treo xích** thả khói tro mảnh (`#6A6068`).
+
+
+
 
 
 

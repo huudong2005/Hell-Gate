@@ -21,17 +21,49 @@ const BRAZIER_AURA_RADIUS: float = 48.0
 const BRAZIER_AURA_REFILL_PER_SEC: float = 25.0
 const BRAZIER_FIRST_LIGHT_HEAL: int = 20
 
-const WEAPON_COUNT: int = 4
+const WEAPON_COUNT: int = 1
 const MAX_BIOME: int = 3
 const BIOME_TRANSITION_HEAL_RATIO: float = 0.40
-const MAX_ACTIVE_MUTATIONS: int = 3
+const MAX_ACTIVE_MUTATIONS: int = 0
+
+## GĐ5 Blasphemous-inspired combat & progression constants
+const MAX_FERVOUR: float = 100.0
+const FERVOUR_ON_HIT: float = 8.0
+const FERVOUR_MAX_PER_SWING: float = 16.0
+const FERVOUR_ON_EXECUTION: float = 25.0
+const BLOOD_PROJ_FERVOUR_COST: float = 20.0
+
+const SKILL_T1_COST: int = 40
+const SKILL_T2_COST: int = 80
+const SKILL_META_POOL_COST: int = 30
+
+const MAX_ROSARY_BEADS: int = 4
+const MAX_SWORD_HEARTS: int = 1
+
+const BASE_MAX_FLASKS: int = 2
+const HARD_MAX_FLASKS: int = 4
+const FLASK_HEAL_HP: int = 30
+
+const BILE_FLASK: Dictionary = {
+	"id": "bile_flask",
+	"name_vi": "Bình Huyết Lộ",
+	"name_en": "Crimson Bile Flask",
+	"hud_label": "HUYẾT LỘ",
+	"description_vi": "Uống một ngụm huyết lộ để hồi ngay 30 HP. Tự động nạp đầy khi dừng chân tại Đài Lửa.",
+	"base_max_flasks": BASE_MAX_FLASKS,
+	"hard_max_flasks": HARD_MAX_FLASKS,
+	"heal_hp": FLASK_HEAL_HP,
+	"drink_duration": 0.35,
+	"heal_commit_time": 0.20,
+	"drink_move_speed": 30.0,
+}
 
 const WEAPONS: Array[Dictionary] = [
 	{
 		"index": 0,
 		"id": "warden_blade",
-		"input_action": "weapon_1",
-		"key_hint": "1",
+		"input_action": "",
+		"key_hint": "",
 		"name_vi": "Kiếm Gác Ngục",
 		"name_en": "Warden’s Rusted Blade",
 		"role": "Kiếm combo 6 nhát",
@@ -137,148 +169,383 @@ const WEAPONS: Array[Dictionary] = [
 			},
 		],
 	},
-	{
-		"index": 1,
-		"id": "blackbone_crossbow",
-		"input_action": "weapon_2",
-		"key_hint": "2",
-		"name_vi": "Nỏ Xương Đen",
-		"name_en": "Blackbone Crossbow",
-		"role": "Vũ khí tầm xa",
-		"description_vi": "Cây nỏ nhẹ đẽo từ xương và sắt nguội, phóng mũi tên xuyên màn tối để hạ mục tiêu từ xa.",
-		"type": "ranged",
-		"combo_count": 1,
-		"damages": [22],
-		"cooldown": 0.55,
-		"projectile_speed": 380.0,
-		"projectile_range": 360.0,
-		"projectile_hitbox": Vector2(12.0, 6.0),
-		"air_stall_duration": 0.08,
-		"hitbox_size": Vector2(12.0, 6.0),
-		"steps": [
-			{
-				"damage": 22,
-				"windup": 0.16,
-				"active": 0.04,
-				"recovery": 0.20,
-				"hit_stop": 0.04,
-				"hit_stop_target_only": true,
-				"shake_amp": 1.0,
-				"shake_duration": 0.08,
-				"push": 0.0,
-				"hitbox_size": Vector2(12.0, 6.0),
-			},
-		],
-	},
-	{
-		"index": 2,
-		"id": "twin_shadowfangs",
-		"input_action": "weapon_3",
-		"key_hint": "3",
-		"name_vi": "Song Đao Bóng Tối",
-		"name_en": "Twin Shadowfangs",
-		"role": "Dao găm đôi (nhanh, chí mạng)",
-		"description_vi": "Cặp đoản đao mảnh nhẹ, ra đòn chớp nhoáng và dễ tung nhát chí mạng vào điểm yếu kẻ địch.",
-		"type": "melee",
-		"combo_count": 4,
-		"combo_window": 0.25,
-		"damages": [8, 8, 10, 18],
-		"crit_multiplier": 1.75,
-		"post_dodge_crit_window": 0.60,
-		"hitbox_size": Vector2(30.0, 24.0),
-		"steps": [
-			{
-				"damage": 8,
-				"windup": 0.05,
-				"active": 0.05,
-				"recovery": 0.07,
-				"hit_stop": 0.02,
-				"shake_amp": 0.5,
-				"shake_duration": 0.05,
-				"push": 0.4,
-				"hitbox_size": Vector2(30.0, 24.0),
-			},
-			{
-				"damage": 8,
-				"windup": 0.05,
-				"active": 0.05,
-				"recovery": 0.07,
-				"hit_stop": 0.02,
-				"shake_amp": 0.5,
-				"shake_duration": 0.05,
-				"push": 0.4,
-				"hitbox_size": Vector2(30.0, 24.0),
-			},
-			{
-				"damage": 10,
-				"windup": 0.05,
-				"active": 0.05,
-				"recovery": 0.07,
-				"hit_stop": 0.02,
-				"shake_amp": 0.5,
-				"shake_duration": 0.05,
-				"push": 0.4,
-				"hitbox_size": Vector2(30.0, 24.0),
-			},
-			{
-				"damage": 18,
-				"windup": 0.12,
-				"active": 0.08,
-				"recovery": 0.18,
-				"hit_stop": 0.14,
-				"shake_amp": 2.0,
-				"shake_duration": 0.16,
-				"push": 2.0,
-				"auto_crit_on_combo_hit": true,
-				"hitbox_size": Vector2(38.0, 28.0),
-			},
-		],
-	},
-	{
-		"index": 3,
-		"id": "executioner_cleaver",
-		"input_action": "weapon_4",
-		"key_hint": "4",
-		"name_vi": "Rìu Phán Xử",
-		"name_en": "Executioner’s Cleaver",
-		"role": "Rìu chiến (nặng, hất văng)",
-		"description_vi": "Lưỡi rìu đao phủ nặng trịch; vung chậm nhưng giáng xuống đủ lực hất văng kẻ địch lùi xa.",
-		"type": "melee",
-		"combo_count": 2,
-		"combo_window": 0.35,
-		"damages": [28, 44],
-		"interrupts_windup": true,
-		"poise_damage_multiplier": 2.0,
-		"hitbox_size": Vector2(56.0, 40.0),
-		"steps": [
-			{
-				"damage": 28,
-				"windup": 0.26,
-				"active": 0.10,
-				"recovery": 0.22,
-				"hit_stop": 0.14,
-				"shake_amp": 2.5,
-				"shake_duration": 0.20,
-				"push": 3.0,
-				"knockback_px": 32.0,
-				"hitbox_size": Vector2(56.0, 40.0),
-			},
-			{
-				"damage": 44,
-				"windup": 0.36,
-				"active": 0.12,
-				"recovery": 0.34,
-				"hit_stop": 0.14,
-				"shake_amp": 3.0,
-				"shake_duration": 0.28,
-				"push": 3.6,
-				"knockback_px": 44.0,
-				"pop_up_vy": -70.0,
-				"hitbox_size": Vector2(60.0, 44.0),
-			},
-		],
-	},
 ]
+
+const SWORD_SKILL_BRANCH_ORDER: Array[String] = [
+	"charged_slash",
+	"plunge_attack",
+	"dash_strike",
+	"blood_projectile",
+]
+
+const SWORD_SKILLS: Dictionary = {
+	"charged_slash": {
+		"id": "charged_slash",
+		"group_label_vi": "TỤ KHÍ",
+		"name_vi": "Trọng Trảm Tụ Hồn",
+		"name_en": "Charged Slash",
+		"meta_unlock_cost": SKILL_META_POOL_COST,
+		"tiers": {
+			1: {
+				"id": "charged_slash_t1",
+				"branch_id": "charged_slash",
+				"tier": 1,
+				"cost": SKILL_T1_COST,
+				"name_vi": "Trọng Trảm Tụ Khí",
+				"name_en": "Charged Slash I",
+				"description_vi": "Giữ tấn công để tụ lực, tung nhát chém nặng ×1.5 sát thương.",
+				"charge_time": 0.55,
+				"damage_mult": 1.5,
+				"base_damage": 24,
+				"damage": 36,
+				"windup": 0.14,
+				"active": 0.10,
+				"recovery": 0.24,
+				"hitbox_size": Vector2(60.0, 38.0),
+				"hit_stop": 0.14,
+				"shake_amp": 2.8,
+				"poise_damage": 2,
+			},
+			2: {
+				"id": "charged_slash_t2",
+				"branch_id": "charged_slash",
+				"tier": 2,
+				"cost": SKILL_T2_COST,
+				"name_vi": "Quang Kiếm Phá Ám",
+				"name_en": "Charged Slash II",
+				"description_vi": "Tụ lực nhanh hơn; khi đầy khí phóng tia sáng từ lưỡi kiếm.",
+				"charge_time": 0.35,
+				"damage_mult": 1.5,
+				"base_damage": 24,
+				"damage": 36,
+				"windup": 0.14,
+				"active": 0.10,
+				"recovery": 0.24,
+				"hitbox_size": Vector2(60.0, 38.0),
+				"hit_stop": 0.14,
+				"shake_amp": 2.8,
+				"poise_damage": 2,
+				"fires_beam": true,
+				"beam_damage": 20,
+				"beam_hitbox": Vector2(24.0, 14.0),
+				"beam_speed": 340.0,
+				"beam_range": 220.0,
+				"beam_blind_duration": 2.0,
+			},
+		},
+	},
+	"plunge_attack": {
+		"id": "plunge_attack",
+		"group_label_vi": "THIÊN GIÁNG",
+		"name_vi": "Kiếm Giáng Vực Sâu",
+		"name_en": "Plunge Attack",
+		"meta_unlock_cost": SKILL_META_POOL_COST,
+		"tiers": {
+			1: {
+				"id": "plunge_attack_t1",
+				"branch_id": "plunge_attack",
+				"tier": 1,
+				"cost": SKILL_T1_COST,
+				"name_vi": "Kiếm Giáng Vực Sâu",
+				"name_en": "Plunge Strike I",
+				"description_vi": "Đâm thẳng xuống khi đang rơi; rơi càng cao, sát thương càng lớn.",
+				"dive_speed": 480.0,
+				"min_damage": 18,
+				"max_damage": 42,
+				"min_fall_px": 32.0,
+				"damage_per_px": 0.25,
+				"hitbox_size": Vector2(30.0, 38.0),
+				"recovery": 0.22,
+				"hit_stop": 0.10,
+				"poise_damage": 1,
+			},
+			2: {
+				"id": "plunge_attack_t2",
+				"branch_id": "plunge_attack",
+				"tier": 2,
+				"cost": SKILL_T2_COST,
+				"name_vi": "Chấn Địa Tàn Tro",
+				"name_en": "Plunge Strike II",
+				"description_vi": "Chạm đất phát nổ xung kích, hất văng mọi kẻ địch xung quanh.",
+				"dive_speed": 480.0,
+				"min_damage": 18,
+				"max_damage": 42,
+				"min_fall_px": 32.0,
+				"damage_per_px": 0.25,
+				"hitbox_size": Vector2(30.0, 38.0),
+				"recovery": 0.22,
+				"hit_stop": 0.10,
+				"shockwave_radius": 56.0,
+				"shockwave_height": 24.0,
+				"shockwave_damage": 18,
+				"knockback_px": 38.0,
+				"interrupts_windup": true,
+				"poise_damage": 2,
+			},
+		},
+	},
+	"dash_strike": {
+		"id": "dash_strike",
+		"group_label_vi": "ẢNH BỘ",
+		"name_vi": "Lao Kiếm Xuyên Sương",
+		"name_en": "Dash Strike",
+		"meta_unlock_cost": SKILL_META_POOL_COST,
+		"tiers": {
+			1: {
+				"id": "dash_strike_t1",
+				"branch_id": "dash_strike",
+				"tier": 1,
+				"cost": SKILL_T1_COST,
+				"name_vi": "Lao Kiếm Xuyên Sương",
+				"name_en": "Dash Thrust I",
+				"description_vi": "Tấn công trong lúc trượt né để đâm lướt xa về phía trước.",
+				"lunge_speed": 260.0,
+				"lunge_duration": 0.14,
+				"damage": 24,
+				"hitbox_size": Vector2(58.0, 26.0),
+				"windup": 0.06,
+				"active": 0.12,
+				"recovery": 0.20,
+				"hit_stop": 0.07,
+				"iframes": 0.08,
+			},
+			2: {
+				"id": "dash_strike_t2",
+				"branch_id": "dash_strike",
+				"tier": 2,
+				"cost": SKILL_T2_COST,
+				"name_vi": "Song Ba Trảm Ảnh",
+				"name_en": "Dash Thrust II",
+				"description_vi": "Đòn lao né tung ra luồng sóng kiếm quét cả tầng trên và dưới.",
+				"lunge_speed": 260.0,
+				"lunge_duration": 0.14,
+				"damage": 34,
+				"wave_bonus_damage": 10,
+				"hitbox_size": Vector2(66.0, 52.0),
+				"windup": 0.06,
+				"active": 0.12,
+				"recovery": 0.20,
+				"hit_stop": 0.07,
+				"iframes": 0.08,
+				"dual_wave": true,
+			},
+		},
+	},
+	"blood_projectile": {
+		"id": "blood_projectile",
+		"group_label_vi": "HUYẾT ẤN",
+		"name_vi": "Huyết Tiễn Đoạt Mệnh",
+		"name_en": "Blood Projectile",
+		"meta_unlock_cost": SKILL_META_POOL_COST,
+		"tiers": {
+			1: {
+				"id": "blood_proj_t1",
+				"branch_id": "blood_projectile",
+				"tier": 1,
+				"cost": SKILL_T1_COST,
+				"name_vi": "Huyết Tiễn Nguyền",
+				"name_en": "Blood Rite I",
+				"description_vi": "Tiêu hao 20 Nhiệt Huyết để phóng luồng đạn máu từ lưỡi kiếm.",
+				"fervour_cost": BLOOD_PROJ_FERVOUR_COST,
+				"damage": 22,
+				"hitbox_size": Vector2(16.0, 10.0),
+				"speed": 320.0,
+				"range": 240.0,
+				"windup": 0.12,
+				"active": 0.06,
+				"recovery": 0.16,
+				"cooldown": 0.45,
+				"boomerang": false,
+			},
+			2: {
+				"id": "blood_proj_t2",
+				"branch_id": "blood_projectile",
+				"tier": 2,
+				"cost": SKILL_T2_COST,
+				"name_vi": "Huyết Luân Hồi Quy",
+				"name_en": "Blood Rite II",
+				"description_vi": "Đạn máu bay hết tầm sẽ quay ngược trở về như luân hồi.",
+				"fervour_cost": BLOOD_PROJ_FERVOUR_COST,
+				"damage": 22,
+				"hitbox_size": Vector2(16.0, 10.0),
+				"speed": 320.0,
+				"range": 240.0,
+				"windup": 0.12,
+				"active": 0.06,
+				"recovery": 0.16,
+				"cooldown": 0.45,
+				"boomerang": true,
+				"return_speed": 360.0,
+				"return_damage": 16,
+				"max_pierce": 2,
+			},
+		},
+	},
+}
+
+const PRAYER_ORDER: Array[String] = [
+	"prayer_light_pillar",
+	"prayer_twin_lightning",
+	"prayer_aegis",
+]
+
+const PRAYERS: Dictionary = {
+	"prayer_light_pillar": {
+		"id": "prayer_light_pillar",
+		"name_vi": "Thánh Trụ Quang Minh",
+		"name_en": "Pillar of Light",
+		"description_vi": "Triệu hồi cột sáng thiêng giáng xuống thiêu đốt kẻ thù.",
+		"cost": 120,
+		"fervour_cost": 50.0,
+		"cooldown": 1.5,
+		"windup": 0.25,
+		"active": 0.45,
+		"recovery": 0.20,
+		"pillar_count": 3,
+		"pillar_offset_x": 44.0,
+		"pillar_size": Vector2(28.0, 140.0),
+		"damage": 55,
+		"poise_damage": 2,
+		"blind_duration": 2.5,
+	},
+	"prayer_twin_lightning": {
+		"id": "prayer_twin_lightning",
+		"name_vi": "Song Lôi Phán Quyết",
+		"name_en": "Twin Lightning",
+		"description_vi": "Gọi hai luồng sét xé màn đêm đánh dạt về cả hai phía.",
+		"cost": 150,
+		"fervour_cost": 60.0,
+		"cooldown": 1.5,
+		"windup": 0.22,
+		"active": 0.25,
+		"recovery": 0.22,
+		"range": 180.0,
+		"height": 36.0,
+		"damage": 65,
+		"poise_damage": 1,
+		"stun_duration": 0.35,
+	},
+	"prayer_aegis": {
+		"id": "prayer_aegis",
+		"name_vi": "Thánh Giáp Hộ Thân",
+		"name_en": "Aegis of Dawn",
+		"description_vi": "Khấn nguyện ánh sáng che chở, bất tử trước mọi đòn đánh trong 3s.",
+		"cost": 180,
+		"fervour_cost": 80.0,
+		"cooldown": 4.0,
+		"windup": 0.15,
+		"active": 3.0,
+		"recovery": 0.10,
+		"duration": 3.0,
+		"invulnerable": true,
+	},
+}
+
+const ROSARY_BEAD_ORDER: Array[String] = [
+	"bead_damage_up",
+	"bead_max_hp",
+	"bead_fervour_gain",
+	"bead_cells_bonus",
+	"bead_fire_resist",
+	"bead_dark_resist",
+	"bead_move_speed",
+	"bead_exec_heal",
+]
+
+const ROSARY_BEADS: Dictionary = {
+	"bead_damage_up": {
+		"id": "bead_damage_up",
+		"name_vi": "Hạt Huyết Sắt",
+		"name_en": "Bead of Iron Blood",
+		"description_vi": "Khắc lời thề chiến trận, tăng +10% sát thương kiếm.",
+		"damage_bonus_pct": 0.10,
+	},
+	"bead_max_hp": {
+		"id": "bead_max_hp",
+		"name_vi": "Hạt Sinh Mệnh Cổ",
+		"name_en": "Bead of Old Vitality",
+		"description_vi": "Gìn giữ tàn hồn trong xác thịt, tăng +20 máu tối đa.",
+		"max_hp_bonus": 20,
+	},
+	"bead_fervour_gain": {
+		"id": "bead_fervour_gain",
+		"name_vi": "Hạt Tụng Nhiệt Huyết",
+		"name_en": "Bead of Fervour",
+		"description_vi": "Khuếch đại Nhiệt Huyết tích tụ từ đòn đánh thêm +25%.",
+		"fervour_gain_bonus_pct": 0.25,
+	},
+	"bead_cells_bonus": {
+		"id": "bead_cells_bonus",
+		"name_vi": "Hạt Lệ Tro Tàn",
+		"name_en": "Bead of Ashen Tears",
+		"description_vi": "Hút thêm tinh chất từ xác gục ngã, tăng +20% Cells rơi.",
+		"cells_bonus_pct": 0.20,
+	},
+	"bead_fire_resist": {
+		"id": "bead_fire_resist",
+		"name_vi": "Hạt Tro Nguội",
+		"name_en": "Bead of Cold Ash",
+		"description_vi": "Phủ tro lạnh lên giáp sắt, tăng 25% kháng sát thương lửa.",
+		"fire_resist_pct": 0.25,
+	},
+	"bead_dark_resist": {
+		"id": "bead_dark_resist",
+		"name_vi": "Hạt Quang Minh",
+		"name_en": "Bead of Pale Light",
+		"description_vi": "Đẩy lùi tà khí ngục sâu, tăng 25% kháng sát thương bóng tối.",
+		"dark_resist_pct": 0.25,
+	},
+	"bead_move_speed": {
+		"id": "bead_move_speed",
+		"name_vi": "Hạt Phong Hành",
+		"name_en": "Bead of Swift Vigil",
+		"description_vi": "Làm nhẹ bước chân gác ngục, tăng +10% tốc độ di chuyển.",
+		"move_speed_bonus_pct": 0.10,
+	},
+	"bead_exec_heal": {
+		"id": "bead_exec_heal",
+		"name_vi": "Hạt Huyết Lễ Kết Liễu",
+		"name_en": "Bead of Execution",
+		"description_vi": "Thâu tóm sinh khí khi KẾT LIỄU kẻ địch, hồi ngay +5 HP.",
+		"exec_heal_hp": 5,
+	},
+}
+
+const SWORD_HEART_ORDER: Array[String] = [
+	"heart_hellfire",
+	"heart_blood",
+	"heart_stone",
+]
+
+const SWORD_HEARTS: Dictionary = {
+	"heart_hellfire": {
+		"id": "heart_hellfire",
+		"name_vi": "Tim Lửa Ngục",
+		"name_en": "Heart of Hellfire",
+		"description_vi": "Ngọn lửa hung tàn rèn vào lưỡi kiếm: +25% sát thương, -20% máu tối đa.",
+		"cost": 100,
+		"damage_bonus_pct": 0.25,
+		"max_hp_mult": 0.80,
+	},
+	"heart_blood": {
+		"id": "heart_blood",
+		"name_vi": "Tim Huyết Tế",
+		"name_en": "Heart of Blood Rite",
+		"description_vi": "Lưỡi kiếm khát máu hiến dâng linh lực: +50% Nhiệt Huyết, -10% sát thương.",
+		"cost": 100,
+		"fervour_gain_bonus_pct": 0.50,
+		"damage_bonus_pct": -0.10,
+	},
+	"heart_stone": {
+		"id": "heart_stone",
+		"name_vi": "Tim Đá Hắc Diện",
+		"name_en": "Heart of Obsidian",
+		"description_vi": "Thân kiếm nặng tựa bia mộ cổ: +20% phòng thủ, -10% tốc độ di chuyển.",
+		"cost": 100,
+		"damage_taken_mult": 0.80,
+		"move_speed_bonus_pct": -0.10,
+	},
+}
 
 const ENEMY_ORDER: Array[String] = [
 	"shackled_husk",
@@ -455,15 +722,58 @@ const COPY: Dictionary = {
 	"biome2_victory_body": "Ngươi bước ra khỏi tầng tro tàn với ngọn đuốc vẫn cháy—lời nguyền đã bị bẻ gãy qua cả hai tầng ngục.",
 	"biome2_exit_prompt": "[E] Bước xuống Hầm Mộ Tro Tàn",
 	"shop_title": "NGƯỜI BUÔN TRO TÀN",
+	"shop_subtitle": "ASHEN MERCHANT",
+	"shop_greeting_gd5": "Tinh chất đổi lấy kinh nguyện, tim kiếm và huyết lộ.",
 	"shop_insufficient_cells": "Không đủ Cells.",
 	"shop_purchased": "Giao dịch hoàn tất.",
-	"blueprint_found_title": "NHẶT ĐƯỢC BẢN VẼ",
-	"blueprint_found_body": "Bản vẽ: Đại Kiếm Lửa Ngục — mở khóa vĩnh viễn với 60 Cells tại Lò Luyện Hồn.",
-	"mutation_title": "CHỌN BIẾN DỊ",
 	"pause_title": "TẠM DỪNG",
 	"settings_title": "CÀI ĐẶT",
 	"rune_door_locked": "Cổ tự phong ấn lối đi — cần Ấn Ký Lửa Ngục để mở.",
 	"secret_room_title": "PHÁT HIỆN PHÒNG BÍ MẬT",
+	# GĐ5 Copy (docs/GAME-DESIGN.md §25 & docs/COPY-GD5.md)
+	"flask_name": "Bình Huyết Lộ",
+	"flask_hud_label": "HUYẾT LỘ",
+	"flask_desc": "Uống một ngụm huyết lộ để hồi ngay 30 HP. Tự động nạp đầy khi dừng chân tại Đài Lửa.",
+	"brazier_flask_refilled": "Bình Huyết Lộ đã được nạp đầy tại Đài Lửa.",
+	"flask_upgrade_notice": "Nhận +1 Bình Huyết Lộ tối đa.",
+	"hud_fervour": "NHIỆT HUYẾT",
+	"hud_fervour_short": "HUYẾT",
+	"hud_prayer": "CẦU NGUYỆN",
+	"hud_prayer_short": "KHẤN",
+	"hud_heart": "TIM KIẾM",
+	"hud_heart_short": "TIM",
+	"hud_beads": "CHUỖI KINH",
+	"hud_beads_short": "KINH",
+	"hud_flask": "HUYẾT LỘ",
+	"hud_flask_short": "BÌNH",
+	"prayer_equipped_label": "ĐANG KHẤN",
+	"heart_intro": "Chỉ một trái tim được rèn vào chuôi Kiếm Gác Ngục—mỗi ban phước đều đòi một cái giá.",
+	"skill_shrine_prompt": "[E] Khấn Đền Rèn Kiếm",
+	"skill_shrine_title": "ĐỀN RÈN KIẾM GÁC NGỤC",
+	"skill_shrine_subtitle": "SANCTUARY OF THE WARDEN’S BLADE",
+	"skill_shrine_intro": "Dùng tinh chất Cells khắc sâu bốn nhánh kiếm pháp cổ vào thanh Kiếm Gác Ngục.",
+	"skill_shrine_need_t1": "Cần mở khóa Tầng 1 trước.",
+	"skill_shrine_mastered": "ĐÃ KHẮC ẤN",
+	"skill_shrine_unlocked": "Kiếm pháp mới đã khắc vào lưỡi kiếm.",
+	"skill_shrine_insufficient_cells": "Không đủ Cells.",
+	"bead_altar_prompt": "[E] Đền Chuỗi Kinh",
+	"bead_altar_title": "CHUỖI KINH CẦU NGUYỆN",
+	"bead_altar_subtitle": "ROSARY OF PENANCE",
+	"bead_altar_intro": "Xâu từng hạt kinh thánh vào chuỗi—mang sức mạnh hộ thân suốt hành trình.",
+	"bead_altar_equip": "XÂU HẠT",
+	"bead_altar_unequip": "THÁO RA",
+	"bead_altar_equipped": "ĐÃ XÂU",
+	"bead_altar_full": "CHUỖI ĐÃ ĐẦY",
+	"bead_altar_equipped_msg": "Hạt kinh đã nhập vào chuỗi.",
+	"bead_altar_full_msg": "Chuỗi kinh đã đủ số hạt tối đa.",
+	"callout_parry": "PHẢN ĐÒN!",
+	"callout_execution": "KẾT LIỄU!",
+	"callout_flask_refilled": "ĐÃ NẠP BÌNH MÁU",
+	"callout_no_fervour": "KHÔNG ĐỦ NHIỆT HUYẾT",
+	"callout_flask_max_up": "+1 BÌNH HUYẾT LỘ TỐI ĐA",
+	"blueprint_refund_title": "HOÀN TRẢ BẢN VẼ CŨ",
+	"blueprint_refund_body": "Kiếm Gác Ngục nay là lưỡi kiếm duy nhất — hoàn trả +60 Cells từ bản vẽ cũ.",
+	"blueprint_refund_short": "HOÀN +60 CELLS TỪ BẢN VẼ CŨ",
 	# GĐ3 Copy (docs/GAME-DESIGN.md §18-§20 & docs/COPY-GD3.md)
 	"biome3_title": "THÁNH ĐIỆN LÒ NGỤC",
 	"biome3_subtitle": "THE INFERNAL SANCTUM",
@@ -535,7 +845,7 @@ const BOSSES: Dictionary = {
 		"dark_damage_mult": 1.20,
 		"dark_windup_mult": 0.85,
 		"cells_drop": 45,
-		"drops_blueprint": "hellfire_greatsword",
+		"bonus_max_flask": 1,
 		"damage": 26,
 		"patterns": {
 			"chain_sweep": {
@@ -1076,27 +1386,233 @@ const CELLS_DROPS: Dictionary = {
 }
 
 const SHOP_ITEM_ORDER: Array[String] = [
-	"crimson_vial",
+	"skill_charged_slash_t1",
+	"skill_charged_slash_t2",
+	"skill_plunge_attack_t1",
+	"skill_plunge_attack_t2",
+	"skill_dash_strike_t1",
+	"skill_dash_strike_t2",
+	"skill_blood_projectile_t1",
+	"skill_blood_projectile_t2",
+	"prayer_light_pillar",
+	"prayer_twin_lightning",
+	"prayer_aegis",
+	"heart_hellfire",
+	"heart_blood",
+	"heart_stone",
+	"flask_upgrade",
+	"flask_refill",
 	"sacred_oil",
-	"vitality_charm",
-	"soul_whetstone",
-	"elixir_of_ember",
 ]
 
 const SHOP_ITEMS: Dictionary = {
-	"crimson_vial": {
-		"id": "crimson_vial",
-		"name_vi": "Bình Máu Nhỏ",
-		"name_en": "Crimson Vial",
-		"description_vi": "Hồi ngay +40 HP (không vượt quá Max HP).",
+	"skill_charged_slash_t1": {
+		"id": "skill_charged_slash_t1",
+		"category": "skill",
+		"skill_branch": "charged_slash",
+		"skill_tier": 1,
+		"name_vi": "Trọng Trảm Tụ Khí",
+		"name_en": "Charged Slash I",
+		"description_vi": "Giữ tấn công để tụ lực, tung nhát chém nặng ×1.5 sát thương.",
+		"cost": SKILL_T1_COST,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"skill_charged_slash_t2": {
+		"id": "skill_charged_slash_t2",
+		"category": "skill",
+		"skill_branch": "charged_slash",
+		"skill_tier": 2,
+		"name_vi": "Quang Kiếm Phá Ám",
+		"name_en": "Charged Slash II",
+		"description_vi": "Tụ lực nhanh hơn; khi đầy khí phóng tia sáng từ lưỡi kiếm.",
+		"cost": SKILL_T2_COST,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"skill_plunge_attack_t1": {
+		"id": "skill_plunge_attack_t1",
+		"category": "skill",
+		"skill_branch": "plunge_attack",
+		"skill_tier": 1,
+		"name_vi": "Kiếm Giáng Vực Sâu",
+		"name_en": "Plunge Strike I",
+		"description_vi": "Đâm thẳng xuống khi đang rơi; rơi càng cao, sát thương càng lớn.",
+		"cost": SKILL_T1_COST,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"skill_plunge_attack_t2": {
+		"id": "skill_plunge_attack_t2",
+		"category": "skill",
+		"skill_branch": "plunge_attack",
+		"skill_tier": 2,
+		"name_vi": "Chấn Địa Tàn Tro",
+		"name_en": "Plunge Strike II",
+		"description_vi": "Chạm đất phát nổ xung kích, hất văng mọi kẻ địch xung quanh.",
+		"cost": SKILL_T2_COST,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"skill_dash_strike_t1": {
+		"id": "skill_dash_strike_t1",
+		"category": "skill",
+		"skill_branch": "dash_strike",
+		"skill_tier": 1,
+		"name_vi": "Lao Kiếm Xuyên Sương",
+		"name_en": "Dash Thrust I",
+		"description_vi": "Tấn công trong lúc trượt né để đâm lướt xa về phía trước.",
+		"cost": SKILL_T1_COST,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"skill_dash_strike_t2": {
+		"id": "skill_dash_strike_t2",
+		"category": "skill",
+		"skill_branch": "dash_strike",
+		"skill_tier": 2,
+		"name_vi": "Song Ba Trảm Ảnh",
+		"name_en": "Dash Thrust II",
+		"description_vi": "Đòn lao né tung ra luồng sóng kiếm quét cả tầng trên và dưới.",
+		"cost": SKILL_T2_COST,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"skill_blood_projectile_t1": {
+		"id": "skill_blood_projectile_t1",
+		"category": "skill",
+		"skill_branch": "blood_projectile",
+		"skill_tier": 1,
+		"name_vi": "Huyết Tiễn Nguyền",
+		"name_en": "Blood Rite I",
+		"description_vi": "Tiêu hao 20 Nhiệt Huyết để phóng luồng đạn máu từ lưỡi kiếm.",
+		"cost": SKILL_T1_COST,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"skill_blood_projectile_t2": {
+		"id": "skill_blood_projectile_t2",
+		"category": "skill",
+		"skill_branch": "blood_projectile",
+		"skill_tier": 2,
+		"name_vi": "Huyết Luân Hồi Quy",
+		"name_en": "Blood Rite II",
+		"description_vi": "Đạn máu bay hết tầm sẽ quay ngược trở về như luân hồi.",
+		"cost": SKILL_T2_COST,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"prayer_light_pillar": {
+		"id": "prayer_light_pillar",
+		"category": "prayer",
+		"prayer_id": "prayer_light_pillar",
+		"name_vi": "Thánh Trụ Quang Minh",
+		"name_en": "Pillar of Light",
+		"description_vi": "Triệu hồi cột sáng thiêng giáng xuống thiêu đốt kẻ thù.",
+		"cost": 120,
+		"fervour_cost": 50.0,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"prayer_twin_lightning": {
+		"id": "prayer_twin_lightning",
+		"category": "prayer",
+		"prayer_id": "prayer_twin_lightning",
+		"name_vi": "Song Lôi Phán Quyết",
+		"name_en": "Twin Lightning",
+		"description_vi": "Gọi hai luồng sét xé màn đêm đánh dạt về cả hai phía.",
+		"cost": 150,
+		"fervour_cost": 60.0,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"prayer_aegis": {
+		"id": "prayer_aegis",
+		"category": "prayer",
+		"prayer_id": "prayer_aegis",
+		"name_vi": "Thánh Giáp Hộ Thân",
+		"name_en": "Aegis of Dawn",
+		"description_vi": "Khấn nguyện ánh sáng che chở, bất tử trước mọi đòn đánh trong 3s.",
+		"cost": 180,
+		"fervour_cost": 80.0,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"heart_hellfire": {
+		"id": "heart_hellfire",
+		"category": "heart",
+		"heart_id": "heart_hellfire",
+		"name_vi": "Tim Lửa Ngục",
+		"name_en": "Heart of Hellfire",
+		"description_vi": "Ngọn lửa hung tàn rèn vào lưỡi kiếm: +25% sát thương, -20% máu tối đa.",
+		"cost": 100,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+	},
+	"heart_blood": {
+		"id": "heart_blood",
+		"category": "heart",
+		"heart_id": "heart_blood",
+		"name_vi": "Tim Huyết Tế",
+		"name_en": "Heart of Blood Rite",
+		"description_vi": "Lưỡi kiếm khát máu hiến dâng linh lực: +50% Nhiệt Huyết, -10% sát thương.",
+		"cost": 100,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [2, 3],
+	},
+	"heart_stone": {
+		"id": "heart_stone",
+		"category": "heart",
+		"heart_id": "heart_stone",
+		"name_vi": "Tim Đá Hắc Diện",
+		"name_en": "Heart of Obsidian",
+		"description_vi": "Thân kiếm nặng tựa bia mộ cổ: +20% phòng thủ, -10% tốc độ di chuyển.",
+		"cost": 100,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [2, 3],
+	},
+	"flask_upgrade": {
+		"id": "flask_upgrade",
+		"category": "flask",
+		"name_vi": "Nâng Cấp Bình Huyết Lộ",
+		"name_en": "Bile Flask Vessel",
+		"description_vi": "Tăng +1 Bình Huyết Lộ tối đa và nạp đầy ngay (tối đa 1 lần/run tại Shop).",
+		"cost": 90,
+		"limit_per_shop": 1,
+		"limit_per_run": 1,
+		"biomes": [1, 2, 3],
+		"bonus_max_flask": 1,
+		"refill_flasks": true,
+	},
+	"flask_refill": {
+		"id": "flask_refill",
+		"category": "flask",
+		"name_vi": "Nạp Đầy Huyết Lộ",
+		"name_en": "Crimson Refill",
+		"description_vi": "Nạp đầy lại toàn bộ Bình Huyết Lộ hiện có.",
 		"cost": 20,
 		"limit_per_shop": 1,
 		"limit_per_run": -1,
 		"biomes": [1, 2, 3],
-		"heal_hp": 40,
+		"refill_flasks": true,
 	},
 	"sacred_oil": {
 		"id": "sacred_oil",
+		"category": "torch",
 		"name_vi": "Dầu Đuốc Vĩnh Cửu",
 		"name_en": "Sacred Oil",
 		"description_vi": "Nạp 100% Đuốc ngay và giảm -25% tốc độ tắt đuốc suốt run.",
@@ -1107,147 +1623,13 @@ const SHOP_ITEMS: Dictionary = {
 		"refill_torch": true,
 		"torch_drain_mult": 0.75,
 	},
-	"vitality_charm": {
-		"id": "vitality_charm",
-		"name_vi": "Bùa Sinh Mệnh",
-		"name_en": "Vitality Charm",
-		"description_vi": "Tăng +25 HP tối đa và hồi ngay 25 HP suốt run hiện tại.",
-		"cost": 30,
-		"limit_per_shop": 1,
-		"limit_per_run": 1,
-		"biomes": [1, 2, 3],
-		"max_hp_bonus": 25,
-		"heal_hp": 25,
-	},
-	"soul_whetstone": {
-		"id": "soul_whetstone",
-		"name_vi": "Đá Mài Hồn",
-		"name_en": "Soul Whetstone",
-		"description_vi": "Tăng +15% sát thương mọi vũ khí trong run (tối đa 2 lần).",
-		"cost": 35,
-		"limit_per_shop": 1,
-		"limit_per_run": 2,
-		"biomes": [1, 2, 3],
-		"damage_bonus_pct": 0.15,
-	},
-	"elixir_of_ember": {
-		"id": "elixir_of_ember",
-		"name_vi": "Bình Máu Đầy",
-		"name_en": "Elixir of Ember",
-		"description_vi": "Hồi đầy 100% HP (bán ở Shop Biome 2 & 3).",
-		"cost": 40,
-		"limit_per_shop": 1,
-		"limit_per_run": 1,
-		"biomes": [2, 3],
-		"full_heal": true,
-	},
 }
 
-const BLUEPRINT_ORDER: Array[String] = [
-	"hellfire_greatsword",
-]
-
-const BLUEPRINTS: Dictionary = {
-	"hellfire_greatsword": {
-		"id": "hellfire_greatsword",
-		"name_vi": "Đại Kiếm Lửa Ngục",
-		"name_en": "Hellfire Greatsword",
-		"unlock_cost": 60,
-		"weapon_index": 4,
-		"drop_source": "malakor",
-		"allow_partial_contribution": true,
-		"description_vi": "Cự kiếm quét vòng cung cực rộng, nhát 2 gây Thiêu Đốt và kích hiệu ứng Chói Sáng.",
-		"weapon_spec": {
-			"index": 4,
-			"id": "hellfire_greatsword",
-			"input_action": "weapon_5",
-			"key_hint": "5",
-			"name_vi": "Đại Kiếm Lửa Ngục",
-			"name_en": "Hellfire Greatsword",
-			"role": "Cự kiếm (quét rộng, thiêu đốt)",
-			"description_vi": "Cự kiếm quét vòng cung cực rộng; nhát thứ 2 gây Thiêu Đốt và hiệu ứng Chói Sáng.",
-			"type": "melee",
-			"combo_count": 2,
-			"combo_window": 0.35,
-			"damages": [32, 48],
-			"hitbox_size": Vector2(64.0, 38.0),
-			"steps": [
-				{
-					"damage": 32,
-					"windup": 0.24,
-					"active": 0.10,
-					"recovery": 0.22,
-					"hit_stop": 0.10,
-					"shake_amp": 2.0,
-					"shake_duration": 0.14,
-					"push": 2.2,
-					"knockback_px": 22.0,
-					"hitbox_size": Vector2(64.0, 38.0),
-				},
-				{
-					"damage": 48,
-					"windup": 0.34,
-					"active": 0.12,
-					"recovery": 0.30,
-					"hit_stop": 0.14,
-					"shake_amp": 3.0,
-					"shake_duration": 0.22,
-					"push": 2.8,
-					"knockback_px": 28.0,
-					"burn_damage_per_sec": 4,
-					"burn_duration": 3.0,
-					"burn_lit_duration": 2.0,
-					"burn_lit_dmg_mult": 1.25,
-					"hitbox_size": Vector2(68.0, 44.0),
-				},
-			],
-		},
-	},
-}
-
-const MUTATION_ORDER: Array[String] = [
-	"ember_heart",
-	"blood_ignite",
-	"shadow_step",
-]
-
-const MUTATIONS: Dictionary = {
-	"ember_heart": {
-		"id": "ember_heart",
-		"name_vi": "Ngọn Lửa Không Tắt",
-		"name_en": "Unquenchable Ember",
-		"unlock_cost": 35,
-		"description_vi": "Giảm -30% tốc độ tắt đuốc; hạ quái cận chiến hồi +4% Đuốc (+20% với Elite/Boss).",
-		"torch_drain_mult": 0.70,
-		"kill_torch_restore": 4.0,
-		"elite_kill_torch_restore": 20.0,
-	},
-	"blood_ignite": {
-		"id": "blood_ignite",
-		"name_vi": "Huyết Tế Bóng Tối",
-		"name_en": "Bloodlust Pact",
-		"unlock_cost": 40,
-		"description_vi": "Khi Chí Mạng hoặc hạ địch trong 2.0s sau DODGE: hồi +4 HP và +15% tốc độ chạy trong 2.0s.",
-		"heal_on_crit_or_post_dodge_kill": 4,
-		"heal_cooldown": 1.5,
-		"post_dodge_kill_window": 2.0,
-		"move_speed_mult": 1.15,
-		"move_speed_duration": 2.0,
-	},
-	"shadow_step": {
-		"id": "shadow_step",
-		"name_vi": "Phản Đòn Tro Tàn",
-		"name_en": "Ashen Retaliation",
-		"unlock_cost": 45,
-		"description_vi": "Né chuẩn trong i-frames kích nổ vòng tro lửa (18 dmg, choáng 0.40s) và đòn kế gây +35% dmg.",
-		"nova_radius": 44.0,
-		"nova_damage": 18,
-		"nova_stun": 0.40,
-		"retaliation_dmg_mult": 1.35,
-		"retaliation_window": 1.5,
-		"cooldown": 3.0,
-	},
-}
+## Deprecated in GĐ5 (1-sword Blasphemous redesign); kept as empty stubs for caller safety.
+const BLUEPRINT_ORDER: Array[String] = []
+const BLUEPRINTS: Dictionary = {}
+const MUTATION_ORDER: Array[String] = []
+const MUTATIONS: Dictionary = {}
 
 
 static func get_weapon_count() -> int:
@@ -1438,3 +1820,94 @@ static func get_cells_drop_for_enemy(enemy_id: String, biome_id: int = 1) -> Dic
 
 static func get_copy(key: String, fallback: String = "") -> String:
 	return str(COPY.get(key, fallback))
+
+
+## GĐ5 Lookup Helpers: Sword Skills, Prayers, Rosary Beads, Sword Hearts, Bile Flask
+static func get_skill_branch(branch_id: String) -> Dictionary:
+	if not SWORD_SKILLS.has(branch_id):
+		return {}
+	return (SWORD_SKILLS[branch_id] as Dictionary).duplicate(true)
+
+
+static func get_skill_tier(branch_id: String, tier: int) -> Dictionary:
+	if not SWORD_SKILLS.has(branch_id):
+		return {}
+	var branch: Dictionary = SWORD_SKILLS[branch_id]
+	var tiers: Dictionary = branch.get("tiers", {})
+	if not tiers.has(tier):
+		return {}
+	return (tiers[tier] as Dictionary).duplicate(true)
+
+
+static func get_skill_by_id(skill_id: String) -> Dictionary:
+	for branch_id in SWORD_SKILL_BRANCH_ORDER:
+		for tier in [1, 2]:
+			var spec := get_skill_tier(branch_id, tier)
+			if str(spec.get("id", "")) == skill_id:
+				return spec
+	return {}
+
+
+static func get_all_skills() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for branch_id in SWORD_SKILL_BRANCH_ORDER:
+		for tier in [1, 2]:
+			var spec := get_skill_tier(branch_id, tier)
+			if not spec.is_empty():
+				out.append(spec)
+	return out
+
+
+static func get_all_skill_branches() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for branch_id in SWORD_SKILL_BRANCH_ORDER:
+		var b := get_skill_branch(branch_id)
+		if not b.is_empty():
+			out.append(b)
+	return out
+
+
+static func get_prayer(prayer_id: String) -> Dictionary:
+	if not PRAYERS.has(prayer_id):
+		return {}
+	return (PRAYERS[prayer_id] as Dictionary).duplicate(true)
+
+
+static func get_all_prayers() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for prayer_id in PRAYER_ORDER:
+		if PRAYERS.has(prayer_id):
+			out.append((PRAYERS[prayer_id] as Dictionary).duplicate(true))
+	return out
+
+
+static func get_rosary_bead(bead_id: String) -> Dictionary:
+	if not ROSARY_BEADS.has(bead_id):
+		return {}
+	return (ROSARY_BEADS[bead_id] as Dictionary).duplicate(true)
+
+
+static func get_all_rosary_beads() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for bead_id in ROSARY_BEAD_ORDER:
+		if ROSARY_BEADS.has(bead_id):
+			out.append((ROSARY_BEADS[bead_id] as Dictionary).duplicate(true))
+	return out
+
+
+static func get_sword_heart(heart_id: String) -> Dictionary:
+	if not SWORD_HEARTS.has(heart_id):
+		return {}
+	return (SWORD_HEARTS[heart_id] as Dictionary).duplicate(true)
+
+
+static func get_all_sword_hearts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for heart_id in SWORD_HEART_ORDER:
+		if SWORD_HEARTS.has(heart_id):
+			out.append((SWORD_HEARTS[heart_id] as Dictionary).duplicate(true))
+	return out
+
+
+static func get_bile_flask_spec() -> Dictionary:
+	return BILE_FLASK.duplicate(true)

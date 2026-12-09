@@ -1,7 +1,8 @@
 extends Node
 
-## Central GD1 + GD2 run state, torch lifecycle, weapon selection, biome flow,
-## run-scoped economy/mutations/shop, and SaveManager meta bridge.
+## Central GĐ5 run state, torch lifecycle, 1-sword Blasphemous combat progression
+## (Sword Skills, Fervour, Prayers, Rosary Beads, Sword Hearts, Bile Flasks),
+## 3-biome flow, Shop, and SaveManager meta bridge.
 ## Registered as Autoload singleton `RunManager`. Pure step(delta) allows deterministic
 ## headless testing without waiting on frame timers.
 
@@ -35,6 +36,14 @@ signal shop_purchases_changed(shop_purchases: Dictionary)
 signal pause_changed(paused: bool)
 signal rune_key_changed(has_key: bool)
 
+## GĐ5 Signals
+signal fervour_changed(current: float, max_val: float)
+signal skills_changed()
+signal prayer_changed(prayer_id: String)
+signal beads_changed(beads: Array[String])
+signal heart_changed(heart_id: String)
+signal flasks_changed(current: int, max_val: int)
+
 var run_state: int = RunState.TITLE
 var current_biome: int = 1
 var biomes_cleared: int = 0
@@ -56,7 +65,7 @@ var debug_torch_frozen: bool = false
 var debug_god_mode: bool = false
 
 var run_cells: int = 0
-var active_mutations: Array[String] = []
+var active_mutations: Array[String] = [] # Deprecated stub kept empty in GĐ5
 var run_seed: int = 0
 var layout_signature: String = ""
 var shop_purchases: Dictionary = {}
@@ -64,6 +73,18 @@ var shop_purchases_biome: Dictionary = {}
 var shop_torch_drain_mult: float = 1.0
 var shop_damage_bonus_pct: float = 0.0
 
+## GĐ5 Run State
+var fervour: float = 0.0
+var max_fervour: float = _GameData.MAX_FERVOUR
+var skill_tiers: Dictionary = {}
+var owned_prayers: Array[String] = []
+var equipped_prayer: String = ""
+var equipped_beads: Array[String] = []
+var equipped_heart: String = ""
+var max_flasks: int = _GameData.BASE_MAX_FLASKS
+var flasks: int = _GameData.BASE_MAX_FLASKS
+
+var _bead_max_hp_healed: bool = false
 var _lit_braziers: Dictionary = {}
 var _low_torch_warned: bool = false
 var _out_torch_warned: bool = false
@@ -77,28 +98,6 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	step(delta)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if run_state != RunState.PLAYING or is_paused:
-		return
-
-	var weapon_actions := ["weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5"]
-	for i in range(weapon_actions.size()):
-		var action_name: String = weapon_actions[i]
-		if InputMap.has_action(action_name) and event.is_action_pressed(action_name):
-			if select_weapon(i):
-				get_viewport().set_input_as_handled()
-			return
-
-	if InputMap.has_action("weapon_next") and event.is_action_pressed("weapon_next"):
-		cycle_weapon_next()
-		get_viewport().set_input_as_handled()
-		return
-
-	if InputMap.has_action("weapon_prev") and event.is_action_pressed("weapon_prev"):
-		cycle_weapon_prev()
-		get_viewport().set_input_as_handled()
 
 
 func set_save_manager(sm: Node) -> void:
@@ -120,23 +119,15 @@ func get_meta_cells() -> int:
 	return 0
 
 
-func is_blueprint_unlocked(blueprint_id: String) -> bool:
-	var sm := _get_save_manager()
-	if sm != null and sm.has_method("has_blueprint"):
-		return bool(sm.call("has_blueprint", blueprint_id))
+func is_blueprint_unlocked(_blueprint_id: String) -> bool:
 	return false
 
 
-func is_mutation_unlocked(mutation_id: String) -> bool:
-	var sm := _get_save_manager()
-	if sm != null and sm.has_method("has_mutation"):
-		return bool(sm.call("has_mutation", mutation_id))
+func is_mutation_unlocked(_mutation_id: String) -> bool:
 	return false
 
 
 func get_available_weapon_count() -> int:
-	if is_blueprint_unlocked("hellfire_greatsword"):
-		return _GameData.WEAPON_COUNT + 1
 	return _GameData.WEAPON_COUNT
 
 
@@ -209,10 +200,8 @@ func step(delta: float) -> void:
 	if is_near_lit_brazier:
 		torch_fuel = minf(max_torch_fuel, torch_fuel + _GameData.BRAZIER_AURA_REFILL_PER_SEC * safe_dt)
 	elif not debug_torch_frozen and not _is_god_mode_active():
-		var mut_mods := get_mutation_modifiers()
-		var drain_mult := shop_torch_drain_mult * float(mut_mods.get("torch_drain_mult", 1.0))
 		var base_drain := torch_drain_override if torch_drain_override >= 0.0 else _GameData.get_torch_drain_per_sec(current_biome)
-		var effective_drain := base_drain * drain_mult
+		var effective_drain := base_drain * shop_torch_drain_mult
 		torch_fuel = maxf(0.0, torch_fuel - effective_drain * safe_dt)
 
 	if torch_fuel >= _GameData.TORCH_LOW_WARNING:
@@ -243,8 +232,8 @@ func _is_god_mode_active() -> bool:
 
 
 ## Applies damage to the player; transitions to GAME_OVER if HP reaches 0.
-## On death, unsubmitted run_cells, active_mutations, and shop_purchases are cleared
-## while persistent meta in SaveManager stays intact.
+## On death, run-scoped state (cells, skills, prayers, beads, heart, flasks, fervour)
+## is cleared while persistent meta in SaveManager stays intact.
 func apply_damage(amount: int) -> int:
 	if run_state != RunState.PLAYING or amount <= 0:
 		return player_hp
@@ -273,6 +262,17 @@ func _on_player_death() -> void:
 	shop_damage_bonus_pct = 0.0
 	has_rune_key = false
 
+	fervour = 0.0
+	skill_tiers.clear()
+	owned_prayers.clear()
+	equipped_prayer = ""
+	equipped_beads.clear()
+	_bead_max_hp_healed = false
+	equipped_heart = ""
+	max_flasks = _GameData.BASE_MAX_FLASKS
+	flasks = _GameData.BASE_MAX_FLASKS
+	max_hp = _GameData.PLAYER_MAX_HP
+
 	var sm := _get_save_manager()
 	if sm != null and sm.has_method("record_run_end"):
 		sm.call("record_run_end", {
@@ -289,6 +289,12 @@ func _on_player_death() -> void:
 	mutations_changed.emit(active_mutations.duplicate(), get_mutation_modifiers())
 	shop_purchases_changed.emit(shop_purchases.duplicate())
 	rune_key_changed.emit(has_rune_key)
+	fervour_changed.emit(fervour, max_fervour)
+	skills_changed.emit()
+	prayer_changed.emit(equipped_prayer)
+	beads_changed.emit(equipped_beads.duplicate())
+	heart_changed.emit(equipped_heart)
+	flasks_changed.emit(flasks, max_flasks)
 
 
 ## Heals the player while alive during PLAYING.
@@ -304,9 +310,9 @@ func heal_player(amount: int) -> int:
 	return player_hp
 
 
-## Refills torch to 100% (e.g. interacting [E] with a brazier).
-## Optionally heals +20 HP on first interaction per brazier_id.
-func refill_torch(brazier_id: String = "", heal_on_first_light: bool = true) -> void:
+## Refills torch to 100% (e.g. interacting [E] with a brazier) and automatically
+## refills Bile Flasks (GĐ5 §25.7 — replaces old +20 HP first-light heal).
+func refill_torch(brazier_id: String = "", _heal_on_first_light: bool = false, refill_flasks_too: bool = true) -> void:
 	if run_state != RunState.PLAYING:
 		return
 
@@ -324,8 +330,9 @@ func refill_torch(brazier_id: String = "", heal_on_first_light: bool = true) -> 
 
 	if not brazier_id.is_empty() and not _lit_braziers.has(brazier_id):
 		_lit_braziers[brazier_id] = true
-		if heal_on_first_light:
-			heal_player(_GameData.BRAZIER_FIRST_LIGHT_HEAL)
+
+	if refill_flasks_too:
+		refill_flasks()
 
 
 func is_brazier_lit(brazier_id: String) -> bool:
@@ -335,6 +342,367 @@ func is_brazier_lit(brazier_id: String) -> bool:
 func set_near_lit_brazier(near: bool) -> void:
 	is_near_lit_brazier = near
 
+
+# ==============================================================================
+# GĐ5: FERVOUR
+# ==============================================================================
+
+func get_fervour_gain_multiplier() -> float:
+	var bonus := 0.0
+	if has_bead("bead_fervour_gain"):
+		bonus += 0.25
+	if equipped_heart == "heart_blood":
+		bonus += 0.50
+	return 1.0 + bonus
+
+
+func add_fervour(base_amount: float) -> float:
+	if run_state != RunState.PLAYING or base_amount <= 0.0:
+		return fervour
+	var gain := floorf(base_amount * get_fervour_gain_multiplier())
+	if gain <= 0.0:
+		return fervour
+	var prev := fervour
+	fervour = minf(max_fervour, fervour + gain)
+	if not is_equal_approx(fervour, prev):
+		fervour_changed.emit(fervour, max_fervour)
+	return fervour
+
+
+func can_spend_fervour(amount: float) -> bool:
+	if amount <= 0.0:
+		return true
+	return fervour >= amount
+
+
+func spend_fervour(amount: float) -> bool:
+	if amount <= 0.0:
+		return true
+	if run_state != RunState.PLAYING or fervour < amount:
+		return false
+	fervour = maxf(0.0, fervour - amount)
+	fervour_changed.emit(fervour, max_fervour)
+	return true
+
+
+# ==============================================================================
+# GĐ5: SWORD SKILLS (4 branches × 2 tiers)
+# ==============================================================================
+
+func get_skill_tier(branch_id: String) -> int:
+	return int(skill_tiers.get(branch_id, 0))
+
+
+func has_skill(branch_id: String, min_tier: int = 1) -> bool:
+	return get_skill_tier(branch_id) >= min_tier
+
+
+func buy_skill(branch_id: String, tier: int) -> Dictionary:
+	if run_state != RunState.PLAYING:
+		return {"ok": false, "reason": "not_playing"}
+	if tier != 1 and tier != 2:
+		return {"ok": false, "reason": "invalid_tier"}
+	var spec := _GameData.get_skill_tier(branch_id, tier)
+	if spec.is_empty():
+		return {"ok": false, "reason": "unknown_skill"}
+
+	var cur_tier := get_skill_tier(branch_id)
+	if cur_tier >= tier:
+		return {"ok": false, "reason": "already_owned"}
+	if tier == 2 and cur_tier < 1:
+		return {"ok": false, "reason": "requires_tier_1"}
+
+	var cost := int(spec.get("cost", _GameData.SKILL_T1_COST if tier == 1 else _GameData.SKILL_T2_COST))
+	if run_cells < cost:
+		return {"ok": false, "reason": "insufficient_cells"}
+
+	run_cells -= cost
+	skill_tiers[branch_id] = tier
+
+	var sm := _get_save_manager()
+	if sm != null and sm.has_method("unlock_skill_pool"):
+		sm.call("unlock_skill_pool", branch_id)
+
+	cells_changed.emit(run_cells, get_meta_cells())
+	skills_changed.emit()
+	return {"ok": true, "branch_id": branch_id, "tier": tier, "skill": spec}
+
+
+# ==============================================================================
+# GĐ5: PRAYERS (3 Prayers, equip 1)
+# ==============================================================================
+
+func buy_prayer(prayer_id: String) -> Dictionary:
+	if run_state != RunState.PLAYING:
+		return {"ok": false, "reason": "not_playing"}
+	var spec := _GameData.get_prayer(prayer_id)
+	if spec.is_empty():
+		return {"ok": false, "reason": "unknown_prayer"}
+	if prayer_id in owned_prayers:
+		return {"ok": false, "reason": "already_owned"}
+
+	var cost := int(spec.get("cost", 0))
+	if run_cells < cost:
+		return {"ok": false, "reason": "insufficient_cells"}
+
+	run_cells -= cost
+	owned_prayers.append(prayer_id)
+	equipped_prayer = prayer_id
+
+	var sm := _get_save_manager()
+	if sm != null and sm.has_method("unlock_prayer"):
+		sm.call("unlock_prayer", prayer_id)
+
+	cells_changed.emit(run_cells, get_meta_cells())
+	prayer_changed.emit(equipped_prayer)
+	return {"ok": true, "prayer_id": prayer_id, "prayer": spec}
+
+
+func equip_prayer(prayer_id: String) -> bool:
+	if run_state != RunState.PLAYING:
+		return false
+	if prayer_id.is_empty():
+		if not equipped_prayer.is_empty():
+			equipped_prayer = ""
+			prayer_changed.emit("")
+		return true
+	if _GameData.get_prayer(prayer_id).is_empty():
+		return false
+	if not (prayer_id in owned_prayers):
+		return false
+	if equipped_prayer != prayer_id:
+		equipped_prayer = prayer_id
+		prayer_changed.emit(equipped_prayer)
+	return true
+
+
+func get_equipped_prayer_spec() -> Dictionary:
+	if equipped_prayer.is_empty():
+		return {}
+	return _GameData.get_prayer(equipped_prayer)
+
+
+func try_cast_prayer() -> Dictionary:
+	if run_state != RunState.PLAYING:
+		return {"ok": false, "reason": "not_playing"}
+	if equipped_prayer.is_empty():
+		return {"ok": false, "reason": "no_prayer_equipped"}
+	var spec := _GameData.get_prayer(equipped_prayer)
+	if spec.is_empty():
+		return {"ok": false, "reason": "unknown_prayer"}
+	var cost := float(spec.get("fervour_cost", 0.0))
+	if not can_spend_fervour(cost):
+		return {"ok": false, "reason": "insufficient_fervour", "required": cost, "current": fervour}
+	spend_fervour(cost)
+	return {"ok": true, "prayer_id": equipped_prayer, "prayer": spec}
+
+
+# ==============================================================================
+# GĐ5: ROSARY BEADS (8 Beads, max 4 equipped)
+# ==============================================================================
+
+func has_bead(bead_id: String) -> bool:
+	return bead_id in equipped_beads
+
+
+func equip_bead(bead_id: String) -> bool:
+	if run_state != RunState.PLAYING:
+		return false
+	if _GameData.get_rosary_bead(bead_id).is_empty():
+		return false
+	if bead_id in equipped_beads:
+		return false
+	if equipped_beads.size() >= _GameData.MAX_ROSARY_BEADS:
+		return false
+
+	equipped_beads.append(bead_id)
+	if bead_id == "bead_max_hp":
+		var should_heal := not _bead_max_hp_healed
+		_bead_max_hp_healed = true
+		_recalculate_max_hp(should_heal)
+
+	beads_changed.emit(equipped_beads.duplicate())
+	return true
+
+
+func unequip_bead(bead_id: String) -> bool:
+	if not (bead_id in equipped_beads):
+		return false
+	equipped_beads.erase(bead_id)
+	if bead_id == "bead_max_hp":
+		_recalculate_max_hp(false)
+	beads_changed.emit(equipped_beads.duplicate())
+	return true
+
+
+func get_available_bead_choices(count: int = 3) -> Array:
+	var pool: Array[String] = []
+	for bead_id in _GameData.ROSARY_BEAD_ORDER:
+		if not (bead_id in equipped_beads):
+			pool.append(bead_id)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(run_seed) + equipped_beads.size() * 31 + current_biome * 97
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+
+	var limit := mini(maxi(0, count), pool.size())
+	var out: Array = []
+	for i in range(limit):
+		out.append(_GameData.get_rosary_bead(pool[i]))
+	return out
+
+
+# ==============================================================================
+# GĐ5: SWORD HEARTS (3 Hearts, max 1 equipped)
+# ==============================================================================
+
+func equip_heart(heart_id: String) -> bool:
+	if run_state != RunState.PLAYING:
+		return false
+	if heart_id.is_empty():
+		if not equipped_heart.is_empty():
+			equipped_heart = ""
+			_recalculate_max_hp(false)
+			heart_changed.emit("")
+		return true
+	if _GameData.get_sword_heart(heart_id).is_empty():
+		return false
+
+	equipped_heart = heart_id
+	_recalculate_max_hp(false)
+	heart_changed.emit(equipped_heart)
+	return true
+
+
+func _recalculate_max_hp(heal_delta: bool = false) -> void:
+	var base := _GameData.PLAYER_MAX_HP
+	if has_bead("bead_max_hp"):
+		base += int(_GameData.ROSARY_BEADS["bead_max_hp"].get("max_hp_bonus", 20))
+	var new_max := base
+	if equipped_heart == "heart_hellfire":
+		var mult := float(_GameData.SWORD_HEARTS["heart_hellfire"].get("max_hp_mult", 0.80))
+		new_max = roundi(float(base) * mult)
+
+	var prev_max := max_hp
+	max_hp = maxi(1, new_max)
+	if heal_delta and max_hp > prev_max:
+		player_hp = mini(max_hp, player_hp + (max_hp - prev_max))
+	else:
+		player_hp = mini(player_hp, max_hp)
+
+	if max_hp != prev_max:
+		hp_changed.emit(player_hp, max_hp)
+
+
+# ==============================================================================
+# GĐ5: BILE FLASKS (Bình Huyết Lộ)
+# ==============================================================================
+
+func use_flask() -> bool:
+	if run_state != RunState.PLAYING:
+		return false
+	if flasks <= 0 or player_hp <= 0 or player_hp >= max_hp:
+		return false
+	flasks -= 1
+	heal_player(_GameData.FLASK_HEAL_HP)
+	flasks_changed.emit(flasks, max_flasks)
+	return true
+
+
+func refill_flasks() -> void:
+	if flasks != max_flasks:
+		flasks = max_flasks
+		flasks_changed.emit(flasks, max_flasks)
+
+
+func grant_bonus_max_flask() -> bool:
+	if run_state != RunState.PLAYING:
+		return false
+	if max_flasks >= _GameData.HARD_MAX_FLASKS:
+		return false
+	max_flasks += 1
+	flasks = mini(max_flasks, flasks + 1)
+	flasks_changed.emit(flasks, max_flasks)
+	return true
+
+
+# ==============================================================================
+# GĐ5: STAT MODIFIERS & EXECUTION HOOK
+# ==============================================================================
+
+func get_damage_multiplier() -> float:
+	var bonus := shop_damage_bonus_pct
+	if has_bead("bead_damage_up"):
+		bonus += 0.10
+	if equipped_heart == "heart_hellfire":
+		bonus += 0.25
+	elif equipped_heart == "heart_blood":
+		bonus -= 0.10
+	return maxf(0.1, 1.0 + bonus)
+
+
+func get_player_damage_multiplier() -> float:
+	var torch_mult := float(get_torch_light_modifiers().get("player_damage_mult", 1.0))
+	return torch_mult * get_damage_multiplier()
+
+
+func get_damage_taken_multiplier(damage_type: String = "physical") -> float:
+	var mult := 1.0
+	if equipped_heart == "heart_stone":
+		mult *= 0.80
+	if damage_type == "fire" and has_bead("bead_fire_resist"):
+		mult *= 0.75
+	elif damage_type == "dark" and has_bead("bead_dark_resist"):
+		mult *= 0.75
+	return mult
+
+
+func get_move_speed_multiplier() -> float:
+	var bonus := 0.0
+	if has_bead("bead_move_speed"):
+		bonus += 0.10
+	if equipped_heart == "heart_stone":
+		bonus -= 0.10
+	return maxf(0.25, 1.0 + bonus)
+
+
+func get_cells_multiplier() -> float:
+	return 1.20 if has_bead("bead_cells_bonus") else 1.0
+
+
+func on_enemy_executed(base_cells: int = 0) -> Dictionary:
+	if run_state != RunState.PLAYING:
+		return {"ok": false, "fervour_gained": 0.0, "bonus_cells": 0, "healed": 0}
+
+	var prev_fervour := fervour
+	add_fervour(_GameData.FERVOUR_ON_EXECUTION)
+	var fervour_gained := fervour - prev_fervour
+
+	var raw_bonus := maxi(2, ceili(float(base_cells) * 0.30)) if base_cells > 0 else 2
+	var bonus_cells := ceili(float(raw_bonus) * get_cells_multiplier())
+	add_run_cells(bonus_cells)
+
+	var healed := 0
+	if has_bead("bead_exec_heal"):
+		var before_hp := player_hp
+		heal_player(int(_GameData.ROSARY_BEADS["bead_exec_heal"].get("exec_heal_hp", 5)))
+		healed = player_hp - before_hp
+
+	return {
+		"ok": true,
+		"fervour_gained": fervour_gained,
+		"bonus_cells": bonus_cells,
+		"healed": healed,
+	}
+
+
+# ==============================================================================
+# ECONOMY & SHOP (GĐ5: Skills, Prayers, Hearts, Flasks, Sacred Oil — NO WEAPONS)
+# ==============================================================================
 
 func add_run_cells(amount: int) -> int:
 	if run_state != RunState.PLAYING or amount <= 0:
@@ -375,7 +743,7 @@ func grant_rune_key() -> void:
 	rune_key_changed.emit(true)
 
 
-## Buys an item from the in-run Shop using run_cells.
+## Buys an item from the in-run GĐ5 Shop using run_cells.
 func buy_shop_item(item_id: String) -> Dictionary:
 	if run_state != RunState.PLAYING:
 		return {"ok": false, "reason": "not_playing"}
@@ -384,7 +752,7 @@ func buy_shop_item(item_id: String) -> Dictionary:
 	if item.is_empty():
 		return {"ok": false, "reason": "unknown_item"}
 
-	var allowed_biomes: Array = item.get("biomes", [1, 2])
+	var allowed_biomes: Array = item.get("biomes", [1, 2, 3])
 	if not (current_biome in allowed_biomes):
 		return {"ok": false, "reason": "wrong_biome"}
 
@@ -398,6 +766,60 @@ func buy_shop_item(item_id: String) -> Dictionary:
 	if limit_run > 0 and bought_run >= limit_run:
 		return {"ok": false, "reason": "run_limit_reached"}
 
+	var category := str(item.get("category", ""))
+	if category == "skill":
+		var branch := str(item.get("skill_branch", ""))
+		var tier := int(item.get("skill_tier", 1))
+		var skill_res := buy_skill(branch, tier)
+		if not bool(skill_res.get("ok", false)):
+			return skill_res
+		shop_purchases[item_id] = bought_run + 1
+		shop_purchases_biome[item_id] = bought_shop + 1
+		shop_purchases_changed.emit(shop_purchases.duplicate())
+		return {"ok": true, "item": item, "skill": skill_res.get("skill", {})}
+
+	if category == "prayer":
+		var prayer_id := str(item.get("prayer_id", item_id))
+		var prayer_res := buy_prayer(prayer_id)
+		if not bool(prayer_res.get("ok", false)):
+			return prayer_res
+		shop_purchases[item_id] = bought_run + 1
+		shop_purchases_biome[item_id] = bought_shop + 1
+		shop_purchases_changed.emit(shop_purchases.duplicate())
+		return {"ok": true, "item": item, "prayer": prayer_res.get("prayer", {})}
+
+	if category == "heart":
+		var heart_id := str(item.get("heart_id", item_id))
+		var heart_cost := int(item.get("cost", 0))
+		if run_cells < heart_cost:
+			return {"ok": false, "reason": "insufficient_cells"}
+		if _GameData.get_sword_heart(heart_id).is_empty():
+			return {"ok": false, "reason": "unknown_heart"}
+		run_cells -= heart_cost
+		shop_purchases[item_id] = bought_run + 1
+		shop_purchases_biome[item_id] = bought_shop + 1
+		equip_heart(heart_id)
+		cells_changed.emit(run_cells, get_meta_cells())
+		shop_purchases_changed.emit(shop_purchases.duplicate())
+		return {"ok": true, "item": item, "heart_id": heart_id}
+
+	if category == "flask":
+		var flask_cost := int(item.get("cost", 0))
+		if item.has("bonus_max_flask") and max_flasks >= _GameData.HARD_MAX_FLASKS:
+			return {"ok": false, "reason": "max_flasks_reached"}
+		if run_cells < flask_cost:
+			return {"ok": false, "reason": "insufficient_cells"}
+		run_cells -= flask_cost
+		shop_purchases[item_id] = bought_run + 1
+		shop_purchases_biome[item_id] = bought_shop + 1
+		if item.has("bonus_max_flask"):
+			grant_bonus_max_flask()
+		if bool(item.get("refill_flasks", false)):
+			refill_flasks()
+		cells_changed.emit(run_cells, get_meta_cells())
+		shop_purchases_changed.emit(shop_purchases.duplicate())
+		return {"ok": true, "item": item}
+
 	var cost := int(item.get("cost", 0))
 	if run_cells < cost:
 		return {"ok": false, "reason": "insufficient_cells"}
@@ -406,63 +828,24 @@ func buy_shop_item(item_id: String) -> Dictionary:
 	shop_purchases[item_id] = bought_run + 1
 	shop_purchases_biome[item_id] = bought_shop + 1
 
-	if item.has("max_hp_bonus"):
-		max_hp += int(item.get("max_hp_bonus", 0))
-		hp_changed.emit(player_hp, max_hp)
-
-	if bool(item.get("full_heal", false)):
-		heal_player(max_hp)
-	elif item.has("heal_hp"):
-		heal_player(int(item.get("heal_hp", 0)))
-
 	if bool(item.get("refill_torch", false)):
-		refill_torch("", false)
+		refill_torch("", false, false)
 
 	if item.has("torch_drain_mult"):
 		shop_torch_drain_mult *= float(item.get("torch_drain_mult", 1.0))
-
-	if item.has("damage_bonus_pct"):
-		shop_damage_bonus_pct += float(item.get("damage_bonus_pct", 0.0))
 
 	cells_changed.emit(run_cells, get_meta_cells())
 	shop_purchases_changed.emit(shop_purchases.duplicate())
 	return {"ok": true, "item": item}
 
 
-func equip_mutation(mutation_id: String, require_unlocked: bool = true) -> bool:
-	if run_state != RunState.PLAYING:
-		return false
-	var spec := _GameData.get_mutation(mutation_id)
-	if spec.is_empty():
-		return false
-	if mutation_id in active_mutations:
-		return false
-	if active_mutations.size() >= _GameData.MAX_ACTIVE_MUTATIONS:
-		return false
-	if require_unlocked and _get_save_manager() != null and not is_mutation_unlocked(mutation_id):
-		return false
-
-	active_mutations.append(mutation_id)
-	mutations_changed.emit(active_mutations.duplicate(), get_mutation_modifiers())
-	return true
+## Deprecated GĐ2–GĐ4 Mutation stubs (safe no-ops so unmigrated callers don't crash)
+func equip_mutation(_mutation_id: String, _require_unlocked: bool = true) -> bool:
+	return false
 
 
-func replace_mutation(slot_index: int, mutation_id: String, require_unlocked: bool = true) -> bool:
-	if run_state != RunState.PLAYING:
-		return false
-	if slot_index < 0 or slot_index >= active_mutations.size():
-		return false
-	var spec := _GameData.get_mutation(mutation_id)
-	if spec.is_empty():
-		return false
-	if mutation_id in active_mutations:
-		return false
-	if require_unlocked and _get_save_manager() != null and not is_mutation_unlocked(mutation_id):
-		return false
-
-	active_mutations[slot_index] = mutation_id
-	mutations_changed.emit(active_mutations.duplicate(), get_mutation_modifiers())
-	return true
+func replace_mutation(_slot_index: int, _mutation_id: String, _require_unlocked: bool = true) -> bool:
+	return false
 
 
 func clear_mutations() -> void:
@@ -471,7 +854,7 @@ func clear_mutations() -> void:
 
 
 func get_mutation_modifiers() -> Dictionary:
-	var mods := {
+	return {
 		"torch_drain_mult": 1.0,
 		"kill_torch_restore": 0.0,
 		"elite_kill_torch_restore": 0.0,
@@ -480,30 +863,6 @@ func get_mutation_modifiers() -> Dictionary:
 		"perfect_dodge_nova_damage": 0,
 		"retaliation_dmg_mult": 1.0,
 	}
-	for mut_id in active_mutations:
-		var spec := _GameData.get_mutation(mut_id)
-		if spec.is_empty():
-			continue
-		if spec.has("torch_drain_mult"):
-			mods["torch_drain_mult"] = float(mods["torch_drain_mult"]) * float(spec.get("torch_drain_mult", 1.0))
-		if spec.has("kill_torch_restore"):
-			mods["kill_torch_restore"] = float(mods["kill_torch_restore"]) + float(spec.get("kill_torch_restore", 0.0))
-		if spec.has("elite_kill_torch_restore"):
-			mods["elite_kill_torch_restore"] = float(mods["elite_kill_torch_restore"]) + float(spec.get("elite_kill_torch_restore", 0.0))
-		if spec.has("heal_on_crit_or_post_dodge_kill"):
-			mods["heal_on_crit_or_post_dodge_kill"] = int(mods["heal_on_crit_or_post_dodge_kill"]) + int(spec.get("heal_on_crit_or_post_dodge_kill", 0))
-		if spec.has("move_speed_mult"):
-			mods["move_speed_mult"] = maxf(float(mods["move_speed_mult"]), float(spec.get("move_speed_mult", 1.0)))
-		if spec.has("nova_damage"):
-			mods["perfect_dodge_nova_damage"] = int(mods["perfect_dodge_nova_damage"]) + int(spec.get("nova_damage", 0))
-		if spec.has("retaliation_dmg_mult"):
-			mods["retaliation_dmg_mult"] = maxf(float(mods["retaliation_dmg_mult"]), float(spec.get("retaliation_dmg_mult", 1.0)))
-	return mods
-
-
-func get_player_damage_multiplier() -> float:
-	var torch_mult := float(get_torch_light_modifiers().get("player_damage_mult", 1.0))
-	return torch_mult * (1.0 + shop_damage_bonus_pct)
 
 
 ## Records an enemy kill; defeating an Elite or Boss unlocks the current biome's exit gate.
@@ -513,18 +872,8 @@ func register_enemy_killed(enemy_id: String = "", is_elite: bool = false) -> voi
 
 	enemies_killed += 1
 
-	var mut_mods := get_mutation_modifiers()
 	var is_boss := enemy_id == "malakor" or enemy_id == "azrael"
 	var elite_flag := is_elite or is_boss or enemy_id == "faceless_warden" or enemy_id == "ashen_inquisitor" or enemy_id == "obsidian_gatekeeper"
-
-	var restore_pct := float(mut_mods.get("elite_kill_torch_restore", 0.0)) if elite_flag else float(mut_mods.get("kill_torch_restore", 0.0))
-	if restore_pct > 0.0 and torch_fuel < max_torch_fuel:
-		var old_tier := get_torch_tier()
-		torch_fuel = minf(max_torch_fuel, torch_fuel + restore_pct)
-		torch_changed.emit(torch_fuel, max_torch_fuel, get_torch_tier())
-		if get_torch_tier() != old_tier and torch_fuel >= _GameData.TORCH_LOW_WARNING:
-			_low_torch_warned = false
-			_out_torch_warned = false
 
 	if is_boss:
 		if not boss_defeated:
@@ -542,9 +891,7 @@ func register_enemy_killed(enemy_id: String = "", is_elite: bool = false) -> voi
 				"elite_defeated"
 			)
 		else:
-			var sm := _get_save_manager()
-			if sm != null and sm.has_method("mark_blueprint_found"):
-				sm.call("mark_blueprint_found", "hellfire_greatsword")
+			grant_bonus_max_flask()
 			banner_requested.emit(
 				_GameData.get_copy("boss_malakor_defeated_title"),
 				_GameData.get_copy("boss_malakor_defeated_body"),
@@ -587,7 +934,7 @@ func _get_exit_locked_copy() -> String:
 
 
 ## Advances to the next Biome (1 -> 2 -> 3) while preserving run HP (+40% max HP heal),
-## torch (refilled 100%), active_mutations, run_cells, weapons, and run_seed.
+## torch (refilled 100%), flasks (refilled), skills, prayers, beads, heart, fervour, run_cells, and run_seed.
 func advance_to_next_biome() -> bool:
 	if run_state != RunState.PLAYING:
 		return false
@@ -612,6 +959,7 @@ func advance_to_next_biome() -> bool:
 	torch_fuel = max_torch_fuel
 	_low_torch_warned = false
 	_out_torch_warned = false
+	refill_flasks()
 
 	var sm := _get_save_manager()
 	if sm != null and sm.has_method("record_biome_reached"):
@@ -637,9 +985,6 @@ func advance_to_next_biome() -> bool:
 
 
 ## Attempts to trigger the Exit Gate.
-## gate_mode:
-##   "NEXT_BIOME" -> advances Biome 1 -> Biome 2
-##   "AUTO" / "VICTORY" -> completes the run in RunState.VICTORY
 func reach_exit_gate(gate_mode: String = "AUTO") -> bool:
 	if run_state != RunState.PLAYING:
 		return false
@@ -672,38 +1017,36 @@ func reach_exit_gate(gate_mode: String = "AUTO") -> bool:
 	return true
 
 
-## Selects weapon slot 0..(available_count-1). Returns false if index is out of range or locked.
+## GĐ5 1-Sword Lock: weapon index is always 0 (Kiếm Gác Ngục).
 func select_weapon(index: int) -> bool:
-	var count := get_available_weapon_count()
-	if index < 0 or index >= count:
-		return false
-
-	if index != current_weapon_index:
-		current_weapon_index = index
-		weapon_changed.emit(current_weapon_index, get_current_weapon())
-	return true
+	current_weapon_index = 0
+	return index == 0
 
 
-## Cycles to the next weapon (wraps across available weapons).
+func equip_weapon(index: int) -> bool:
+	return select_weapon(index)
+
+
 func cycle_weapon_next() -> int:
-	var count := get_available_weapon_count()
-	var next_idx := (current_weapon_index + 1) % count
-	select_weapon(next_idx)
-	return current_weapon_index
+	current_weapon_index = 0
+	return 0
 
 
-## Cycles to the previous weapon (wraps across available weapons).
+func next_weapon() -> int:
+	return cycle_weapon_next()
+
+
 func cycle_weapon_prev() -> int:
-	var count := get_available_weapon_count()
-	var prev_idx := (current_weapon_index - 1 + count) % count
-	select_weapon(prev_idx)
-	return current_weapon_index
+	current_weapon_index = 0
+	return 0
+
+
+func prev_weapon() -> int:
+	return cycle_weapon_prev()
 
 
 func get_current_weapon() -> Dictionary:
-	if current_weapon_index == 4 and is_blueprint_unlocked("hellfire_greatsword"):
-		return _GameData.get_blueprint_weapon("hellfire_greatsword")
-	return _GameData.get_weapon(current_weapon_index)
+	return _GameData.get_weapon(0)
 
 
 func get_torch_tier() -> int:
@@ -769,9 +1112,10 @@ func drain_torch_direct(amount: float) -> float:
 	if debug_torch_frozen or _is_god_mode_active():
 		return torch_fuel
 
+	var effective_amount := amount * (0.75 if has_bead("bead_dark_resist") else 1.0)
 	var old_fuel := torch_fuel
 	var old_tier := get_torch_tier()
-	torch_fuel = maxf(0.0, torch_fuel - amount)
+	torch_fuel = maxf(0.0, torch_fuel - effective_amount)
 
 	if torch_fuel <= 0.0 and not _out_torch_warned:
 		_out_torch_warned = true
@@ -861,6 +1205,16 @@ func _reset_stats() -> void:
 	shop_torch_drain_mult = 1.0
 	shop_damage_bonus_pct = 0.0
 	torch_drain_override = -1.0
+	fervour = 0.0
+	max_fervour = _GameData.MAX_FERVOUR
+	skill_tiers.clear()
+	owned_prayers.clear()
+	equipped_prayer = ""
+	equipped_beads.clear()
+	_bead_max_hp_healed = false
+	equipped_heart = ""
+	max_flasks = _GameData.BASE_MAX_FLASKS
+	flasks = _GameData.BASE_MAX_FLASKS
 	_lit_braziers.clear()
 	_low_torch_warned = false
 	_out_torch_warned = false
@@ -886,3 +1240,9 @@ func _emit_full_sync() -> void:
 	shop_purchases_changed.emit(shop_purchases.duplicate())
 	rune_key_changed.emit(has_rune_key)
 	pause_changed.emit(is_paused)
+	fervour_changed.emit(fervour, max_fervour)
+	skills_changed.emit()
+	prayer_changed.emit(equipped_prayer)
+	beads_changed.emit(equipped_beads.duplicate())
+	heart_changed.emit(equipped_heart)
+	flasks_changed.emit(flasks, max_flasks)

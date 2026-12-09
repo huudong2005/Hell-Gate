@@ -1,10 +1,9 @@
 extends CanvasLayer
 
-## GD1 + GD2 In-Game HUD (480x270 pixel-art crisp layout per docs/DESIGN.md §9 & §10).
-## Connects to RunManager & SaveManager signals for HP, Torch (3 tiers), 4-5 Weapon slots
-## (incl. weapon_prev R and slot 5 Đại Kiếm Lửa Ngục), Cells, Biome/Room, Active Mutations,
-## Boss Health Bar (65% & 30% phase marks + quotes), Pause/Settings/Shop/Mutation overlays,
-## BiomeTransition, DeathScreen & VictoryScreen.
+## GD1–GD5 In-Game HUD (480x270 pixel-art crisp layout per docs/DESIGN.md §9 & §10, GAME-DESIGN.md §25).
+## Connects to RunManager & SaveManager signals for HP, Fervour (0..100), Torch (3 tiers),
+## fixed 1-sword Kiếm Gác Ngục slot, Bile Flasks ([F] X/Y), Sword Heart, Prayer ([U]),
+## 4 Rosary Beads slots, Cells, Biome/Room, Boss Health Bar, and all Overlays.
 
 signal pause_opened
 signal pause_closed
@@ -33,10 +32,34 @@ const BOSS_PHASE_QUOTES := {
 }
 
 const HP_BAR_INNER_W := 102.0
+const FERVOUR_BAR_INNER_W := 94.0
 const TORCH_BAR_INNER_W := 94.0
 const ELITE_BAR_INNER_W := 218.0
 const BOSS_BAR_INNER_W := 228.0
 const BANNER_FADE_DURATION := 0.45
+
+const PRAYER_SHORT_NAMES := {
+	"prayer_light_pillar": "Thánh Trụ",
+	"prayer_twin_lightning": "Song Lôi",
+	"prayer_aegis": "Thánh Giáp",
+}
+
+const HEART_SHORT_NAMES := {
+	"heart_hellfire": "Lửa Ngục",
+	"heart_blood": "Huyết Tế",
+	"heart_stone": "Hắc Diện",
+}
+
+const BEAD_GLYPHS := {
+	"bead_damage_up": "S",
+	"bead_max_hp": "M",
+	"bead_fervour_gain": "N",
+	"bead_cells_bonus": "C",
+	"bead_fire_resist": "L",
+	"bead_dark_resist": "Q",
+	"bead_move_speed": "P",
+	"bead_exec_heal": "H",
+}
 
 @onready var root_control: Control = $RootControl
 
@@ -45,6 +68,11 @@ const BANNER_FADE_DURATION := 0.45
 @onready var hp_fill: ColorRect = $RootControl/TopLeftMargin/TopLeftVBox/HpRow/HpFrame/HpFill
 @onready var hp_highlight: ColorRect = $RootControl/TopLeftMargin/TopLeftVBox/HpRow/HpFrame/HpFill/HpHighlight
 @onready var hp_label: Label = $RootControl/TopLeftMargin/TopLeftVBox/HpRow/HpLabel
+
+@onready var fervour_frame: ColorRect = $RootControl/TopLeftMargin/TopLeftVBox/FervourRow/FervourFrame
+@onready var fervour_fill: ColorRect = $RootControl/TopLeftMargin/TopLeftVBox/FervourRow/FervourFrame/FervourFill
+@onready var fervour_highlight: ColorRect = $RootControl/TopLeftMargin/TopLeftVBox/FervourRow/FervourFrame/FervourFill/FervourHighlight
+@onready var fervour_label: Label = $RootControl/TopLeftMargin/TopLeftVBox/FervourRow/FervourLabel
 
 @onready var torch_frame: ColorRect = $RootControl/TopLeftMargin/TopLeftVBox/TorchRow/TorchFrame
 @onready var torch_fill: ColorRect = $RootControl/TopLeftMargin/TopLeftVBox/TorchRow/TorchFrame/TorchFill
@@ -59,10 +87,21 @@ const BANNER_FADE_DURATION := 0.45
 @onready var cell_icon: TextureRect = $RootControl/TopRightMargin/TopRightVBox/CellsRow/CellIcon
 @onready var cells_label: Label = $RootControl/TopRightMargin/TopRightVBox/CellsRow/CellsLabel
 
-# Bottom-left weapon slots
+# Bottom-left single sword + Flasks & Sword Heart
 @onready var weapon_name_label: Label = $RootControl/BottomLeftMargin/WeaponVBox/WeaponNameLabel
 @onready var weapon_slots_row: HBoxContainer = $RootControl/BottomLeftMargin/WeaponVBox/WeaponSlotsRow
+@onready var flask_panel: PanelContainer = $RootControl/GearBadgesRow/FlaskPanel
+@onready var flask_label: Label = $RootControl/GearBadgesRow/FlaskPanel/FlaskLabel
+@onready var heart_panel: PanelContainer = $RootControl/GearBadgesRow/HeartPanel
+@onready var heart_label: Label = $RootControl/GearBadgesRow/HeartPanel/HeartLabel
 @onready var weapon_slot5_holder: Control = $RootControl/WeaponSlot5Holder
+
+# Bottom-right Prayer & 4 Rosary Beads
+@onready var prayer_panel: PanelContainer = $RootControl/BottomRightMargin/BottomRightVBox/PrayerPanel
+@onready var prayer_key_label: Label = $RootControl/BottomRightMargin/BottomRightVBox/PrayerPanel/PrayerRow/PrayerKeyLabel
+@onready var prayer_name_label: Label = $RootControl/BottomRightMargin/BottomRightVBox/PrayerPanel/PrayerRow/PrayerNameLabel
+@onready var beads_title_label: Label = $RootControl/BottomRightMargin/BottomRightVBox/BeadsRow/BeadsTitleLabel
+@onready var beads_slots_row: HBoxContainer = $RootControl/BottomRightMargin/BottomRightVBox/BeadsRow/BeadsSlotsRow
 
 # Top-center banner & Lore popup
 @onready var banner_anchor: Control = $RootControl/BannerAnchor
@@ -113,10 +152,17 @@ const BANNER_FADE_DURATION := 0.45
 @onready var debug_overlay: Control = $RootControl/DebugOverlay
 
 var _slot_panels: Array[Panel] = []
-var _slot_key_labels: Array[Label] = []
 var _slot_active_styles: Array[StyleBoxFlat] = []
-var _slot_inactive_styles: Array[StyleBoxFlat] = []
-var _slots_include_greatsword: bool = false
+var _bead_slot_panels: Array[Panel] = []
+var _bead_slot_labels: Array[Label] = []
+
+var _fervour_current: float = 0.0
+var _fervour_max: float = 100.0
+var _equipped_prayer_id: String = ""
+var _equipped_heart_id: String = ""
+var _flasks_current: int = 2
+var _flasks_max: int = 2
+var _equipped_beads: Array[String] = []
 
 var _torch_percent: float = 100.0
 var _torch_tier: int = 2
@@ -162,6 +208,7 @@ func _ready() -> void:
 	_connect_run_manager()
 	_connect_save_manager()
 	_build_weapon_slots()
+	_build_bead_slots()
 	_sync_from_run_manager()
 	call_deferred("_check_biome2_entry_transition")
 
@@ -268,6 +315,14 @@ func _setup_static_styles() -> void:
 	hp_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
 	hp_label.add_theme_constant_override("outline_size", 1)
 
+	fervour_frame.color = _Theme.COL_STONE_RIM
+	fervour_frame.get_node("FervourBg").color = _Theme.COL_STONE_VOID
+	fervour_fill.color = _Theme.COL_FERVOUR_MID
+	fervour_highlight.color = _Theme.COL_FERVOUR_BRIGHT
+	fervour_label.add_theme_color_override("font_color", _Theme.COL_FERVOUR_BRIGHT)
+	fervour_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	fervour_label.add_theme_constant_override("outline_size", 1)
+
 	torch_frame.color = _Theme.COL_STONE_RIM
 	torch_frame.get_node("TorchBg").color = _Theme.COL_STONE_VOID
 	torch_fill.color = _Theme.COL_TORCH_CORE
@@ -295,6 +350,38 @@ func _setup_static_styles() -> void:
 	weapon_name_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
 	weapon_name_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
 	weapon_name_label.add_theme_constant_override("outline_size", 1)
+
+	flask_panel.add_theme_stylebox_override(
+		"panel",
+		_Theme.make_panel_style(Color(_Theme.COL_STONE_VOID, 0.90), _Theme.COL_BLOOD_MID, 1, 4, 2)
+	)
+	flask_label.add_theme_color_override("font_color", _Theme.COL_BLOOD_BRIGHT)
+	flask_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	flask_label.add_theme_constant_override("outline_size", 1)
+
+	heart_panel.add_theme_stylebox_override(
+		"panel",
+		_Theme.make_panel_style(Color(_Theme.COL_STONE_VOID, 0.90), _Theme.COL_STONE_RIM, 1, 4, 2)
+	)
+	heart_label.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
+	heart_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	heart_label.add_theme_constant_override("outline_size", 1)
+
+	prayer_panel.add_theme_stylebox_override(
+		"panel",
+		_Theme.make_panel_style(Color(_Theme.COL_STONE_VOID, 0.90), _Theme.COL_STONE_RIM, 1, 5, 2)
+	)
+	prayer_key_label.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
+	prayer_key_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	prayer_key_label.add_theme_constant_override("outline_size", 1)
+	prayer_name_label.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
+	prayer_name_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	prayer_name_label.add_theme_constant_override("outline_size", 1)
+
+	beads_title_label.text = _GameData.get_copy("hud_beads_short", "KINH")
+	beads_title_label.add_theme_color_override("font_color", _Theme.COL_STEEL_EDGE)
+	beads_title_label.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+	beads_title_label.add_theme_constant_override("outline_size", 1)
 
 	banner_panel.visible = false
 	banner_panel.modulate = Color.WHITE
@@ -400,27 +487,11 @@ func _connect_overlay_signals() -> void:
 	if shop_overlay != null:
 		if shop_overlay.has_signal("closed"):
 			shop_overlay.connect("closed", func() -> void: shop_closed.emit())
-		if shop_overlay.has_signal("blueprint_unlocked"):
-			shop_overlay.connect("blueprint_unlocked", func(_bp_id: String) -> void:
-				_build_weapon_slots()
-				var rm := _get_run_manager()
-				if rm != null:
-					_on_weapon_changed(int(rm.get("current_weapon_index")), rm.call("get_current_weapon"))
-			)
 	if mutation_overlay != null and mutation_overlay.has_signal("closed"):
 		mutation_overlay.connect("closed", func() -> void: mutation_closed.emit())
 
 
 func _is_hellfire_unlocked() -> bool:
-	var sm := _get_save_manager()
-	if sm != null:
-		if sm.has_method("is_blueprint_unlocked") and bool(sm.call("is_blueprint_unlocked", "hellfire_greatsword")):
-			return true
-		if sm.has_method("has_blueprint") and bool(sm.call("has_blueprint", "hellfire_greatsword")):
-			return true
-	var rm := _get_run_manager()
-	if rm != null and rm.has_method("is_blueprint_unlocked") and bool(rm.call("is_blueprint_unlocked", "hellfire_greatsword")):
-		return true
 	return false
 
 
@@ -429,86 +500,93 @@ func _build_weapon_slots() -> void:
 		weapon_slots_row.remove_child(child)
 		child.queue_free()
 	if weapon_slot5_holder != null:
+		weapon_slot5_holder.visible = false
 		for child in weapon_slot5_holder.get_children():
 			weapon_slot5_holder.remove_child(child)
 			child.queue_free()
 	_slot_panels.clear()
-	_slot_key_labels.clear()
 	_slot_active_styles.clear()
-	_slot_inactive_styles.clear()
 
+	# GĐ5: Single fixed sword slot — Kiếm Gác Ngục (no 1-5 / Q / R weapon switching)
 	var sheet := load(WEAPONS_ICONS_PATH) as Texture2D
-	var greatsword_tex := load(GREATSWORD_ICON_PATH) as Texture2D
-	var weapons := _GameData.get_all_weapons()
-	_slots_include_greatsword = _is_hellfire_unlocked()
-	var total_slots := _GameData.WEAPON_COUNT + (1 if _slots_include_greatsword else 0)
-	if weapon_slot5_holder != null:
-		weapon_slot5_holder.visible = _slots_include_greatsword
+	var sword := _GameData.get_weapon(0)
+	var slot_holder := Control.new()
+	slot_holder.name = "WardenBladeSlot"
+	slot_holder.custom_minimum_size = Vector2(20, 22)
+	slot_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	for i in range(total_slots):
-		var slot_holder := Control.new()
-		slot_holder.custom_minimum_size = Vector2(20, 22)
-		slot_holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	var panel := Panel.new()
+	panel.position = Vector2(0, 1)
+	panel.size = Vector2(20, 20)
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.tooltip_text = str(sword.get("name_vi", "Kiếm Gác Ngục"))
 
-		var panel := Panel.new()
-		panel.position = Vector2(0, 2)
-		panel.size = Vector2(20, 20)
-		panel.mouse_filter = Control.MOUSE_FILTER_STOP
-		if i < weapons.size():
-			panel.tooltip_text = str(weapons[i].get("name_vi", ""))
-		else:
-			panel.tooltip_text = str(_GameData.get_blueprint("hellfire_greatsword").get("name_vi", "Đại Kiếm Lửa Ngục"))
+	var active_sb := _Theme.make_panel_style(_Theme.COL_STONE_MID, _Theme.COL_TORCH_CORE, 1, 0, 0)
+	_slot_active_styles.append(active_sb)
+	panel.add_theme_stylebox_override("panel", active_sb)
 
-		var active_sb := _Theme.make_panel_style(_Theme.COL_STONE_MID, _Theme.COL_TORCH_CORE, 1, 0, 0)
-		var inactive_sb := _Theme.make_panel_style(_Theme.COL_STONE_VOID, _Theme.COL_STONE_RIM, 1, 0, 0)
-		_slot_active_styles.append(active_sb)
-		_slot_inactive_styles.append(inactive_sb)
-		panel.add_theme_stylebox_override("panel", inactive_sb)
+	var icon := TextureRect.new()
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.stretch_mode = TextureRect.STRETCH_KEEP
+	icon.position = Vector2(2, 2)
+	icon.size = Vector2(16, 16)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if sheet != null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = Rect2(0, 0, 16, 16)
+		icon.texture = atlas
+	panel.add_child(icon)
 
-		var icon := TextureRect.new()
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.stretch_mode = TextureRect.STRETCH_KEEP
-		icon.position = Vector2(2, 2)
-		icon.size = Vector2(16, 16)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if i < _GameData.WEAPON_COUNT and sheet != null:
-			var atlas := AtlasTexture.new()
-			atlas.atlas = sheet
-			atlas.region = Rect2(i * 16, 0, 16, 16)
-			icon.texture = atlas
-		elif i == 4 and greatsword_tex != null:
-			icon.texture = greatsword_tex
-		panel.add_child(icon)
+	slot_holder.add_child(panel)
+	weapon_slots_row.add_child(slot_holder)
+	_slot_panels.append(panel)
 
-		var key_lbl := Label.new()
-		key_lbl.text = str(i + 1)
-		key_lbl.position = Vector2(2, 0)
-		key_lbl.add_theme_font_size_override("font_size", 7)
-		key_lbl.add_theme_color_override("font_color", _Theme.COL_STEEL_EDGE)
-		key_lbl.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
-		key_lbl.add_theme_constant_override("outline_size", 1)
-		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		panel.add_child(key_lbl)
 
-		var slot_idx := i
-		panel.gui_input.connect(func(ev: InputEvent) -> void:
-			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-				var rm := _get_run_manager()
-				if rm != null and rm.has_method("select_weapon"):
-					rm.select_weapon(slot_idx)
+func _build_bead_slots() -> void:
+	if beads_slots_row == null:
+		return
+	for child in beads_slots_row.get_children():
+		beads_slots_row.remove_child(child)
+		child.queue_free()
+	_bead_slot_panels.clear()
+	_bead_slot_labels.clear()
+
+	for i in range(_GameData.MAX_ROSARY_BEADS):
+		var slot := Panel.new()
+		slot.name = "BeadSlot%d" % i
+		slot.custom_minimum_size = Vector2(14, 14)
+		slot.mouse_filter = Control.MOUSE_FILTER_PASS
+		slot.tooltip_text = "Ô Chuỗi Kinh %d: Trống" % (i + 1)
+		slot.add_theme_stylebox_override(
+			"panel",
+			_Theme.make_panel_style(_Theme.COL_STONE_VOID, _Theme.COL_STONE_RIM, 1, 0, 0)
 		)
 
-		slot_holder.add_child(panel)
-		if i < _GameData.WEAPON_COUNT:
-			weapon_slots_row.add_child(slot_holder)
-		elif weapon_slot5_holder != null:
-			weapon_slot5_holder.add_child(slot_holder)
-		_slot_panels.append(panel)
-		_slot_key_labels.append(key_lbl)
+		var lbl := Label.new()
+		lbl.name = "GlyphLabel"
+		lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 7)
+		lbl.add_theme_color_override("font_color", _Theme.COL_STONE_RIM)
+		lbl.add_theme_color_override("font_outline_color", _Theme.COL_BG_ABYSS)
+		lbl.add_theme_constant_override("outline_size", 1)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.text = "·"
+		slot.add_child(lbl)
+
+		beads_slots_row.add_child(slot)
+		_bead_slot_panels.append(slot)
+		_bead_slot_labels.append(lbl)
 
 
 func get_visible_weapon_slot_count() -> int:
 	return _slot_panels.size()
+
+
+func get_bead_slot_count() -> int:
+	return _bead_slot_panels.size()
 
 
 func _get_run_manager() -> Node:
@@ -553,6 +631,16 @@ func _connect_run_manager() -> void:
 		rm.biome_changed.connect(_on_biome_changed)
 	if rm.has_signal("mutations_changed") and not rm.mutations_changed.is_connected(_on_mutations_changed):
 		rm.mutations_changed.connect(_on_mutations_changed)
+	if rm.has_signal("fervour_changed") and not rm.fervour_changed.is_connected(_on_fervour_changed):
+		rm.fervour_changed.connect(_on_fervour_changed)
+	if rm.has_signal("prayer_changed") and not rm.prayer_changed.is_connected(_on_prayer_changed):
+		rm.prayer_changed.connect(_on_prayer_changed)
+	if rm.has_signal("heart_changed") and not rm.heart_changed.is_connected(_on_heart_changed):
+		rm.heart_changed.connect(_on_heart_changed)
+	if rm.has_signal("flasks_changed") and not rm.flasks_changed.is_connected(_on_flasks_changed):
+		rm.flasks_changed.connect(_on_flasks_changed)
+	if rm.has_signal("beads_changed") and not rm.beads_changed.is_connected(_on_beads_changed):
+		rm.beads_changed.connect(_on_beads_changed)
 
 
 func _disconnect_run_manager() -> void:
@@ -579,6 +667,16 @@ func _disconnect_run_manager() -> void:
 		_run_manager.biome_changed.disconnect(_on_biome_changed)
 	if _run_manager.has_signal("mutations_changed") and _run_manager.mutations_changed.is_connected(_on_mutations_changed):
 		_run_manager.mutations_changed.disconnect(_on_mutations_changed)
+	if _run_manager.has_signal("fervour_changed") and _run_manager.fervour_changed.is_connected(_on_fervour_changed):
+		_run_manager.fervour_changed.disconnect(_on_fervour_changed)
+	if _run_manager.has_signal("prayer_changed") and _run_manager.prayer_changed.is_connected(_on_prayer_changed):
+		_run_manager.prayer_changed.disconnect(_on_prayer_changed)
+	if _run_manager.has_signal("heart_changed") and _run_manager.heart_changed.is_connected(_on_heart_changed):
+		_run_manager.heart_changed.disconnect(_on_heart_changed)
+	if _run_manager.has_signal("flasks_changed") and _run_manager.flasks_changed.is_connected(_on_flasks_changed):
+		_run_manager.flasks_changed.disconnect(_on_flasks_changed)
+	if _run_manager.has_signal("beads_changed") and _run_manager.beads_changed.is_connected(_on_beads_changed):
+		_run_manager.beads_changed.disconnect(_on_beads_changed)
 	_run_manager = null
 
 
@@ -603,8 +701,13 @@ func _sync_from_run_manager() -> void:
 	var rm := _get_run_manager()
 	if rm == null:
 		_on_hp_changed(_GameData.PLAYER_MAX_HP, _GameData.PLAYER_MAX_HP)
+		_on_fervour_changed(0.0, _GameData.MAX_FERVOUR)
 		_on_torch_changed(_GameData.TORCH_MAX_FUEL, _GameData.TORCH_MAX_FUEL, 2)
 		_on_weapon_changed(0, _GameData.get_weapon(0))
+		_on_flasks_changed(_GameData.BASE_MAX_FLASKS, _GameData.BASE_MAX_FLASKS)
+		_on_prayer_changed("")
+		_on_heart_changed("")
+		_on_beads_changed([])
 		_refresh_elite_status(false)
 		_on_cells_changed(0, 0)
 		_refresh_biome_room_label(1)
@@ -612,14 +715,20 @@ func _sync_from_run_manager() -> void:
 		return
 
 	_on_hp_changed(int(rm.get("player_hp")), int(rm.get("max_hp")))
+	_on_fervour_changed(float(rm.get("fervour")), float(rm.get("max_fervour")))
 	var tier := int(rm.call("get_torch_tier")) if rm.has_method("get_torch_tier") else 2
 	_on_torch_changed(float(rm.get("torch_fuel")), float(rm.get("max_torch_fuel")), tier)
 
-	if _slots_include_greatsword != _is_hellfire_unlocked():
-		_build_weapon_slots()
-	var cur_idx := int(rm.get("current_weapon_index"))
-	var cur_weapon: Dictionary = rm.call("get_current_weapon") if rm.has_method("get_current_weapon") else _GameData.get_weapon(cur_idx)
-	_on_weapon_changed(cur_idx, cur_weapon)
+	var cur_weapon: Dictionary = rm.call("get_current_weapon") if rm.has_method("get_current_weapon") else _GameData.get_weapon(0)
+	_on_weapon_changed(0, cur_weapon)
+	_on_flasks_changed(int(rm.get("flasks")), int(rm.get("max_flasks")))
+	_on_prayer_changed(str(rm.get("equipped_prayer")))
+	_on_heart_changed(str(rm.get("equipped_heart")))
+	var beads: Array[String] = []
+	if rm.get("equipped_beads") is Array:
+		for b in rm.get("equipped_beads"):
+			beads.append(str(b))
+	_on_beads_changed(beads)
 
 	var biome_id := maxi(1, int(rm.get("current_biome")))
 	_current_biome_id = biome_id
@@ -661,15 +770,7 @@ func _sync_from_run_manager() -> void:
 
 
 func _on_meta_changed(_data: Dictionary) -> void:
-	if not is_inside_tree():
-		return
-	if _slots_include_greatsword != _is_hellfire_unlocked():
-		_build_weapon_slots()
-		var rm := _get_run_manager()
-		if rm != null:
-			var idx := int(rm.get("current_weapon_index"))
-			var w: Dictionary = rm.call("get_current_weapon") if rm.has_method("get_current_weapon") else _GameData.get_weapon(idx)
-			_on_weapon_changed(idx, w)
+	pass
 
 
 func _on_hp_changed(current_hp: int, max_hp: int) -> void:
@@ -680,6 +781,151 @@ func _on_hp_changed(current_hp: int, max_hp: int) -> void:
 	hp_fill.size.x = roundf(HP_BAR_INNER_W * ratio)
 	hp_fill.visible = current_hp > 0
 	hp_label.text = "%d/%d" % [maxi(0, current_hp), safe_max]
+
+
+func _on_fervour_changed(current: float, max_val: float) -> void:
+	if not is_inside_tree():
+		return
+	var safe_max := maxf(1.0, max_val)
+	_fervour_current = clampf(current, 0.0, safe_max)
+	_fervour_max = safe_max
+	var ratio := _fervour_current / safe_max
+	fervour_fill.size.x = roundf(FERVOUR_BAR_INNER_W * ratio)
+	fervour_fill.visible = _fervour_current > 0.0
+	fervour_label.text = "%d/%d" % [int(roundf(_fervour_current)), int(roundf(safe_max))]
+	_refresh_prayer_display()
+
+
+func _on_flasks_changed(current: int, max_val: int) -> void:
+	if not is_inside_tree() or flask_label == null:
+		return
+	_flasks_current = maxi(0, current)
+	_flasks_max = maxi(1, max_val)
+	flask_label.text = "[F] %d/%d" % [_flasks_current, _flasks_max]
+	var has_flask := _flasks_current > 0
+	flask_label.add_theme_color_override("font_color", _Theme.COL_BLOOD_BRIGHT if has_flask else _Theme.COL_MIST_COLD)
+	flask_panel.add_theme_stylebox_override(
+		"panel",
+		_Theme.make_panel_style(
+			Color(_Theme.COL_STONE_VOID, 0.90),
+			_Theme.COL_BLOOD_BRIGHT if has_flask else _Theme.COL_STONE_RIM,
+			1,
+			4,
+			2
+		)
+	)
+
+
+func _on_prayer_changed(prayer_id: String) -> void:
+	if not is_inside_tree():
+		return
+	_equipped_prayer_id = prayer_id.strip_edges()
+	_refresh_prayer_display()
+
+
+func _refresh_prayer_display() -> void:
+	if prayer_panel == null or prayer_name_label == null or prayer_key_label == null:
+		return
+	if _equipped_prayer_id.is_empty():
+		prayer_name_label.text = "Trống"
+		prayer_panel.tooltip_text = "%s: Chưa trang bị" % _GameData.get_copy("hud_prayer", "CẦU NGUYỆN")
+		prayer_panel.modulate = Color(0.85, 0.85, 0.85, 0.85)
+		prayer_panel.add_theme_stylebox_override(
+			"panel",
+			_Theme.make_panel_style(Color(_Theme.COL_STONE_VOID, 0.90), _Theme.COL_STONE_RIM, 1, 5, 2)
+		)
+		prayer_key_label.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
+		prayer_name_label.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
+		return
+
+	var spec := _GameData.get_prayer(_equipped_prayer_id)
+	var full_name := str(spec.get("name_vi", _equipped_prayer_id))
+	var short_name := str(PRAYER_SHORT_NAMES.get(_equipped_prayer_id, full_name))
+	var cost := float(spec.get("fervour_cost", 0.0))
+	var ready := _fervour_current >= cost
+	prayer_name_label.text = short_name
+	prayer_panel.tooltip_text = "%s (%d Nhiệt Huyết)" % [full_name, int(roundf(cost))]
+	prayer_panel.modulate = Color.WHITE if ready else Color(0.75, 0.75, 0.82, 0.90)
+	prayer_panel.add_theme_stylebox_override(
+		"panel",
+		_Theme.make_panel_style(
+			_Theme.COL_FERVOUR_DEEP if ready else Color(_Theme.COL_STONE_VOID, 0.90),
+			_Theme.COL_FERVOUR_BRIGHT if ready else _Theme.COL_STONE_RIM,
+			1,
+			5,
+			2
+		)
+	)
+	prayer_key_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE if ready else _Theme.COL_MIST_COLD)
+	prayer_name_label.add_theme_color_override("font_color", _Theme.COL_SLASH_PEAK if ready else _Theme.COL_STEEL_EDGE)
+
+
+func is_prayer_ready_highlighted() -> bool:
+	if _equipped_prayer_id.is_empty():
+		return false
+	var spec := _GameData.get_prayer(_equipped_prayer_id)
+	return _fervour_current >= float(spec.get("fervour_cost", 999.0))
+
+
+func _on_heart_changed(heart_id: String) -> void:
+	if not is_inside_tree() or heart_label == null:
+		return
+	_equipped_heart_id = heart_id.strip_edges()
+	var prefix := _GameData.get_copy("hud_heart_short", "TIM")
+	if _equipped_heart_id.is_empty():
+		heart_label.text = "%s: Trống" % prefix
+		heart_panel.tooltip_text = "%s: Chưa rèn" % _GameData.get_copy("hud_heart", "TIM KIẾM")
+		heart_label.add_theme_color_override("font_color", _Theme.COL_MIST_COLD)
+		heart_panel.add_theme_stylebox_override(
+			"panel",
+			_Theme.make_panel_style(Color(_Theme.COL_STONE_VOID, 0.90), _Theme.COL_STONE_RIM, 1, 4, 2)
+		)
+		return
+
+	var spec := _GameData.get_sword_heart(_equipped_heart_id)
+	var full_name := str(spec.get("name_vi", _equipped_heart_id))
+	var short_name := str(HEART_SHORT_NAMES.get(_equipped_heart_id, full_name))
+	heart_label.text = "%s: %s" % [prefix, short_name]
+	heart_panel.tooltip_text = "%s — %s" % [full_name, str(spec.get("description_vi", ""))]
+	heart_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
+	heart_panel.add_theme_stylebox_override(
+		"panel",
+		_Theme.make_panel_style(Color(_Theme.COL_STONE_MID, 0.95), _Theme.COL_TORCH_MID, 1, 4, 2)
+	)
+
+
+func _on_beads_changed(beads: Array) -> void:
+	if not is_inside_tree():
+		return
+	_equipped_beads.clear()
+	for b in beads:
+		_equipped_beads.append(str(b))
+	if _bead_slot_panels.size() != _GameData.MAX_ROSARY_BEADS:
+		_build_bead_slots()
+
+	for i in range(_bead_slot_panels.size()):
+		var slot := _bead_slot_panels[i]
+		var lbl := _bead_slot_labels[i]
+		if i < _equipped_beads.size():
+			var bead_id := _equipped_beads[i]
+			var spec := _GameData.get_rosary_bead(bead_id)
+			var b_name := str(spec.get("name_vi", bead_id))
+			var b_desc := str(spec.get("description_vi", ""))
+			slot.tooltip_text = "%s — %s" % [b_name, b_desc]
+			slot.add_theme_stylebox_override(
+				"panel",
+				_Theme.make_panel_style(_Theme.COL_STONE_MID, _Theme.COL_JADE_BRIGHT, 1, 0, 0)
+			)
+			lbl.text = str(BEAD_GLYPHS.get(bead_id, "✦"))
+			lbl.add_theme_color_override("font_color", _Theme.COL_JADE_BRIGHT)
+		else:
+			slot.tooltip_text = "Ô Chuỗi Kinh %d: Trống" % (i + 1)
+			slot.add_theme_stylebox_override(
+				"panel",
+				_Theme.make_panel_style(_Theme.COL_STONE_VOID, _Theme.COL_STONE_RIM, 1, 0, 0)
+			)
+			lbl.text = "·"
+			lbl.add_theme_color_override("font_color", _Theme.COL_STONE_RIM)
 
 
 func _on_torch_changed(fuel: float, max_fuel: float, tier: int) -> void:
@@ -718,27 +964,16 @@ func _update_torch_warning_flash() -> void:
 	torch_label.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE)
 
 
-func _on_weapon_changed(weapon_index: int, weapon_data: Dictionary) -> void:
+func _on_weapon_changed(_weapon_index: int, weapon_data: Dictionary) -> void:
 	if not is_inside_tree():
 		return
-	if _slots_include_greatsword != _is_hellfire_unlocked() or (weapon_index == 4 and _slot_panels.size() < 5):
-		_build_weapon_slots()
-
 	var name_vi := str(weapon_data.get("name_vi", ""))
 	if name_vi.is_empty():
-		if weapon_index == 4:
-			name_vi = str(_GameData.get_blueprint_weapon("hellfire_greatsword").get("name_vi", "Đại Kiếm Lửa Ngục"))
-		else:
-			name_vi = str(_GameData.get_weapon(weapon_index).get("name_vi", ""))
+		name_vi = str(_GameData.get_weapon(0).get("name_vi", "Kiếm Gác Ngục"))
 	weapon_name_label.text = name_vi
-
-	for i in range(_slot_panels.size()):
-		var panel := _slot_panels[i]
-		var key_lbl := _slot_key_labels[i]
-		var is_active := (i == weapon_index)
-		panel.add_theme_stylebox_override("panel", _slot_active_styles[i] if is_active else _slot_inactive_styles[i])
-		panel.position.y = 0.0 if is_active else 2.0
-		key_lbl.add_theme_color_override("font_color", _Theme.COL_TORCH_CORE if is_active else _Theme.COL_STEEL_EDGE)
+	if _slot_panels.size() > 0 and _slot_active_styles.size() > 0:
+		_slot_panels[0].add_theme_stylebox_override("panel", _slot_active_styles[0])
+		_slot_panels[0].position.y = 1.0
 
 
 func _on_cells_changed(run_cells: int, _meta_cells: int) -> void:

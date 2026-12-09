@@ -15,7 +15,32 @@
 | **Repo Git** | Repo Git riêng tại `D:\Job\web-factory\projects\Hell_Gate\` | Không dùng chung repo web |
 | **Thư viện VFX** | `tools/pixelfx/` (MIT, `pixelfx` v0.3.1, đã clone sẵn) | Xuất PNG + JSON kiểu Aseprite sang `godot/fx/` |
 
-## Trạng thái hiện tại — GĐ4 + GĐ4 Polish Hoàn thành (Close-out Headless)
+## Trạng thái hiện tại — GĐ5 Hoàn thành (Close-out Headless)
+
+- **Giai đoạn hoàn thành:** **GĐ5 — Thiết kế lại theo Blasphemous (1 Kiếm + Kỹ năng)** *(tiếp sau mốc GĐ1 `gd1` tại `b424adb`, GĐ2 `gd2` tại `18d1a10`, GĐ3 `gd3` tại `4bb1b2e` / `2686b12`, và GĐ4 `gd4` tại `8583471` / `eb5eed0`)*.
+- **Nội dung GĐ5 đã triển khai & nghiệm thu (`docs/GAME-DESIGN.md §25`):**
+  - **1 vũ khí duy nhất — *Kiếm Gác Ngục* (`warden_blade`):** combo 6 đòn (`[14, 15, 17, 19, 22, 28]`), xóa hoàn toàn đa vũ khí (`blackbone_crossbow`, `twin_shadowfangs`, `executioner_cleaver`, `hellfire_greatsword`), xóa Blueprint & phím chuyển vũ khí `1–5` / `Q` / `R` / `Tab`.
+  - **Hệ thống Kỹ năng, Fervour, Prayers, Beads, Hearts & Bình Huyết Lộ:**
+    - **4 nhánh Kỹ năng Kiếm × 2 tầng (`8` kỹ năng):** `charged_slash`, `plunge_attack`, `dash_strike`, `blood_projectile` (T1 `40 Cells`, T2 `80 Cells`; yêu cầu T1 trước khi mở T2).
+    - **Fervour (Nhiệt Huyết):** `max 100`, `+8` mỗi hit (`cap 16`/nhát), `+25` mỗi Execution; dùng cho `Blood Projectile` (`20` Fervour) và `Prayers`.
+    - **3 Prayers (Lời Cầu Nguyện):** `prayer_light_pillar` (`120 Cells` / `50 Fervour`), `prayer_twin_lightning` (`150 Cells` / `60 Fervour`), `prayer_aegis` (`180 Cells` / `80 Fervour`, bất tử `3.0 s`); chỉ đeo `1` Prayer tại `equipped_prayer`.
+    - **8 Rosary Beads (Hạt Chuỗi Kinh — thay Mutations cũ):** tối đa `4` ô đeo (`bead_damage`, `bead_max_hp`, `bead_fervour`, `bead_cells`, `bead_fire_res`, `bead_dark_res`, `bead_speed`, `bead_exec_heal`).
+    - **3 Sword Hearts (Tim Kiếm):** tối đa `1` ô (`heart_hellfire`, `heart_blood`, `heart_stone`), mỗi tim có buff kèm phạt.
+    - **Bình Huyết Lộ (Bile Flasks):** khởi đầu `2` bình (tối đa `4`), hồi `+30 HP`/bình (`[F]`/`[H]`), tự động nạp đầy tại Đài Lửa (`[E]`), `+1` bình tối đa hiếm từ Shop/Boss.
+  - **Parry / Riposte / Execution & Di chuyển kiểu Blasphemous:**
+    - **Parry (`K` / Chuột phải RMB):** cửa sổ `0.22 s`, chặn `100%` sát thương cận chiến → **Riposte** làm quái choáng nhấp nháy đỏ (`2.5 s`) → **Execution** (`J`/LMB ở tầm gần) kết liễu tức thì quái thường / burst Elite & Boss kèm `+25 Fervour` + `+30%` Cells.
+    - **Di chuyển nặng/chắc (`player_state_machine.gd`, `player.gd`):** giữ double-jump (`air_jumps_max = 1`), trượt thấp (`slide`, thu collider & hurtbox còn `14×16 px`), bám mép (`ledge_grab`), leo tường đánh dấu (`wall_climb` trên `climbable_walls`).
+  - **Moveset Hiệp sĩ, Art Bible GĐ6 & Copy Gothic:**
+    - Bổ sung **8 sheet moveset mới** (`charge`, `execution`, `ledge_grab`, `parry`, `plunge`, `prayer_cast`, `slide`, `wall_climb`) nâng tổng `godot/art/knight/` lên **`25` PNG / `33` animation keys** trong `knight_red_cape.json` (sạch alpha nhị phân, không đèn lồng vẽ trùng).
+    - **Art Bible Blasphemous cho GĐ6:** [docs/DESIGN.md §12](file:///D:/Job/web-factory/projects/Hell_Gate/docs/DESIGN.md#L406) và [docs/GAME-DESIGN.md §25.11](file:///D:/Job/web-factory/projects/Hell_Gate/docs/GAME-DESIGN.md#L1258) (palette trầm đá vôi/gỉ sắt/đất son/đỏ khô/vàng máu, 6 motif Gothic, giữ bản sắc Hiệp sĩ Áo choàng đỏ không mũ *capirote*).
+    - **Copy Gothic GĐ5:** [docs/COPY-GD5.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/COPY-GD5.md).
+  - **Save Migration v3 (`save_data_codec.gd`):** nâng `SAVE_VERSION = 3`, hoàn `+60 Cells` (hoặc phần `contributed_cells`) cho blueprint cũ, xóa trắng `unlocked_blueprints`/`unlocked_mutations`, tương thích ngược load save v1/v2 không crash.
+  - **UI mới:** `HUD` (thanh Fervour, ô Prayer `[U]`, ô Heart, Bình Huyết Lộ `[F]`, `4` ô Beads, duy nhất `1` ô kiếm), `ShopOverlay` (5 tab, `0` vũ khí), `MutationOverlay` (*Chuỗi Kinh Cầu Nguyện*, chọn 3 hạt, giới hạn 4 ô).
+- **Kết quả QA GĐ5 ([QA-REPORT-GD5.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md)):** **PASS KIỂM TRA HEADLESS** — **`2,187/2,187` assertions PASS** qua **15/15 bộ test** (`1,756/1,756` qua 12 bộ GĐ0–GĐ4 + **`431/431`** qua 3 bộ GĐ5: `test_gd5_backend` `225`, `test_gd5_frontend` `89`, `test_gd5_gameplay` `117`), **`4/4` smoke test scene** (`MainMenu`, `Biome1`, `Biome2`, `Biome3`) exit `0`, **`0` lỗi chặn** (chờ anh Đông playtest GUI thật trên máy).
+
+---
+
+## Trạng thái GĐ4 + GĐ4 Polish (Đã hoàn thành trước GĐ5)
 
 - **Giai đoạn hoàn thành:** **GĐ4 — Art & Atmosphere Dark Fantasy** *(tiếp sau mốc GĐ1 `gd1` tại `b424adb`, GĐ2 `gd2` tại `18d1a10`, và GĐ3 `gd3` tại `4bb1b2e` / `2686b12`)*.
 - **Nội dung GĐ4 đã triển khai & nghiệm thu:**
@@ -107,15 +132,15 @@
 
 ## Trạng thái đối chiếu `project.godot` hiện tại
 
-Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầy đủ với spec GĐ3**:
+Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầy đủ với spec GĐ5**:
 - **Ứng dụng & Renderer:** `config/name="Hell Gate"`, `run/main_scene="res://scenes/MainMenu.tscn"`, `config/features=PackedStringArray("4.7", "GL Compatibility")`, `renderer/rendering_method="gl_compatibility"`, `renderer/rendering_method.mobile="gl_compatibility"`, `rendering_device/driver.windows="d3d12"`.
-- **Autoload (5 singletons GĐ3):** `GameData="*res://scripts/run/game_data.gd"`, `SaveManager="*res://scripts/save/save_manager.gd"`, `RunManager="*res://scripts/run/run_manager.gd"`, `DebugManager="*res://scripts/debug/debug_manager.gd"`, `AudioManager="*res://scripts/audio/audio_manager.gd"`.
+- **Autoload (5 singletons):** `GameData="*res://scripts/run/game_data.gd"`, `SaveManager="*res://scripts/save/save_manager.gd"`, `RunManager="*res://scripts/run/run_manager.gd"`, `DebugManager="*res://scripts/debug/debug_manager.gd"`, `AudioManager="*res://scripts/audio/audio_manager.gd"`.
 - **Audio Bus:** `res://default_bus_layout.tres` (`Master`, `SFX`, `Music`).
 - **Hiển thị pixel-art:** `window/size/viewport_width=480`, `window/size/viewport_height=270`, `window/size/window_width_override=1440`, `window/size/window_height_override=810` (3x integer preview), `window/stretch/mode="viewport"`, `textures/canvas_textures/default_texture_filter=0` (`Nearest`).
-- **InputMap (14 actions trong `project.godot`, cộng phím `F1` cho `DebugOverlay`):**
-  - **GĐ0 (5 actions):** `move_left`, `move_right`, `jump`, `dodge`, `attack`.
-  - **GĐ1 (6 actions):** `weapon_1` (`1`), `weapon_2` (`2`), `weapon_3` (`3`), `weapon_4` (`4`), `weapon_next` (`Q` / `Tab`), `interact` (`E`).
-  - **GĐ2 (3 actions):** `weapon_5` (`5`), `weapon_prev` (`R`), `pause` (`Esc`).
+- **InputMap (13 actions trong `project.godot`, cộng phím `F1` cho `DebugOverlay`):**
+  - **Di chuyển & Cơ bản:** `move_left` (`A`/`←`), `move_right` (`D`/`→`), `move_up` (`W`/`↑`), `move_down` (`S`/`↓`), `jump` (`Space`/`W`/`↑`), `dodge` (`Shift`/`L` — trượt thấp `slide`), `attack` (`J`/`Z`/`LMB`), `interact` (`E`), `pause` (`Esc`).
+  - **Chiến đấu Blasphemous (GĐ5):** `parry` (`K`/`RMB`), `prayer` (`U`), `blood_projectile` (`I`), `heal_flask` (`F`/`H`).
+  - **Đã xóa ở GĐ5:** toàn bộ `weapon_1..5`, `weapon_next`, `weapon_prev` (`1–5`, `Q`, `R`, `Tab`).
 
 ## Lệnh mở, Test & Build Windows (GĐ3)
 
@@ -154,23 +179,27 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome2.tscn
     & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --quit-after 30 res://scenes/Biome3.tscn
     ```
-- Chạy 12 bộ unit test GĐ0–GĐ4 (kết quả mới nhất sau GĐ4 Polish tại [QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md): **`1,861/1,861` assertions PASS**, `12/12` bộ test, `4/4` smoke test scene exit `0`):
-  - **GĐ0 + GĐ1 (`324/324`):**
+- Chạy 15 bộ unit test GĐ0–GĐ5 (kết quả mới nhất tại [QA-REPORT-GD5.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md): **`2,187/2,187` assertions PASS**, `15/15` bộ test, `4/4` smoke test scene exit `0`):
+  - **GĐ0 + GĐ1 (`294/294`):**
     - `test_seams.gd` (`74/74 assertions`)
-    - `test_gd1_seams.gd` (`118/118 assertions`)
-    - `test_gd1_frontend.gd` (`80/80 assertions`)
+    - `test_gd1_seams.gd` (`90/90 assertions`)
+    - `test_gd1_frontend.gd` (`78/78 assertions`)
     - `test_gd1_gameplay.gd` (`52/52 assertions`)
-  - **GĐ2 (`521/521`):**
-    - `test_gd2_backend.gd` (`173/173 assertions`)
-    - `test_gd2_frontend.gd` (`163/163 assertions`)
-    - `test_gd2_gameplay.gd` (`185/185 assertions`)
-  - **GĐ3 (`660/660`):**
-    - `test_gd3_backend.gd` (`161/161 assertions`)
+  - **GĐ2 (`447/447`):**
+    - `test_gd2_backend.gd` (`131/131 assertions`)
+    - `test_gd2_frontend.gd` (`141/141 assertions`)
+    - `test_gd2_gameplay.gd` (`175/175 assertions`)
+  - **GĐ3 (`659/659`):**
+    - `test_gd3_backend.gd` (`160/160 assertions`)
     - `test_gd3_frontend.gd` (`81/81 assertions`)
     - `test_gd3_gameplay.gd` (`309/309 assertions`)
     - `test_gd3_audio.gd` (`109/109 assertions`)
   - **GĐ4 + GĐ4 Polish (`356/356`):**
     - `test_gd4_atmosphere.gd` (`356/356 assertions`)
+  - **GĐ5 (`431/431`):**
+    - `test_gd5_backend.gd` (`225/225 assertions`)
+    - `test_gd5_frontend.gd` (`89/89 assertions`)
+    - `test_gd5_gameplay.gd` (`117/117 assertions`)
   ```powershell
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_seams.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd1_seams.gd
@@ -184,6 +213,9 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_gameplay.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd3_audio.gd
   & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd4_atmosphere.gd
+  & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd5_backend.gd
+  & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd5_frontend.gd
+  & "D:\Job\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\Job\web-factory\projects\Hell_Gate\godot" --script res://scripts/tests/test_gd5_gameplay.gd
   ```
 
 ### 3. Build Windows (GĐ3)
@@ -205,7 +237,8 @@ Kiểm tra thực tế tại `godot/project.godot` — **đã đồng bộ đầ
   - `gd1`: commit `b424adb` (*GĐ1: Vertical Slice Biome 1 Ngục Tối*).
   - `gd2`: commit `18d1a10` (*GĐ2 Close-out: sửa camera/HUD, QA PASS*).
   - `gd3`: commit `4bb1b2e` (*GĐ3: Biome 3 Thánh Điện Lò Ngục, Boss Azrael, Art Pass, Audio & Debug Mode*).
-  - `gd4`: commit close-out GĐ4 trên nhánh `main` (*GĐ4: Art & Atmosphere Dark Fantasy*).
-- **Tài liệu nghiệm thu:** [docs/QA-REPORT-GD2.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD2.md) (`docs/screenshots/gd2/`), [docs/QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) (`docs/screenshots/gd3/`) & [docs/QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md).
+  - `gd4`: commit `8583471` (*GĐ4: Art & Atmosphere Dark Fantasy*, tiếp nối GĐ4 Polish `eb5eed0`).
+  - `gd5`: commit close-out GĐ5 trên nhánh `main` (*GĐ5: Thiết kế lại theo Blasphemous — 1 kiếm + 8 kỹ năng, Fervour, Prayers, Beads, Hearts, Parry/Execution, Save v3*).
+- **Tài liệu nghiệm thu:** [docs/QA-REPORT-GD2.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD2.md) (`docs/screenshots/gd2/`), [docs/QA-REPORT-GD3.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD3.md) (`docs/screenshots/gd3/`), [docs/QA-REPORT-GD4.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD4.md) & [docs/QA-REPORT-GD5.md](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md).
 - Đã tạo `.gitignore` ở gốc dự án bỏ qua `godot/.godot/`, `godot/android/`, `tools/pixelfx/node_modules/`, `tools/pixelfx/records/`, `builds/`, `godot/builds/`, `*.exe`, `*.pck`, `.env`, `.env.*`, `*.tmp`, `*.log` (không commit secret).
 - Lưu ý trên Windows: nếu Git báo `dubious ownership` do thư mục thuộc `BUILTIN/Administrators`, chạy một lần `git config --global --add safe.directory D:/Job/web-factory/projects/Hell_Gate`. Lưu ý thêm `tools/pixelfx/.git/` vẫn tồn tại từ bản clone gốc.

@@ -206,28 +206,28 @@ func _test_boss_phase_machine(logs: Array[String]) -> void:
 func _test_shop_logic(logs: Array[String]) -> void:
 	var b1_inv := _ShopLogic.get_shop_inventory(1)
 	var b2_inv := _ShopLogic.get_shop_inventory(2)
-	_assert_eq(b1_inv.size(), 4, "ShopLogic Biome 1 has 4 items", logs)
-	_assert_eq(b2_inv.size(), 5, "ShopLogic Biome 2 has 5 items", logs)
+	_assert_true(b1_inv.size() >= 10, "ShopLogic Biome 1 has GĐ5 items (%d)" % b1_inv.size(), logs)
+	_assert_true(b2_inv.size() >= b1_inv.size(), "ShopLogic Biome 2 has >= Biome 1 items (%d)" % b2_inv.size(), logs)
 
-	var charm := _ShopLogic.get_item_by_id("vitality_charm")
-	var blocked := _ShopLogic.apply_purchase(10, charm, {"biome_id": 1})
+	var oil := _ShopLogic.get_item_by_id("sacred_oil")
+	var blocked := _ShopLogic.apply_purchase(10, oil, {"biome_id": 1})
 	_assert_eq(blocked["ok"], false, "Insufficient cells blocked", logs)
 	_assert_eq(blocked["reason"], "INSUFFICIENT_CELLS", "Reason is INSUFFICIENT_CELLS", logs)
 
-	var bought := _ShopLogic.apply_purchase(50, charm, {"biome_id": 1})
-	_assert_eq(bought["ok"], true, "vitality_charm purchase succeeds", logs)
-	_assert_eq(bought["next_cells"], 20, "Cells reduced 50 -> 20", logs)
-	_assert_eq(bought["max_hp_bonus"], 25, "max_hp_bonus == 25", logs)
+	var bought := _ShopLogic.apply_purchase(50, oil, {"biome_id": 1})
+	_assert_eq(bought["ok"], true, "sacred_oil purchase succeeds", logs)
+	_assert_eq(bought["next_cells"], 25, "Cells reduced 50 -> 25", logs)
+	_assert_approx(float(bought["torch_drain_mult_factor"]), 0.75, 0.001, "sacred_oil drain mult == 0.75", logs)
 
 	# Limit per shop enforced
-	var bought_again := _ShopLogic.apply_purchase(50, charm, {
+	var bought_again := _ShopLogic.apply_purchase(50, oil, {
 		"biome_id": 1,
 		"shop_counts": bought["shop_counts"],
 		"run_counts": bought["run_counts"],
 	})
 	_assert_eq(bought_again["ok"], false, "Second purchase in same shop blocked", logs)
 
-	# Blueprint #1 partial contribution (60 Cells)
+	# Pure blueprint helper compatibility check
 	var bp1 := _ShopLogic.contribute_blueprint(35, {"contributed": 0, "cost": 60, "unlocked": false}, 35)
 	_assert_eq(bp1["ok"], true, "Partial blueprint contribution 35/60 ok", logs)
 	_assert_eq(bp1["unlocked"], false, "Not unlocked at 35/60", logs)
@@ -239,34 +239,17 @@ func _test_shop_logic(logs: Array[String]) -> void:
 	_assert_eq(bp2["next_cells"], 15, "40 - 25 == 15 Cells left", logs)
 	_assert_eq(bp2["unlocked"], true, "Blueprint unlocked at 60/60", logs)
 
-	logs.append("[PASS] Seam 7: ShopLogic & Blueprint #1 contribution")
+	logs.append("[PASS] Seam 7: ShopLogic GĐ5 inventory & purchase limits")
 
 
 func _test_mutation_system(logs: Array[String]) -> void:
-	_assert_eq(_MutationSystem.get_all_mutations().size(), 3, "MutationSystem has 3 mutations", logs)
+	# GĐ5 replaced old 3 Mutations with 8 Rosary Beads; MutationSystem stays empty/neutral stub
+	_assert_eq(_MutationSystem.get_all_mutations().size(), 0, "GĐ5 MutationSystem deprecated (0 mutations)", logs)
+	var mods := _MutationSystem.compute_stat_modifiers([])
+	_assert_approx(float(mods["torch_drain_mult"]), 1.0, 0.001, "Neutral torch_drain_mult == 1.0", logs)
+	_assert_approx(float(mods["move_speed_mult"]), 1.0, 0.001, "Neutral move_speed_mult == 1.0", logs)
 
-	var eq: Array[String] = []
-	for m_id in ["ember_heart", "blood_ignite", "shadow_step"]:
-		var r := _MutationSystem.equip_mutation(eq, m_id, 3)
-		_assert_eq(r["ok"], true, "Equip %s succeeds" % m_id, logs)
-		eq = r["active_mutations"]
-	_assert_eq(eq.size(), 3, "3 mutations equipped", logs)
-
-	var dup := _MutationSystem.equip_mutation(eq, "ember_heart", 3)
-	_assert_eq(dup["ok"], false, "Duplicate mutation blocked", logs)
-
-	var over := _MutationSystem.equip_mutation(["ember_heart", "blood_ignite"], "shadow_step", 2)
-	_assert_eq(over["ok"], false, "Max slots enforced", logs)
-
-	var mods := _MutationSystem.compute_stat_modifiers(eq)
-	_assert_approx(float(mods["torch_drain_mult"]), 0.70, 0.001, "ember_heart torch_drain_mult == 0.70", logs)
-	_assert_approx(float(mods["kill_torch_restore"]), 4.0, 0.001, "ember_heart kill_torch_restore == 4.0", logs)
-	_assert_eq(int(mods["heal_on_crit_or_post_dodge_kill"]), 4, "blood_ignite heal == 4", logs)
-	_assert_approx(float(mods["move_speed_mult"]), 1.15, 0.001, "blood_ignite move_speed_mult == 1.15", logs)
-	_assert_eq(int(mods["nova_damage"]), 18, "shadow_step nova_damage == 18", logs)
-	_assert_approx(float(mods["retaliation_dmg_mult"]), 1.35, 0.001, "shadow_step retaliation_dmg_mult == 1.35", logs)
-
-	logs.append("[PASS] Seam 8: MutationSystem")
+	logs.append("[PASS] Seam 8: MutationSystem GĐ5 neutral stub")
 
 
 func _test_gd2_scenes_load(logs: Array[String]) -> void:
@@ -412,10 +395,8 @@ func _test_props_cells_and_boss_integration(logs: Array[String]) -> void:
 	boss.call("take_hit", {"damage": 500, "source_pos": player.global_position})
 	_assert_eq(bool(rm.get("boss_defeated")), true, "Malakor death sets RunManager.boss_defeated = true", logs)
 
-	# 5. Hellfire Greatsword burn + illuminated & Mutations
-	if sm != null and sm.has_method("unlock_blueprint"):
-		sm.call("unlock_blueprint", "hellfire_greatsword")
-	_assert_eq(bool(rm.call("select_weapon", 4)), true, "Hellfire Greatsword selectable once unlocked", logs)
+	# 5. GĐ5 Single-Sword check + Illuminated (+25% dmg at DIM torch)
+	_assert_eq(bool(rm.call("select_weapon", 4)), false, "GĐ5 single-sword: select_weapon(4) blocked", logs)
 	rm.set("torch_fuel", 30.0) # DIM torch
 	var dummy := (load("res://scenes/enemies/BoneSpearman.tscn") as PackedScene).instantiate()
 	dummy.position = Vector2(140.0, 256.0)
@@ -430,7 +411,7 @@ func _test_props_cells_and_boss_integration(logs: Array[String]) -> void:
 		"burn_lit_dmg_mult": 1.25,
 	})
 	var second_hit: Dictionary = dummy.call("take_hit", {"damage": 20, "source_pos": player.global_position})
-	_assert_eq(int(second_hit.get("damage", 0)), 25, "Hellfire Greatsword Chói Sáng grants +25% dmg even at DIM torch", logs)
+	_assert_eq(int(second_hit.get("damage", 0)), 25, "Illuminated Chói Sáng grants +25% dmg even at DIM torch", logs)
 
 	arena.free()
 	logs.append("[PASS] Integration: RuneDoor/Switch, SecretWall, CellPickup, MalakorBoss, Hellfire Greatsword")

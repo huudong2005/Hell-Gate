@@ -63,7 +63,7 @@ func _test_main_menu(logs: Array[String]) -> void:
 	_assert_eq(title.text, "HELL GATE", "MainMenu title == HELL GATE", logs)
 	_assert_eq(tagline.text, _GameData.get_copy("title_tagline"), "MainMenu tagline matches GameData.COPY", logs)
 	_assert_eq(start_btn.text, "BƯỚC VÀO NGỤC", "MainMenu CTA == BƯỚC VÀO NGỤC", logs)
-	_assert_true(hint.text.contains("Q/Tab"), "MainMenu controls hint mentions Q/Tab", logs)
+	_assert_true(hint.text.contains("K/RMB") and hint.text.contains("U:") and not hint.text.contains("Q/Tab"), "MainMenu controls hint reflects GĐ5 (Parry/Prayer, no Q/Tab)", logs)
 
 	menu.queue_free()
 	logs.append("[PASS] MainMenu.tscn")
@@ -96,19 +96,15 @@ func _test_hud_and_overlays(logs: Array[String]) -> void:
 	_assert_eq(hp_label.text, "100/100", "HUD initial HP == 100/100", logs)
 	_assert_eq(torch_label.text, "100%", "HUD initial Torch == 100%", logs)
 	_assert_eq(torch_fill.color, _Theme.COL_TORCH_CORE, "HUD STRONG torch color == #ffc23d", logs)
-	_assert_eq(slots_row.get_child_count(), 4, "HUD has 4 weapon slots", logs)
+	_assert_eq(slots_row.get_child_count(), 1, "HUD has 1 fixed sword slot (GĐ5)", logs)
 	_assert_eq(weapon_name.text, "Kiếm Gác Ngục", "HUD initial weapon == Kiếm Gác Ngục", logs)
 	_assert_true(banner_panel.visible and banner_title.text == "NGỤC TỐI", "HUD shows NGỤC TỐI biome banner on start_run", logs)
 	_assert_eq(death_screen.visible, false, "DeathScreen hidden during PLAYING", logs)
 	_assert_eq(victory_screen.visible, false, "VictoryScreen hidden during PLAYING", logs)
 
-	# Weapon switch
+	# GĐ5: 1-sword lock (select_weapon keeps Kiếm Gác Ngục)
 	rm.call("select_weapon", 2)
-	_assert_eq(weapon_name.text, "Song Đao Bóng Tối", "HUD weapon name updates on weapon_changed", logs)
-	var slot2_panel := slots_row.get_child(2).get_child(0) as Panel
-	var slot0_panel := slots_row.get_child(0).get_child(0) as Panel
-	_assert_eq(slot2_panel.position.y, 0.0, "Selected weapon slot lifted -2px (y=0)", logs)
-	_assert_eq(slot0_panel.position.y, 2.0, "Unselected weapon slot at baseline (y=2)", logs)
+	_assert_eq(weapon_name.text, "Kiếm Gác Ngục", "HUD keeps Kiếm Gác Ngục in GĐ5 1-sword mode", logs)
 
 	# Torch thresholds: DIM (45%) & OUT (0%)
 	rm.set("torch_drain_override", 2.5)

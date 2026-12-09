@@ -42,6 +42,18 @@ func setup(amount: int, is_crit: bool = false, is_player_damage: bool = false, i
 	_velocity = Vector2(rng.randf_range(-18.0, 18.0), rng.randf_range(-58.0, -44.0))
 
 
+func setup_text(text_str: String, col: Color = Color(1.0, 0.761, 0.239, 1.0), font_size: int = 9) -> void:
+	if label == null:
+		return
+	label.text = text_str
+	label.add_theme_color_override("font_color", col)
+	label.add_theme_font_size_override("font_size", font_size)
+	_start_scale = 1.35
+	_lifetime = 0.85
+	scale = Vector2(_start_scale, _start_scale)
+	_velocity = Vector2(0.0, -42.0)
+
+
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if _elapsed >= _lifetime:
