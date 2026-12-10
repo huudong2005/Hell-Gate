@@ -85,6 +85,16 @@
   - Pixel/JSON **PASS** (`5` frame × `128×96`, `alpha` chỉ `0/255`, `0` pixel nhân vật); kiểm tra runtime `Player.tscn` xác nhận `SlashFxSprite` nạp `"purple_impact"` (`5` frame, `24 fps`).
   - Test headless Godot `4.7.2`: **`2,291/2,291` assertions PASS** qua **15/15 bộ test**, `0` regression.
 
+### Tích hợp 8 sheet hiệp sĩ do Đông vẽ lại (`knight_tam.zip`) — Hoàn thành & QA PASS
+
+- **8 sheet thay bản GĐ5 cũ (`godot/art/knight/`):** `slide.png` (6f), `plunge.png` (4f), `parry.png` (4f), `execution.png` (6f), `charge.png` (4f), `ledge_grab.png` (4f), `wall_climb.png` (5f gồm `wall_jump`), `prayer_cast.png` (4f) — bản do anh Đông vẽ lại khớp phong cách hiệp sĩ gốc (giáp thép tối có chi tiết, áo choàng đỏ có shading).
+- **Giữ nguyên 100%:** `17` sheet cũ còn lại, `air_dash.png`, `godot/art/knight/knight_red_cape.json` và toàn bộ code gameplay (`player.gd` / `player_state_machine.gd`).
+- **Kết quả QA:**
+  - `python tools/knight_sheet/qa_knight_sheets.py`: **PASS** (`26` PNG, `135` frame, `0` lỗi, `0` cảnh báo trên cả 8 sheet mới, `alpha` chỉ `0/255`, `104×64`/frame, khớp JSON).
+  - Kiểm tra thị giác 8 sheet mới + `air_dash.png`: khớp phong cách gốc, `slide` khác rõ `air_dash`, đọc rõ từng động tác.
+  - Test headless Godot `4.7.2`: **`2,291/2,291` assertions PASS** qua **15/15 bộ test**, `0` regression.
+- **Ghi chú follow-up FX (không vẽ dính vào sheet):** `parry`/`charge` cần thêm FX lóe sáng vàng / tụ lực cam từ code để phân biệt tức thì; `prayer_cast` cần FX vòng rune cầu nguyện từ code; `execution`/`plunge` có thể bổ sung FX vệt đâm/chém dọc từ code (chờ anh Đông playtest duyệt cuối).
+
 ---
 
 ## Trạng thái GĐ4 + GĐ4 Polish (Đã hoàn thành trước GĐ5)
