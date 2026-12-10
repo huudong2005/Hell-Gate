@@ -23,6 +23,8 @@ const PLAYER_ARTPASS_JSON_PATH := "res://art/player_sheet_artpass.json"
 const PLAYER_SHEET_PATH := "res://art/player_sheet.png"
 const SLASH_JSON_PATH := "res://fx/sword-slash.json"
 const SLASH_PNG_PATH := "res://fx/sword-slash.png"
+const PURPLE_IMPACT_JSON_PATH := "res://art/fx/purple_impact.json"
+const PURPLE_IMPACT_PNG_PATH := "res://art/fx/purple_impact.png"
 const FIRE_RING_JSON_PATH := "res://fx/fire-ring.json"
 const FLAME_PILLAR_JSON_PATH := "res://fx/flame-pillar.json"
 const HEAL_FX_JSON_PATH := "res://fx/heal.json"
@@ -81,6 +83,7 @@ var _state: _PlayerStateMachine.StateSnapshot = _PlayerStateMachine.StateSnapsho
 var _weapon_data: Dictionary = {}
 var _slash_spec: Dictionary = {}
 var _slash_anim_name: String = "sword-slash"
+var _using_purple_impact_fx: bool = false
 var _was_frozen: bool = false
 var _is_dead: bool = false
 
@@ -1282,6 +1285,7 @@ func _setup_player_animations() -> void:
 
 
 func _setup_weapon_fx() -> void:
+	_using_purple_impact_fx = false
 	_slash_spec = _PixelfxLoader.load_into_animated_sprite(
 		slash_fx_sprite,
 		SLASH_JSON_PATH,
@@ -1293,11 +1297,76 @@ func _setup_weapon_fx() -> void:
 	else:
 		push_warning("Failed to load sword-slash pixelfx: %s" % str(_slash_spec.get("error", "")))
 
+	_try_load_purple_impact_fx()
+
 	slash_fx_sprite.position = Vector2(18.0, -16.0)
 	slash_fx_sprite.offset = Vector2(4.0, -4.0)
 	slash_fx_sprite.visible = false
 	if not slash_fx_sprite.animation_finished.is_connected(_on_slash_fx_finished):
 		slash_fx_sprite.animation_finished.connect(_on_slash_fx_finished)
+
+
+func _try_load_purple_impact_fx() -> bool:
+	if slash_fx_sprite == null:
+		return false
+	if not FileAccess.file_exists(PURPLE_IMPACT_JSON_PATH) or not ResourceLoader.exists(PURPLE_IMPACT_PNG_PATH):
+		return false
+	var tex := load(PURPLE_IMPACT_PNG_PATH) as Texture2D
+	if tex == null:
+		return false
+
+	var ss_res := _SpriteSheetLoader.build_sprite_frames_from_json(PURPLE_IMPACT_JSON_PATH, tex)
+	if bool(ss_res.get("ok", false)) and ss_res.get("frames") is SpriteFrames:
+		var ss_frames := ss_res["frames"] as SpriteFrames
+		if ss_frames.has_animation("purple_impact"):
+			slash_fx_sprite.sprite_frames = ss_frames
+			slash_fx_sprite.centered = true
+			_slash_anim_name = "purple_impact"
+			_using_purple_impact_fx = true
+			return true
+		var anim_names := ss_frames.get_animation_names()
+		if not anim_names.is_empty():
+			slash_fx_sprite.sprite_frames = ss_frames
+			slash_fx_sprite.centered = true
+			_slash_anim_name = str(anim_names[0])
+			_using_purple_impact_fx = true
+			return true
+
+	# Fallback for flat JSON format: { frame_size, frames, fps, loop, columns? }
+	var raw_loaded := _SpriteSheetLoader.load_json_dict(PURPLE_IMPACT_JSON_PATH)
+	if not bool(raw_loaded.get("ok", false)):
+		return false
+	var data: Dictionary = raw_loaded["data"]
+	var fs_raw: Variant = data.get("frame_size", [64, 64])
+	var frame_size := Vector2i(64, 64)
+	if fs_raw is Array and (fs_raw as Array).size() >= 2:
+		frame_size = Vector2i(maxi(1, int(fs_raw[0])), maxi(1, int(fs_raw[1])))
+
+	var sheet_cols := maxi(1, int(floorf(float(tex.get_width()) / float(frame_size.x))))
+	var columns := maxi(1, int(data.get("columns", data.get("cols", sheet_cols))))
+	var frame_count := maxi(1, int(data.get("frames", data.get("frame_count", sheet_cols))))
+	var fps := maxf(1.0, float(data.get("fps", 24.0)))
+	var loop := bool(data.get("loop", false))
+
+	var frames := SpriteFrames.new()
+	if frames.has_animation("default"):
+		frames.remove_animation("default")
+	frames.add_animation("purple_impact")
+	frames.set_animation_speed("purple_impact", fps)
+	frames.set_animation_loop("purple_impact", loop)
+	for i in range(frame_count):
+		var col := i % columns
+		var row := int(floorf(float(i) / float(columns)))
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(col * frame_size.x, row * frame_size.y, frame_size.x, frame_size.y)
+		frames.add_frame("purple_impact", atlas)
+
+	slash_fx_sprite.sprite_frames = frames
+	slash_fx_sprite.centered = true
+	_slash_anim_name = "purple_impact"
+	_using_purple_impact_fx = true
+	return true
 
 
 func _setup_hurtbox() -> void:
@@ -1673,7 +1742,7 @@ func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
 	slash_fx_sprite.speed_scale = 1.0
 
 	var dir_x := -1.0 if facing < 0 else 1.0
-	if not bool(_slash_spec.get("ok", false)):
+	if not _using_purple_impact_fx and not bool(_slash_spec.get("ok", false)):
 		return
 	slash_fx_sprite.position = Vector2(dir_x * 18.0, -16.0)
 	slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
@@ -1683,37 +1752,37 @@ func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
 				slash_fx_sprite.position = Vector2(dir_x * 18.0, -16.0)
 				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
 				slash_fx_sprite.scale = Vector2(0.80, 0.80)
-				slash_fx_sprite.speed_scale = 2.5
+				slash_fx_sprite.speed_scale = 1.15 if _using_purple_impact_fx else 2.5
 			1:
 				slash_fx_sprite.position = Vector2(dir_x * 18.0, -16.0)
 				slash_fx_sprite.offset = Vector2(dir_x * 4.0, 4.0)
 				slash_fx_sprite.flip_v = true
 				slash_fx_sprite.scale = Vector2(0.84, 0.84)
-				slash_fx_sprite.speed_scale = 2.5
+				slash_fx_sprite.speed_scale = 1.15 if _using_purple_impact_fx else 2.5
 			2:
 				slash_fx_sprite.position = Vector2(dir_x * 22.0, -16.0)
 				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
 				slash_fx_sprite.scale = Vector2(0.92, 0.58)
-				slash_fx_sprite.speed_scale = 2.6
+				slash_fx_sprite.speed_scale = 1.20 if _using_purple_impact_fx else 2.6
 			3:
 				slash_fx_sprite.position = Vector2(dir_x * 18.0, -18.0)
 				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
 				slash_fx_sprite.rotation = dir_x * 0.22
 				slash_fx_sprite.scale = Vector2(0.88, 1.05)
-				slash_fx_sprite.speed_scale = 2.2
+				slash_fx_sprite.speed_scale = 1.05 if _using_purple_impact_fx else 2.2
 			4:
 				slash_fx_sprite.position = Vector2(dir_x * 20.0, -16.0)
 				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
 				slash_fx_sprite.rotation = dir_x * 0.14
 				slash_fx_sprite.scale = Vector2(0.96, 0.96)
 				slash_fx_sprite.modulate = Color("#ffd2a6")
-				slash_fx_sprite.speed_scale = 1.8
+				slash_fx_sprite.speed_scale = 1.00 if _using_purple_impact_fx else 1.8
 			5:
 				slash_fx_sprite.position = Vector2(dir_x * 24.0, -17.0)
 				slash_fx_sprite.offset = Vector2(dir_x * 4.0, -4.0)
 				slash_fx_sprite.scale = Vector2(1.22, 1.22)
 				slash_fx_sprite.modulate = Color("#ffcf86")
-				slash_fx_sprite.speed_scale = 0.95
+				slash_fx_sprite.speed_scale = 0.85 if _using_purple_impact_fx else 0.95
 				var fx_parent := get_parent()
 				if fx_parent != null:
 					_AtmosphereFxBuilder.spawn_burst(
@@ -1730,7 +1799,8 @@ func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
 				slash_fx_sprite.speed_scale = 1.0
 	slash_fx_sprite.visible = true
 	slash_fx_sprite.frame = 0
-	slash_fx_sprite.play(_slash_anim_name)
+	if slash_fx_sprite.sprite_frames != null and slash_fx_sprite.sprite_frames.has_animation(_slash_anim_name):
+		slash_fx_sprite.play(_slash_anim_name)
 
 
 func _hide_slash_fx() -> void:

@@ -73,6 +73,18 @@
   - `python tools/knight_sheet/qa_knight_sheets.py`: **PASS** (`26` PNG, `135` frame, `37` JSON keys, `0` lỗi, `0` pixel bán trong suốt).
   - Test headless Godot `4.7.2`: **`2,291/2,291` assertions PASS** qua **15/15 bộ test** (gồm `test_gd5_gameplay.gd` `213/213` và `test_gd3_gameplay.gd` `309/309`), `0` lỗi regression.
 
+### Tách hiệu ứng impact tím (`purple_impact`) cho `SlashFxSprite` — Hoàn thành & QA PASS
+
+- **Tách hiệu ứng (`godot/art/fx/purple_impact.png`, `godot/art/fx/purple_impact.json`, `tools/knight_sheet/extract_purple_impact.py`):**
+  - Tách trực tiếp 5 frame vòng cung chém trắng/tím & tàn năng lượng tím từ sheet gốc `godot/art/knight_red_cape.png` (`Combo 2 f2`, `Combo 1 f7`, `Combo 2 f3`, `Skill – Dark Leap f0`, `Effects #1`), không vẽ mới từ đầu, không lẫn pixel nhân vật hay chữ nhãn.
+  - Kích thước `640×96` (`5` frame × `128×96`, pivot `[48, 52]`, `24 fps`, `loop: false`), `alpha` sạch tuyệt đối `0/255` (`0` pixel bán trong suốt, `0` pixel đỏ áo choàng, `0` chạm mép).
+  - Tuyệt đối giữ nguyên toàn bộ `26` sheet trong `godot/art/knight/` (không sửa file nhân vật nào).
+- **Nối vào `SlashFxSprite` (`godot/scripts/player.gd`):**
+  - `_try_load_purple_impact_fx()` nạp `purple_impact.json` + `purple_impact.png` vào `SlashFxSprite` (`animation = "purple_impact"`), thay arc chém `sword-slash` cũ khi kiếm chém; giữ nguyên `_config.combat_timing` (`hit_stop = 0.14s`), hit-flash trên quái, `sword-combo` burst ở combo6, các hiệu ứng `pixelfx` khác và căn chỉnh theo lưỡi kiếm.
+- **Kết quả QA:**
+  - Pixel/JSON **PASS** (`5` frame × `128×96`, `alpha` chỉ `0/255`, `0` pixel nhân vật); kiểm tra runtime `Player.tscn` xác nhận `SlashFxSprite` nạp `"purple_impact"` (`5` frame, `24 fps`).
+  - Test headless Godot `4.7.2`: **`2,291/2,291` assertions PASS** qua **15/15 bộ test**, `0` regression.
+
 ---
 
 ## Trạng thái GĐ4 + GĐ4 Polish (Đã hoàn thành trước GĐ5)
