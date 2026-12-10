@@ -1783,17 +1783,18 @@ func _trigger_weapon_slash_fx(facing: int, step_idx: int) -> void:
 				slash_fx_sprite.scale = Vector2(1.22, 1.22)
 				slash_fx_sprite.modulate = Color("#ffcf86")
 				slash_fx_sprite.speed_scale = 0.85 if _using_purple_impact_fx else 0.95
-				var fx_parent := get_parent()
-				if fx_parent != null:
-					_AtmosphereFxBuilder.spawn_burst(
-						fx_parent,
-						SWORD_COMBO_FX_JSON_PATH,
-						global_position + Vector2(dir_x * 20.0, -16.0),
-						facing,
-						0.44,
-						3,
-						Color(1.0, 0.92, 0.78, 0.92)
-					)
+				if not _using_purple_impact_fx:
+					var fx_parent := get_parent()
+					if fx_parent != null:
+						_AtmosphereFxBuilder.spawn_burst(
+							fx_parent,
+							SWORD_COMBO_FX_JSON_PATH,
+							global_position + Vector2(dir_x * 20.0, -16.0),
+							facing,
+							0.44,
+							3,
+							Color(1.0, 0.92, 0.78, 0.92)
+						)
 			_:
 				slash_fx_sprite.scale = Vector2(1.0, 1.0)
 				slash_fx_sprite.speed_scale = 1.0

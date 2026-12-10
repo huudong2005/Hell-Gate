@@ -270,11 +270,16 @@ func _test_player_torch_light_and_combat_fx(logs: Array[String]) -> void:
 		_assert_true(energy_strong > energy_dim and energy_dim > 0.0, "TorchLight energy decreases across tiers 2 -> 1 -> 0 (%.2f > %.2f > 0)" % [energy_strong, energy_dim], logs)
 		_assert_true(scale_strong > scale_dim and scale_dim > 0.0, "TorchLight texture_scale decreases across tiers 2 -> 1 (%.2f > %.2f)" % [scale_strong, scale_dim], logs)
 
-	# 2. Combat FX: sword-combo on warden_blade combo6
+	# 2. Combat FX: warden_blade combo6 (purple_impact only, no extra sword-combo burst; fallback still spawns burst)
 	var children_before := arena.get_child_count()
 	player.call("_trigger_weapon_slash_fx", 1, 5)
-	_assert_true(arena.get_child_count() > children_before, "warden_blade combo6 spawns sword-combo PixelfxBurst", logs)
 	var sfx := player.get_node("SlashFxSprite") as AnimatedSprite2D
+	if bool(player.get("_using_purple_impact_fx")):
+		_assert_eq(arena.get_child_count(), children_before, "warden_blade combo6 with purple_impact does not spawn extra sword-combo burst", logs)
+		_assert_eq(sfx.visible, true, "SlashFxSprite visible on combo6", logs)
+		_assert_eq(sfx.animation, &"purple_impact", "SlashFxSprite animation == purple_impact on combo6", logs)
+	else:
+		_assert_true(arena.get_child_count() > children_before, "warden_blade combo6 fallback spawns sword-combo PixelfxBurst", logs)
 	_assert_eq(sfx.scale, Vector2(1.22, 1.22), "SlashFxSprite combo6 scale preserved (1.22, 1.22)", logs)
 
 	# 3. Combat FX: heal on player_healed

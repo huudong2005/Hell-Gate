@@ -95,6 +95,11 @@
   - Test headless Godot `4.7.2`: **`2,291/2,291` assertions PASS** qua **15/15 bộ test**, `0` regression.
 - **Ghi chú follow-up FX (không vẽ dính vào sheet):** `parry`/`charge` cần thêm FX lóe sáng vàng / tụ lực cam từ code để phân biệt tức thì; `prayer_cast` cần FX vòng rune cầu nguyện từ code; `execution`/`plunge` có thể bổ sung FX vệt đâm/chém dọc từ code (chờ anh Đông playtest duyệt cuối).
 
+### Bỏ 2 hiệu ứng chém thừa nhỏ sau đòn combo 6 — Hoàn thành & QA PASS
+
+- **Nguyên nhân & bản sửa (`godot/scripts/player.gd`):** Trong `_trigger_weapon_slash_fx()` nhánh `step_idx == 5` (combo 6), bọc `_AtmosphereFxBuilder.spawn_burst(..., SWORD_COMBO_FX_JSON_PATH, ...)` trong `if not _using_purple_impact_fx:` để bỏ hoàn toàn burst `sword-combo` thừa khi đang dùng `purple_impact` — đòn 6 giờ chỉ phát đúng `1` vòng cung impact chính `purple_impact` (giữ nguyên toàn bộ `5` frame của `purple_impact.png`, giữ nguyên đòn `0..4`, `scale (1.22, 1.22)`, `modulate (#ffcf86)`, timing/damage/hit-stop/knockback, `dash_strike` tier 2 và toàn bộ `26` sheet trong `godot/art/knight/`).
+- **Test & QA (`godot/scripts/tests/test_gd4_atmosphere.gd`):** Cập nhật assertion combo 6 xác nhận không spawn burst `sword-combo` thừa khi `_using_purple_impact_fx == true` và vẫn phát `purple_impact` trên `SlashFxSprite`. Test headless Godot `4.7.2`: **`2,293/2,293` assertions PASS** qua **15/15 bộ test** (`test_gd4_atmosphere.gd` `366/366`, `test_gd5_gameplay.gd` `213/213`, `test_gd3_gameplay.gd` `309/309`), `0` regression.
+
 ---
 
 ## Trạng thái GĐ4 + GĐ4 Polish (Đã hoàn thành trước GĐ5)
