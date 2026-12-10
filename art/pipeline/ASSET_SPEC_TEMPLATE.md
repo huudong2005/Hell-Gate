@@ -1,0 +1,21 @@
+# Asset Specification
+
+- Asset ID: `[ID]`
+- Display name: `[NAME]`
+- Type: `[character / enemy / boss / tileset / background / prop / VFX]`
+- Owner: `[AGENT]`
+- Reviewer: `[ART DIRECTOR / QA]`
+- Art Bible version: `[VERSION]`
+- Status: `BRIEF`
+- Intended use/scene: `[SCENE OR USE]`
+- Prompt: `[PATH OR TEXT]`
+- References and rights/source: `[DETAILS]`
+- Generation tool/model/date: `[DETAILS]`
+- Original file: `[PATH]`
+- Edited file: `[PATH]`
+- Dimensions/frame layout: `[ACTUAL OR PROPOSED]`
+- Pivot/anchor/ground line: `[DETAILS]`
+- Godot import settings: `[DETAILS]`
+- QA findings: `[DETAILS]`
+- Art review: `[PENDING / APPROVED / REJECTED]`
+- Integration verification: `[PENDING / PASS / FAIL]`
