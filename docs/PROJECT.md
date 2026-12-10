@@ -100,6 +100,19 @@
 - **Nguyên nhân & bản sửa (`godot/scripts/player.gd`):** Trong `_trigger_weapon_slash_fx()` nhánh `step_idx == 5` (combo 6), bọc `_AtmosphereFxBuilder.spawn_burst(..., SWORD_COMBO_FX_JSON_PATH, ...)` trong `if not _using_purple_impact_fx:` để bỏ hoàn toàn burst `sword-combo` thừa khi đang dùng `purple_impact` — đòn 6 giờ chỉ phát đúng `1` vòng cung impact chính `purple_impact` (giữ nguyên toàn bộ `5` frame của `purple_impact.png`, giữ nguyên đòn `0..4`, `scale (1.22, 1.22)`, `modulate (#ffcf86)`, timing/damage/hit-stop/knockback, `dash_strike` tier 2 và toàn bộ `26` sheet trong `godot/art/knight/`).
 - **Test & QA (`godot/scripts/tests/test_gd4_atmosphere.gd`):** Cập nhật assertion combo 6 xác nhận không spawn burst `sword-combo` thừa khi `_using_purple_impact_fx == true` và vẫn phát `purple_impact` trên `SlashFxSprite`. Test headless Godot `4.7.2`: **`2,293/2,293` assertions PASS** qua **15/15 bộ test** (`test_gd4_atmosphere.gd` `366/366`, `test_gd5_gameplay.gd` `213/213`, `test_gd3_gameplay.gd` `309/309`), `0` regression.
 
+### Concept nhân vật chính Warden (Art Department — Nhiệm vụ #1) — `GENERATED` (chờ anh Đông duyệt)
+
+- **Mục tiêu & Phạm vi:** Chuẩn hóa bản sắc **Warden — Hiệp sĩ Áo choàng đỏ** (`Grounded Iron Warden`) giải quyết độ lệch giữa sheet gốc và 8 sheet `tam` trước khi vẽ bất kỳ animation sheet mới nào. **KHÔNG** chạm `godot/art/knight/`, **KHÔNG** sửa `art/bible/ART_BIBLE.md` trước khi duyệt cuối, **KHÔNG** tự đánh dấu `APPROVED`/`INTEGRATED`.
+- **Sản phẩm bàn giao (`art/generated/characters/warden/concept/`):**
+  - `warden_concept_main.png` (`1024×1024`, RGBA, alpha `0/255`): concept chính hướng phải, dáng nặng/chắc Soulslike, mũ trụ kín khe song sắt ngục, giáp thép tối khử ám tím, áo choàng đỏ khô rách tà, kiếm `warden_blade`, mắt xích đứt, không đèn lồng / không capirote / không FX dính nhân vật.
+  - `warden_reference_sheet.png` (`1344×756`, RGBA, alpha `0/255`): 3 góc nhìn toàn thân (Front / Side hướng phải / Back) cùng ground line + 4 cận cảnh chi tiết (mũ, giáp vai/ngực + xích, áo choàng + điểm neo, kiếm `warden_blade`), sạch chữ hoàn toàn.
+  - `warden_104x64_scale_proof.png` (`104×64`, RGBA nền trong suốt, alpha `0/255`): bản chứng minh tỷ lệ kỹ thuật (`cao 40 px`, chân chạm `y=59`, kiếm `26.83 px`, chỉ dùng kiểm chứng tỷ lệ).
+- **Hồ sơ kỹ thuật & Prompt:** [art/characters/warden/ASSET_SPEC.md](file:///D:/Job/web-factory/projects/Hell_Gate/art/characters/warden/ASSET_SPEC.md) (`Status: GENERATED`, bảng màu giữ `PROPOSED`), [art/prompts/warden_concept_prompt.md](file:///D:/Job/web-factory/projects/Hell_Gate/art/prompts/warden_concept_prompt.md).
+- **Kết quả kiểm duyệt:**
+  - **Art Director:** `ART-DIRECTOR PASS — chờ anh Đông duyệt cuối` (khóa 2 điểm nhỏ cho bước sprite sau: thống nhất tay cầm kiếm tay phải/phía trước khi quay phải và điểm neo áo choàng quấn cổ phủ 2 vai).
+  - **QA (headless):** `PASS kỹ thuật` (`0` pixel bán trong suốt trên cả 3 PNG, `godot/art/knight/` nguyên vẹn, `qa_knight_sheets.py` PASS `26 file, 135 frame`).
+  - **Chờ duyệt cuối:** Anh Đông xem ảnh concept và chốt trước khi chuyển `APPROVED` và cập nhật `art/bible/ART_BIBLE.md`.
+
 ---
 
 ## Trạng thái GĐ4 + GĐ4 Polish (Đã hoàn thành trước GĐ5)
