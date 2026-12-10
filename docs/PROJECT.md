@@ -113,6 +113,19 @@
   - **QA (headless):** `PASS kỹ thuật` (`0` pixel bán trong suốt trên cả 3 PNG, `godot/art/knight/` nguyên vẹn, `qa_knight_sheets.py` PASS `26 file, 135 frame`).
   - **Chờ duyệt cuối:** Anh Đông xem ảnh concept và chốt trước khi chuyển `APPROVED` và cập nhật `art/bible/ART_BIBLE.md`.
 
+### Biến thể Concept Warden v2 (`concept-v2` — Đổi mũ, dáng cao ~7 đầu) — `GENERATED` (chờ anh Đông duyệt)
+
+- **Mục tiêu & Phạm vi:** Tạo biến thể v2 theo bố cục/palette/không khí Gothic của ảnh tham khảo [penitent-knight-ref-chatgpt-20261210.png](file:///D:/Job/web-factory/projects/Hell_Gate/docs/references/penitent-knight-ref-chatgpt-20261210.png) (lưu tại `docs/references/`, KHÔNG trong `godot/art/`), giữ dáng cao, chân dài **~7 đầu không tính mũ** (không ép nén về 5.5 đầu / 38–40 px của v1; chiều cao sprite trong game chốt sau khi anh Đông duyệt), **ĐỔI MŨ** sang mũ trụ kín bo tròn Warden và loại bỏ 100% biểu tượng Công giáo Tây Ban Nha + chữ. **KHÔNG** chạm `godot/art/knight/`, **KHÔNG** sửa `art/bible/ART_BIBLE.md`, **KHÔNG** tự đánh dấu `APPROVED`/`INTEGRATED`.
+- **Sản phẩm bàn giao (`art/generated/characters/warden/concept-v2/`):**
+  - `warden_concept_v2_main.png` (`832×1248`, RGBA, alpha `0/255`): dáng cao ~7 đầu hướng phải, mũ trụ kín bo tròn Warden (sống mũ thấp, khe song sắt ngục), áo choàng đỏ khô rách tà thêu vàng cổ quấn cổ phủ 2 vai sau lưng, cầm kiếm `warden_blade` trang trí cầu kỳ bằng **tay phải**, mắt xích đứt ở thắt lưng, 0% capirote/gai/hào quang/biểu tượng tôn giáo/chữ/FX.
+  - `warden_reference_sheet_v2.png` (`1344×756`, RGBA, alpha `0/255`): bố cục 4 khu vực chuẩn (hero lớn bên trái, 3 góc Front/Side/Back ở giữa-trên, 4 cận cảnh mũ/giáp-xích/áo choàng thêu vàng/kiếm bên phải, hàng 5 động tác nhỏ ở dưới cùng ground line) — 100% mũ Warden tròn, 0% tượng Đức Mẹ / cờ thánh giá / thánh giá / chữ / vệt chém FX.
+  - `warden_v2_104x64_scale_proof.png` (`104×64`, RGBA nền trong suốt, alpha `0/255`): thử nghiệm tỷ lệ dáng cao ~7 đầu (`cao 48 px`, chân chạm `y=59`, cầm kiếm tay phải; chỉ dùng thử tỷ lệ).
+- **Hồ sơ & Prompt:** [art/characters/warden/ASSET_SPEC.md](file:///D:/Job/web-factory/projects/Hell_Gate/art/characters/warden/ASSET_SPEC.md) (§8, `Status (v2): GENERATED`, bảng màu bổ sung vàng cổ giữ `PROPOSED`), [art/prompts/warden_concept_v2_prompt.md](file:///D:/Job/web-factory/projects/Hell_Gate/art/prompts/warden_concept_v2_prompt.md).
+- **Kết quả kiểm duyệt:**
+  - **Art Director:** `ART-DIRECTOR PASS (v2) — chờ anh Đông duyệt cuối` (đổi mũ triệt để 100%, bỏ sạch biểu tượng Công giáo & chữ, đạt 100% 2 khóa v1 về tay phải cầm kiếm và áo choàng quấn cổ phủ 2 vai).
+  - **QA (headless):** `PASS kỹ thuật` (`0` pixel bán trong suốt trên cả 3 PNG v2, `godot/art/knight/` & `art/bible/ART_BIBLE.md` nguyên vẹn, `qa_knight_sheets.py` PASS `26 file, 135 frame`).
+  - **Chờ duyệt cuối:** Anh Đông so sánh v1 vs v2 và chốt phương án + chiều cao sprite trong game trước khi chuyển `APPROVED` và cập nhật `art/bible/ART_BIBLE.md`.
+
 ---
 
 ## Trạng thái GĐ4 + GĐ4 Polish (Đã hoàn thành trước GĐ5)

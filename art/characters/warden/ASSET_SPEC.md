@@ -179,3 +179,64 @@ Art Director chọn **1 chuẩn duy nhất** làm nền tảng cho Concept và t
   1. **`warden_concept_main.png` (`AspectRatio: 1:1`):** Giữ nguyên nội dung Prompt 1 trong `warden_concept_prompt.md`, nhấn mạnh thêm `sturdy ~5.5-head proportions`, `neutral cold dark iron, NO purple or lavender tint`, `length about 70% of character height`, `zero ground props, zero halo`. Kết quả đạt ngay lượt 1 (`1024×1024`), sạch hoàn toàn.
   2. **`warden_reference_sheet.png` (`AspectRatio: 16:9`):** Dùng trực tiếp ảnh gốc của `warden_concept_main` làm `ImagePaths` đầu vào theo đúng hướng dẫn §3; áp dụng Prompt 2 trong `warden_concept_prompt.md` kèm ràng buộc mạnh `STRICTLY ZERO TEXT, ZERO LABELS, ZERO LETTERS, ZERO NUMBERS, ZERO WATERMARKS` và bố cục lưới 2×2 thoáng cho 4 ô cận cảnh bên phải. Kết quả đạt đồng bộ 100% với concept chính ngay lượt 1 (`1344×756`), không có chữ lỗi/gibberish text.
   3. **`warden_104x64_scale_proof.png` (`104×64 px`, nền trong suốt):** Dựng pixel-cluster trực tiếp bằng bảng màu `PROPOSED` ở §4 (`#0F0B10`, `#23252F`–`#B8C2D4`, `#330D14`–`#9E3339`, `#4F5666`–`#C6CEDE`, `#3B2822`/`#5E3E30`, `#B8782A`/`#E2A84B`), viền `1 px` `#0F0B10`, qua 2 vòng tinh chỉnh hình khối (lấp đặc nếp gấp áo choàng, mở thế chân Soulslike, tiết chế rim light ấm, khóa nét kiếm góc 2:1) để đạt thông số chính xác: cao đứng `40 px` (`y = 20..59`), chân chạm `y = 59`, trục thân `x = 52.0`, chiều dài kiếm `26.83 px`, `0` pixel bán trong suốt.
+
+---
+
+## 8. Biến Thể Concept v2 (`concept-v2`) — Trạng thái: `GENERATED`
+
+- **Variant ID:** `char_warden_concept_v2`
+- **Status (v2):** `GENERATED` *(đã sinh đủ 3 file ngày `2026-12-10` theo tỷ lệ dáng cao ~7 đầu của anh Đông; chờ Art Director & QA duyệt; giữ nguyên trạng thái v1 ở trên)*
+- **Owner:** `character-animation`
+- **Reviewer:** `art-director, qa`
+- **Prompt v2:** [warden_concept_v2_prompt.md](file:///D:/Job/web-factory/projects/Hell_Gate/art/prompts/warden_concept_v2_prompt.md) *(cập nhật theo chỉ đạo khẩn của anh Đông ngày 10/12/2026: giữ dáng cao, chân dài ~7 đầu không tính mũ như ảnh tham khảo `penitent-knight-ref-chatgpt-20261210.png`, không ép nén về 5.5 đầu / 38–40 px)*
+- **Generation tool/model/date (v2):**
+  - `warden_concept_v2_main.png`: `generate_image` (`AspectRatio: 2:3`, `2026-12-10`), chuyển lossless sang 32-bit RGBA PNG bằng `.NET System.Drawing`.
+  - `warden_reference_sheet_v2.png`: `generate_image` (`AspectRatio: 16:9`, `2026-12-10`) dùng trực tiếp `warden_concept_v2_main` làm `ImagePaths` tham chiếu để khóa 100% dáng cao ~7 đầu, mũ trụ tròn Warden, tay phải cầm kiếm và áo choàng thêu vàng quấn cổ phủ 2 vai; chuyển lossless sang 32-bit RGBA PNG bằng `.NET System.Drawing`.
+  - `warden_v2_104x64_scale_proof.png`: Hand-crafted pixel-cluster script bằng Python chuẩn (`zlib`/`struct`, `2026-12-10`) dựng ở tỷ lệ dáng cao ~7 đầu (`48 px` / ~6.9 đầu, không nén về 38–40 px) để thử nghiệm độ đọc silhouette v2 trong khung `104×64`.
+- **Nguồn cảm hứng bố cục/palette v2:** `docs/references/penitent-knight-ref-chatgpt-20261210.png` *(CHỈ mượn dáng cao ~7 đầu, không khí/palette trầm, bố cục sheet 4 khu vực và độ cầu kỳ của áo choàng thêu vàng/kiếm; tuyệt đối KHÔNG sao chép mũ, tượng hay biểu tượng tôn giáo)*.
+- **Output Directory (v2):** `art/generated/characters/warden/concept-v2/`
+  1. `art/generated/characters/warden/concept-v2/warden_concept_v2_main.png` (`832×1248 px`, RGBA, alpha nhị phân `{255}`, `0` pixel bán trong suốt `1..254`, `1,326,755 bytes`)
+  2. `art/generated/characters/warden/concept-v2/warden_reference_sheet_v2.png` (`1344×756 px`, RGBA, alpha nhị phân `{255}`, `0` pixel bán trong suốt `1..254`, `1,554,180 bytes`)
+  3. `art/generated/characters/warden/concept-v2/warden_v2_104x64_scale_proof.png` (`104×64 px`, RGBA nền trong suốt, alpha nhị phân `{0, 255}`, `0` pixel bán trong suốt `1..254`, `820 bytes`, `opaque=1030`, `trans=5626`, bbox `(34,12)..(71,59)`, cao thử nghiệm dáng ~7 đầu = `48 px` / ~6.9 đầu, chân chạm `y = 59`, trục thân `x = 52.5`, kiếm tay phải dài `31.30 px`)
+- **Art review (v2):** `ART-DIRECTOR PASS (v2) — chờ anh Đông duyệt cuối` (2026-12-10, giữ nguyên `Status (v2): GENERATED`, chưa đổi sang `APPROVED`/`INTEGRATED`).
+  - **Concept chính v2 (`warden_concept_v2_main.png`) & Reference Sheet v2 (`warden_reference_sheet_v2.png`):** **ĐẠT XUẤT SẮC TOÀN DIỆN.**
+    1. *Đổi mũ triệt để 100%:* Toàn bộ ảnh chính, ảnh hero trái, 3 góc turnaround (Front/Side/Back), ô cận cảnh mũ và cả 5/5 động tác nhỏ ở dưới đều là **mũ trụ kín bo tròn Warden** (sống mũ thấp, khe mắt ngang + khe thở dọc song sắt ngục, viền vàng cổ mảnh) — **0% capirote nhọn, 0% gai, 0% hào quang**.
+    2. *Tỷ lệ đúng chỉ đạo anh Đông:* Giữ trọn dáng cao, chân dài **~7 đầu không tính mũ** đúng như ảnh tham khảo `penitent-knight-ref-chatgpt-20261210.png` (không nén về 5.5 đầu của v1).
+    3. *Biểu tượng & Độ sạch 100%:* **0% tượng Đức Mẹ, 0% cờ thánh giá, 0% thánh giá trên lưng áo/kiếm/giáp, 0% chữ/nhãn, 0% vệt chém FX ở hàng 5 pose nhỏ, 0% đèn lồng vắt hông, 0% sương tím/halo.** Motif Hell Gate (song sắt ngục, mắt xích đứt ở thắt lưng, họa tiết hình học thêu vàng cổ) thể hiện cực kỳ tự nhiên và có khí chất Gothic cổ xưa.
+    4. *2 khóa v1 đạt 100%:* Thống nhất hoàn toàn **cầm kiếm tay phải** khi hướng phải (ảnh chính, Front, Side, pose nhỏ) và **áo choàng đỏ khô thêu vàng quấn cổ phủ 2 vai sau lưng** nhất quán cả 3 góc lẫn ô cận cảnh. Bố cục 4 khu vực cực gọn, chuyên nghiệp.
+  - **Về `warden_v2_104x64_scale_proof.png` (`104×64`):** Đạt vai trò **kiểm chứng thử nghiệm tỷ lệ ~7 đầu** (`48 px` cao, chân `y=59`, kiếm tay phải, alpha nhị phân `0/255`). Lưu ý kỹ thuật để anh Đông cân nhắc khi chốt chiều cao sprite sau duyệt v2: ở chiều cao `48 px` trong khung `64 px`, khoảng đệm đỉnh đầu còn `12 px` (sẽ khá sát trần khung cho các động tác giơ kiếm cao như `combo1`/`plunge`/`prayer_cast` nếu giữ nguyên `104×64`); ngoài ra bản script này chỉ dùng thử tỷ lệ, **KHÔNG dùng làm khuôn pixel sản xuất cuối**.
+- **QA findings (v2):** `QA PASS kỹ thuật` (2026-12-10, kiểm tra code + headless bằng Python PNG decoder, KHÔNG chơi thử, `0` lỗi chặn):
+  - **Format & Alpha nhị phân `0/255`:** Cả 3 PNG v2 8-bit RGBA (`warden_concept_v2_main.png` `832×1248`, `warden_reference_sheet_v2.png` `1344×756`, `warden_v2_104x64_scale_proof.png` `104×64`) có **`0` pixel bán trong suốt (`1..254`)**, kích thước & dung lượng khớp 100% spec §8.
+  - **Scale proof v2 `104×64`:** BBox `(34,12)..(71,59)`, 1 thành phần liên thông (`1,030 px` opaque, `5,626 px` transparent), **chân chạm đúng `y=59`**, cao thử nghiệm **`48 px`** (~6.9 đầu, không nén về `38–40 px`), không chạm mép biên, 21 màu opaque khớp bảng màu `PROPOSED` §4 + §8.2 (`0` màu ám tím).
+  - **Thị giác & Phạm vi:** 100% mũ trụ tròn Warden (0% capirote/gai/hào quang), 0% tượng Đức Mẹ / cờ thánh giá / thánh giá trên áo & kiếm, 0% chữ, 0% vệt chém FX; `docs/references/penitent-knight-ref-chatgpt-20261210.png` đúng thư mục (không có trong `godot/art/`); `godot/art/knight/` & `art/bible/ART_BIBLE.md` nguyên vẹn (`qa_knight_sheets.py` PASS `26 file, 135 frame`).
+
+### 8.1. Bảng đối chiếu GIỮ vs ĐỔI BẮT BUỘC từ ảnh tham khảo (`penitent-knight-ref-chatgpt-20261210.png`)
+
+| Hạng mục | GIỮ / KẾ THỪA (cho Warden v2) | ĐỔI BẮT BUỘC — CẤM GIỮ NGUYÊN |
+|---|---|---|
+| **Mũ giáp** | Độ sờn rèn thô của thép cũ và điểm nẹp đồng/vàng cổ rất mảnh đồng bộ với giáp. | **BỎ 100%** mũ nhọn *capirote* cao, đinh/gai cắm quanh mũ, cằm hở, và vòng hào quang vàng sau đầu (trên cả ảnh lớn, 3 góc turnaround, ô cận cảnh mũ, và cả hàng động tác nhỏ). **THAY BẰNG** mũ trụ kín bo tròn của Warden v1 (sống mũ thấp, khe mắt ngang + khe thở dọc kiểu song sắt ngục). |
+| **Biểu tượng & Nền phải** | Không khí Gothic u tối cổ xưa, nền tối sạch tương phản cao. | **BỎ 100%** tượng Đức Mẹ đội hào quang ở mép phải, cờ rủ thánh giá vàng, hình thánh giá thêu trên lưng áo choàng, và mọi thánh giá trên chắn tay kiếm/ngực/đai. **THAY BẰNG** motif riêng Hell Gate: song sắt ngục, mắt xích đứt ở thắt lưng, họa tiết hình học chấn song/xích thêu vàng cổ, dấu ấn ánh đuốc. |
+| **Chữ & Tên nhân vật** | Không dùng chữ trên ảnh; nhân vật giữ nguyên danh tính **Warden** (người gác ngục bị nguyền). | **BỎ 100%** tiêu đề *"The Penitent Knight"*, thánh giá nhỏ dưới tiêu đề, và câu *"A sinner who never stops seeking redemption."* **CẤM thêm bất kỳ chữ/nhãn/watermark nào vào ảnh.** |
+| **Bố cục Reference Sheet** | Bố cục 4 khu vực: (1) ảnh lớn đứng oai vệ bên trái, (2) 3 góc Front/Side/Back ở giữa-trên, (3) 4 cụm cận cảnh bên phải (mũ Warden / giáp ngực-vai-đai xích / áo choàng đỏ thêu vàng / kiếm `warden_blade`), (4) hàng 5 động tác nhỏ ở dưới trên cùng ground line. | Bỏ lá cờ thánh giá & tượng nền bên phải; **bỏ hoàn toàn vệt chém trắng FX** dính trên pose thứ 4 ở hàng động tác nhỏ. |
+| **Áo choàng & Kiếm** | Áo choàng **đỏ khô / đất son trầm** rách tà có **thêu viền vàng cổ**; tấm vải rách thêu vàng giữa hông trước; kiếm `warden_blade` dài trang trí cầu kỳ theo motif song sắt/xích Hell Gate. | Áo choàng khóa cứng kiểu **quấn cổ phủ 2 vai sau lưng** nhất quán ở mọi góc nhìn & cận cảnh; cầm kiếm khóa cứng **tay phải** khi mặt hướng phải (sửa triệt để lỗi đảo tay v1). KHÔNG có đèn lồng vắt hông. |
+| **Tỷ lệ cơ thể & Chiều cao** | **GIỮ NGUYÊN tỷ lệ ảnh tham khảo:** dáng cao, chân dài, **khoảng 7 đầu (không tính mũ)** — chỉ thay mũ nhọn thành mũ trụ tròn Warden. | **KHÔNG** vẽ lại theo tỷ lệ `5.5 đầu`, cao `38–40 px` của concept v1. Chiều cao sprite trong game sẽ được **chốt lại SAU khi anh Đông duyệt biến thể v2**. |
+| **Ràng buộc kỹ thuật game** | Target sprite dự kiến `104×64` (hoặc điều chỉnh sau khi chốt chiều cao v2), chân chạm đất `y = 59`, trục thân `x = 52`. | Alpha nhị phân tuyệt đối `0/255` cho bản kiểm chứng nền trong suốt; không sương tím, không nền giả/halo, không FX dính vào nhân vật. |
+
+### 8.2. Bảng màu bổ sung cho Biến thể v2 (`PROPOSED` — chưa chốt vào `ART_BIBLE.md`)
+
+Kế thừa bảng màu `PROPOSED` ở §4 (giáp thép tối khử ám tím + áo choàng đỏ khô/đất son trầm) và bổ sung dải **vàng máu / vàng thêu cổ** + **nền than nâu trầm** từ hướng thẩm mỹ v2:
+
+| Nhóm bổ sung v2 | Vai trò | Mã Hex (`PROPOSED`) | Ghi chú sử dụng |
+|---|---|---|---|
+| **Nền trầm v2 (Dark Umber Charcoal)** | Nền phẳng concept/reference sheet | `#171316` *(PROPOSED)*, `#221C20` *(PROPOSED)* | Ấm trầm hơn nền xám lạnh v1, làm nổi rõ vàng cổ và đỏ đất son |
+| **Vàng máu / Thêu vàng cổ (Tarnished Antique Gold)** | Đường thêu viền áo choàng, nẹp mảnh trên mũ/giáp, chắn tay kiếm cầu kỳ | `#6E5128` *(PROPOSED)* → `#9E7638` *(PROPOSED)* → `#C69D52` *(PROPOSED)* → `#DFC48A` *(PROPOSED)* | Giữ sắc vàng cổ/xỉn trầm, không dùng vàng chói kiểu hoạt hình; tiết chế để không lấn át độ tối của giáp thép |
+| **Đỏ khô đất son v2 (Deep Dried Crimson)** | Cân chỉnh nhẹ sắc đỏ trầm hài hòa với chỉ thêu vàng | `#3A0F16` *(PROPOSED)* → `#5E1922` *(PROPOSED)* → `#80242D` *(PROPOSED)* | Tiếp tục **CẤM đỏ tươi (`#D82020`+)** — giữ đỏ tươi cho máu/sát thương |
+
+### 8.3. Nhật ký sinh ảnh & xác nhận đã loại bỏ chi tiết cấm (v2, 2026-12-10)
+
+- **Điều chỉnh prompt theo chỉ đạo khẩn từ anh Đông:** Thay đổi yêu cầu tỷ lệ từ `~5.5-head compact` sang **dáng cao, chân dài `~7–7.5 heads` không tính mũ** đúng như `penitent-knight-ref-chatgpt-20261210.png` (`AspectRatio: 2:3` cho ảnh chính v2, và khóa đồng bộ 100% sang `warden_reference_sheet_v2.png` `16:9` qua `ImagePaths`). Bản `warden_v2_104x64_scale_proof.png` giữ thử nghiệm tỷ lệ ~7 đầu (`48 px` cao trong `104×64`, không nén về `38–40 px`; chiều cao sản xuất cuối cùng sẽ chốt sau khi anh Đông duyệt v2).
+- **Danh sách chi tiết đã ĐỔI / BỎ 100% (đã tự kiểm trực quan từng PNG bằng `read_file`):**
+  - **Mũ:** Đổi 100% mũ nhọn *capirote*, đinh gai, cằm hở và vòng hào quang sau đầu → **mũ trụ kín bo tròn Warden** (sống mũ thấp, khe mắt ngang + khe thở dọc song sắt ngục, viền vàng cổ mảnh) trên **tất cả** mọi góc nhìn (ảnh hero trái, Front/Side/Back, ô cận cảnh mũ, và cả 5/5 pose nhỏ dưới đáy).
+  - **Biểu tượng Công giáo:** Bỏ 100% tượng Đức Mẹ mép phải, bỏ lá cờ thánh giá, bỏ hình thánh giá thêu trên lưng áo choàng/tabard/chắn tay kiếm → thay bằng mắt xích đứt ở thắt lưng, họa tiết hình học thêu vàng cổ và chắn tay kiếm rèn hình học/xích Hell Gate.
+  - **Chữ & FX:** Bỏ 100% chữ (*"The Penitent Knight"*, phụ đề, nhãn, watermark), bỏ 100% vệt chém trắng/tím ở hàng 5 động tác nhỏ, bỏ đèn lồng vắt hông, không sương tím/halo.
+  - **Khóa v1 giữ vững:** Cầm kiếm `warden_blade` bằng **tay phải** (tay gần camera khi mặt hướng phải) và áo choàng đỏ khô thêu vàng **quấn cổ phủ 2 vai sau lưng** nhất quán toàn bộ sheet.
