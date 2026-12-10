@@ -304,8 +304,8 @@
       "image": "air_dash.png",
       "row": 0,
       "col_start": 0,
-      "frames": 4,
-      "fps": 16,
+      "frames": 6,
+      "fps": 24,
       "loop": false
     }
   }

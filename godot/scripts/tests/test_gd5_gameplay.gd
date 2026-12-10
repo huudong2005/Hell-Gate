@@ -120,6 +120,9 @@ func _test_input_map_and_single_sword_and_33_anims(logs: Array[String]) -> void:
 				_assert_true(frames.get_frame_count(anim) >= 3, "Anim '%s' has >= 3 frames" % anim, logs)
 		for anim in ["ledge_hang", "ledge_climb", "wall_jump", "air_dash"]:
 			_assert_true(frames.has_animation(anim), "GĐ5 moveset fix anim present: %s" % anim, logs)
+		if frames.has_animation("air_dash"):
+			_assert_eq(frames.get_frame_count("air_dash"), 6, "air_dash has 6 frames", logs)
+			_assert_approx(frames.get_animation_speed("air_dash"), 24.0, 0.01, "air_dash fps == 24 (6/24 = 0.25s)", logs)
 
 	logs.append("[PASS] GĐ5 InputMap, Single Sword & 36 Knight Animations")
 
