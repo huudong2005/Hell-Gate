@@ -299,6 +299,14 @@
       "frames": 1,
       "fps": 12,
       "loop": false
+    },
+    "air_dash": {
+      "image": "air_dash.png",
+      "row": 0,
+      "col_start": 0,
+      "frames": 4,
+      "fps": 16,
+      "loop": false
     }
   }
 }

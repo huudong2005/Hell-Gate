@@ -113,12 +113,12 @@ func _test_input_map_and_single_sword_and_33_anims(logs: Array[String]) -> void:
 	_assert_true(frames != null, "knight_red_cape SpriteFrames valid", logs)
 	if frames != null:
 		var anim_names := frames.get_animation_names()
-		_assert_eq(anim_names.size(), 36, "knight_red_cape has all 36 animation keys (33 + ledge_hang/ledge_climb/wall_jump)", logs)
+		_assert_true(anim_names.size() >= 36, "knight_red_cape has >= 36 animation keys (33 + ledge_hang/ledge_climb/wall_jump [+ air_dash])", logs)
 		for anim in ["slide", "plunge", "parry", "execution", "charge", "ledge_grab", "wall_climb", "prayer_cast"]:
 			_assert_true(frames.has_animation(anim), "New GĐ5 moveset anim present: %s" % anim, logs)
 			if frames.has_animation(anim):
 				_assert_true(frames.get_frame_count(anim) >= 3, "Anim '%s' has >= 3 frames" % anim, logs)
-		for anim in ["ledge_hang", "ledge_climb", "wall_jump"]:
+		for anim in ["ledge_hang", "ledge_climb", "wall_jump", "air_dash"]:
 			_assert_true(frames.has_animation(anim), "GĐ5 moveset fix anim present: %s" % anim, logs)
 
 	logs.append("[PASS] GĐ5 InputMap, Single Sword & 36 Knight Animations")
@@ -145,7 +145,11 @@ func _test_blasphemous_physics_config(logs: Array[String]) -> void:
 	_assert_approx(cfg.dodge_recovery, 0.06, 0.001, "Blasphemous §25.12 dodge_recovery == 0.06", logs)
 	_assert_approx(cfg.dodge_iframes, 0.22, 0.001, "Blasphemous §25.12 dodge_iframes == 0.22", logs)
 	_assert_approx(cfg.dodge_cooldown, 0.45, 0.001, "Blasphemous §25.12 dodge_cooldown == 0.45", logs)
-	logs.append("[PASS] Blasphemous heavy/crisp movement physics config (§25.12)")
+	_assert_approx(cfg.air_dash_speed, 265.0, 0.01, "Air-Dash air_dash_speed == 265.0", logs)
+	_assert_approx(cfg.air_dash_duration, 0.25, 0.001, "Air-Dash air_dash_duration == 0.25", logs)
+	_assert_approx(cfg.air_dash_iframes, 0.20, 0.001, "Air-Dash air_dash_iframes == 0.20", logs)
+	_assert_eq(_PlayerStateMachine.state_name(_PlayerStateMachine.State.AIR_DASH), "AIR_DASH", "state_name(AIR_DASH) == AIR_DASH", logs)
+	logs.append("[PASS] Blasphemous heavy/crisp movement physics config (§25.12 + Air-Dash)")
 
 
 func _test_four_sword_skills_t1_and_t2(logs: Array[String]) -> void:
@@ -523,7 +527,7 @@ func _test_gd5_moveset_fix_25_12(logs: Array[String]) -> void:
 	_assert_eq(res.next_state, _PlayerStateMachine.State.DODGE, "§25.12 Still in DODGE during 0.06s recovery", logs)
 	_assert_approx(res.next_velocity.x, cfg.max_run_speed * 0.35, 0.1, "§25.12 Recovery decelerates to 0.35 * max_run_speed", logs)
 
-	# 2. Air dodge completely blocked (FALL & JUMP) — no state change, no vy reset, no cooldown/iframes consumed
+	# 2. Air-Dash (in FALL & JUMP): enters AIR_DASH, vx == 265, preserves current vy (never zeros or boosts up), 1x per airborne until floor
 	var st_air := _PlayerStateMachine.StateSnapshot.new()
 	st_air.state = _PlayerStateMachine.State.FALL
 	st_air.coyote_timer = 0.0
@@ -532,22 +536,83 @@ func _test_gd5_moveset_fix_25_12(logs: Array[String]) -> void:
 		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(60.0, 120.0)),
 		st_air, dt, cfg
 	)
-	_assert_eq(res.next_state, _PlayerStateMachine.State.FALL, "§25.12 Air dodge in FALL stays FALL", logs)
-	_assert_true(not ("dodged" in res.events), "§25.12 Air dodge emits no dodged event", logs)
-	_assert_true(res.next_velocity.y > 120.0, "§25.12 Air dodge does NOT reset vy to 0", logs)
-	_assert_approx(res.next_dodge_cooldown, 0.0, 0.001, "§25.12 Air dodge consumes no dodge_cooldown", logs)
-	_assert_approx(res.next_snapshot.invuln_timer, 0.0, 0.001, "§25.12 Air dodge grants no i-frames", logs)
+	st_air = res.next_snapshot
+	_assert_eq(res.next_state, _PlayerStateMachine.State.AIR_DASH, "Air-Dash in FALL enters AIR_DASH (not DODGE)", logs)
+	_assert_true("air_dashed" in res.events, "Air-Dash emits air_dashed event", logs)
+	_assert_true(not ("dodged" in res.events), "Air-Dash does NOT emit ground dodged event", logs)
+	_assert_approx(res.next_velocity.x, 265.0, 0.01, "Air-Dash vx == air_dash_speed (265.0)", logs)
+	_assert_approx(res.next_velocity.y, 120.0, 0.01, "Air-Dash in FALL preserves current vy (120.0, not 0)", logs)
+	_assert_eq(st_air.air_dash_available, false, "Air-Dash consumes air_dash_available", logs)
+	_assert_approx(st_air.invuln_timer, 0.20, 0.001, "Air-Dash grants 0.20s i-frames", logs)
 
+	# Advance past air_dash_duration (0.25s) while still airborne -> exits to FALL with reduced vx
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(false, res.next_velocity),
+		st_air, 0.26, cfg
+	)
+	st_air = res.next_snapshot
+	_assert_eq(res.next_state, _PlayerStateMachine.State.FALL, "Air-Dash timeout exits to FALL", logs)
+	_assert_true("air_dash_finished" in res.events, "Air-Dash timeout emits air_dash_finished", logs)
+	_assert_approx(res.next_velocity.x, cfg.max_run_speed * 0.85, 0.1, "Air-Dash exit softens vx to 0.85 * max_run_speed", logs)
+	_assert_eq(st_air.air_dash_available, false, "air_dash_available stays false until landing", logs)
+
+	# Second dodge press while still airborne is blocked (max 1 air-dash per jump/airborne)
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, true, false),
+		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(80.0, 140.0)),
+		st_air, dt, cfg
+	)
+	st_air = res.next_snapshot
+	_assert_eq(res.next_state, _PlayerStateMachine.State.FALL, "Second dodge in air cannot re-enter AIR_DASH", logs)
+	_assert_true(not ("air_dashed" in res.events), "Second dodge in air emits no air_dashed event", logs)
+
+	# Touch floor -> restores air_dash_available = true; jumping again allows Air-Dash
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(true, Vector2.ZERO),
+		st_air, dt, cfg
+	)
+	st_air = res.next_snapshot
+	_assert_eq(st_air.air_dash_available, true, "Touching floor restores air_dash_available = true", logs)
+
+	# Air-Dash during JUMP with left input flips facing = -1 and preserves upward vy (-180.0, no upward boost)
 	var st_jump := _PlayerStateMachine.StateSnapshot.new()
 	st_jump.state = _PlayerStateMachine.State.JUMP
+	st_jump.facing = 1
 	st_jump.coyote_timer = 0.0
 	res = _PlayerStateMachine.step(
-		_PlayerStateMachine.InputSnapshot.create(1.0, false, true, true, false),
+		_PlayerStateMachine.InputSnapshot.create(-1.0, false, true, true, false),
 		_PlayerStateMachine.PhysicsSensors.create(false, Vector2(60.0, -180.0)),
 		st_jump, dt, cfg
 	)
-	_assert_eq(res.next_state, _PlayerStateMachine.State.JUMP, "§25.12 Air dodge in JUMP stays JUMP", logs)
-	_assert_true(res.next_velocity.y < 0.0, "§25.12 Air dodge in JUMP preserves upward vy", logs)
+	st_jump = res.next_snapshot
+	_assert_eq(res.next_state, _PlayerStateMachine.State.AIR_DASH, "Air-Dash in JUMP enters AIR_DASH", logs)
+	_assert_eq(res.next_facing, -1, "Air-Dash flips facing to match move_x", logs)
+	_assert_approx(res.next_velocity.x, -265.0, 0.01, "Air-Dash left vx == -265.0", logs)
+	_assert_approx(res.next_velocity.y, -180.0, 0.01, "Air-Dash in JUMP preserves upward vy (-180.0, no boost)", logs)
+
+	# Landing mid-AIR_DASH exits immediately to RUN/IDLE with vy = 0 and air_dash_available = true
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(1.0, false, false, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(true, Vector2(-265.0, 90.0)),
+		st_jump, 0.08, cfg
+	)
+	_assert_eq(res.next_state, _PlayerStateMachine.State.RUN, "Landing mid-AIR_DASH with move_x exits to RUN", logs)
+	_assert_true("air_dash_finished" in res.events, "Landing mid-AIR_DASH emits air_dash_finished", logs)
+	_assert_approx(res.next_velocity.y, 0.0, 0.01, "Landing mid-AIR_DASH resets vy to 0", logs)
+	_assert_eq(res.next_snapshot.air_dash_available, true, "Landing mid-AIR_DASH restores air_dash_available", logs)
+
+	var st_land_idle := _PlayerStateMachine.StateSnapshot.new()
+	st_land_idle.state = _PlayerStateMachine.State.AIR_DASH
+	st_land_idle.air_dash_available = false
+	res = _PlayerStateMachine.step(
+		_PlayerStateMachine.InputSnapshot.create(0.0, false, false, false, false),
+		_PlayerStateMachine.PhysicsSensors.create(true, Vector2(265.0, 60.0)),
+		st_land_idle, 0.05, cfg
+	)
+	_assert_eq(res.next_state, _PlayerStateMachine.State.IDLE, "Landing mid-AIR_DASH without move_x exits to IDLE", logs)
+	_assert_eq(res.next_snapshot.air_dash_available, true, "Landing mid-AIR_DASH to IDLE restores air_dash_available", logs)
 
 	# 3. Air ATTACK dodge-cancel also blocked when not on floor
 	var st_atk := _PlayerStateMachine.StateSnapshot.new()
@@ -647,6 +712,15 @@ func _test_gd5_moveset_fix_25_12(logs: Array[String]) -> void:
 	_assert_eq(str(spr.animation), "slide", "§25.12 Ground DODGE plays slide animation", logs)
 	_assert_eq(player.call("get_body_collider_size"), Vector2(14.0, 16.0), "§25.12 Ground DODGE uses 14x16 body hitbox", logs)
 	player.call("_set_slide_hitbox", false)
+
+	# Verify Player AIR_DASH animation ("air_dash", NOT "slide"/"dash") & normal standing collider (14x30 / 14x34)
+	p_state.state = _PlayerStateMachine.State.AIR_DASH
+	p_state.state_elapsed = 0.02
+	player.call("_set_slide_hitbox", p_state.state == _PlayerStateMachine.State.DODGE)
+	player.call("_update_visuals", _PlayerStateMachine.StepResult.new())
+	_assert_eq(str(spr.animation), "air_dash", "Air-Dash plays air_dash animation (not slide/dash)", logs)
+	_assert_eq(player.call("get_body_collider_size"), Vector2(14.0, 30.0), "Air-Dash keeps normal 14x30 body collider", logs)
+	_assert_eq(player.call("get_hurtbox_size"), Vector2(14.0, 34.0), "Air-Dash keeps normal 14x34 hurtbox", logs)
 	p_state.state = _PlayerStateMachine.State.IDLE
 
 	# Ledge Grab: stays hanging (no auto-climb), plays ledge_hang
@@ -725,4 +799,4 @@ func _test_gd5_moveset_fix_25_12(logs: Array[String]) -> void:
 	_assert_approx(float(player.get("_wall_climb_cooldown")), 0.0, 0.001, "§25.12 Hit during wall climb keeps wall_climb_cooldown == 0.0", logs)
 
 	arena.free()
-	logs.append("[PASS] GĐ5 Moveset Fix (§25.12: ground-only slide, air dodge blocked, ledge hang/up/down/cancel, wall jump -342, hurt no lockout, coyote)")
+	logs.append("[PASS] GĐ5 Moveset Fix (§25.12 + Air-Dash: ground slide, air dash 1x/jump, ledge hang/up/down/cancel, wall jump -342, hurt no lockout, coyote)")

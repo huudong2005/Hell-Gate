@@ -58,6 +58,20 @@
   - Xóa hẳn node `LanternSprite` trong `Player.tscn` & `player.gd` và xóa `godot/art/player_lantern_prop.png` (+ `.import`); giữ nguyên `TorchLight` (`PointLight2D`) + `EyeGlowLight` + `torch_flicker.gd` theo `torch_tier`.
 - **Kết quả QA mới nhất ([QA-REPORT-GD5.md §5](file:///D:/Job/web-factory/projects/Hell_Gate/docs/QA-REPORT-GD5.md#L83)):** **`2,264/2,264` assertions PASS** qua **15/15 bộ test** (gồm `test_gd4_atmosphere.gd` **`364/364`** và `test_gd5_gameplay.gd` **`186/186`**), **`4/4` smoke test scene** exit `0`, **`0` lỗi chặn**.
 
+### Vẽ lại Moveset Hiệp sĩ Áo choàng đỏ + Air-Dash (§25.13) — Hoàn thành & QA PASS
+
+- **Luật Dash mới (`docs/GAME-DESIGN.md §25.13`):**
+  - Dưới đất bấm dash = trượt thấp (`DODGE` / `SLIDE`, giữ nguyên 100%).
+  - Trên không bấm dash = lướt bay ngang (`AIR_DASH`, tư thế & animation riêng `air_dash`, tốc độ `265 px/s`, thời lượng `0.25 s`, giữ nguyên `vy` hiện tại không ép `vy=0` và không bay lên, tối đa `1` lần mỗi lần rời đất, chạm đất hồi lại).
+- **Art Moveset vẽ lại (`godot/art/knight/`, `tools/knight_sheet/redraw_knight_moveset.py`):**
+  - Vẽ lại toàn bộ **25 sheet PNG cũ** + tạo mới **`air_dash.png` (4f)** → tổng **26 file PNG / 133 frame / 37 animation keys** trong `godot/art/knight/knight_red_cape.json`.
+  - Khung `104×64`, nền trong suốt `alpha=0`, nhân vật đục hẳn `alpha=255` (`0` pixel bán trong suốt), không chữ nhãn, không hiệu ứng chém vẽ sẵn, giữ đúng toàn bộ lát cắt `col_start` (`jump`, `combo1`, `dash`, `ledge_grab`, `wall_climb`).
+- **Gameplay (`godot/scripts/player_state_machine.gd`, `godot/scripts/player.gd`):**
+  - Thêm `State.AIR_DASH` (đặt cuối `enum State` sau `HURT` để giữ tương thích ngược), biến `air_dash_available`, nối animation `"air_dash"` (giữ collider đứng bình thường, không dùng `slide`).
+- **Kết quả QA:**
+  - `python tools/knight_sheet/qa_knight_sheets.py`: **PASS** (`26` PNG, `133` frame, `37` JSON keys, `0` lỗi, `0` pixel bán trong suốt).
+  - Test headless Godot `4.7.2`: **`2,289/2,289` assertions PASS** qua **15/15 bộ test** (gồm `test_gd3_gameplay.gd` `309/309` và `test_gd5_gameplay.gd` `211/211`), `0` lỗi regression.
+
 ---
 
 ## Trạng thái GĐ4 + GĐ4 Polish (Đã hoàn thành trước GĐ5)

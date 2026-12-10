@@ -1281,8 +1281,8 @@ Tham chiếu trực tiếp từ sprite chuẩn nhân vật chính (`knight_red_c
 #### 1. Trượt / Né (`DODGE` / `SLIDE`) — CHỈ DƯỚI ĐẤT
 
 - **Điều kiện vào `DODGE` (bắt buộc trên mặt đất):**
-  - Mọi đường vào `DODGE` — bao gồm đường kích hoạt thường (từ `IDLE` / `RUN`) **và** đường hủy đòn tấn công bằng né (`dodge-cancel` từ `ATTACK`) — đều **bắt buộc `sensors.is_on_floor == true`** và `dodge_cooldown <= 0.0`.
-  - **Trên không bấm `dodge`:** Hoàn toàn **không làm gì cả** — không chuyển sang `DODGE`, không phát animation `slide`, không thay đổi vận tốc `vx`/`vy`, không trừ `dodge_cooldown`, không cấp `invuln_timer`; giữ nguyên trạng thái `JUMP` hoặc `FALL`.
+  - Mọi đường vào `DODGE` / `SLIDE` — bao gồm đường kích hoạt thường (từ `IDLE` / `RUN`) **và** đường hủy đòn tấn công bằng né (`dodge-cancel` từ `ATTACK`) — đều **bắt buộc `sensors.is_on_floor == true`** và `dodge_cooldown <= 0.0`.
+  - **Trên không bấm `dodge`:** **KHÔNG** vào `DODGE` / `SLIDE` và **KHÔNG** phát animation `slide`. Thay vào đó, theo bản cập nhật **§25.13**, bấm `dodge` trên không sẽ kích hoạt state riêng **`AIR_DASH`** (Lướt Bay ngang, tối đa `1` lần mỗi lần rời đất; xem chi tiết tại §25.13). *(Lưu ý: bản GĐ5 Moveset Fix ban đầu từng khóa hoàn toàn dash trên không; §25.13 đã mở lại bằng state `AIR_DASH` riêng biệt mà không thay đổi bất kỳ cơ chế nào của `SLIDE` dưới đất.)*
 - **Rơi khỏi mép nền trong lúc đang `DODGE` (`not sensors.is_on_floor`):**
   - **Không ép `vy = 0.0`** khi mất mặt đất.
   - Ngay khi nhân vật trượt vượt mép nền (`not sensors.is_on_floor`), kết thúc pha trượt mặt đất và chuyển sang `FALL`: trả hitbox về chuẩn đứng (`14 × 30 px`), giữ quán tính ngang nhẹ `vx = facing * max_run_speed * 0.85`, và áp dụng trọng lực rơi tự nhiên `gravity_fall` (không lơ lửng trên không).
@@ -1302,7 +1302,7 @@ Tham chiếu trực tiếp từ sprite chuẩn nhân vật chính (`knight_red_c
 #### 2. Chạy & Nhảy Nặng / Chắc Có Đà Kiểu Blasphemous
 
 - **Triết lý cảm giác:** Chạy vừa phải, đầm nặng, có gia tốc khởi bước và giảm tốc dừng chân rõ rệt; cơ động nhanh đến từ **trượt-lao dưới đất** chứ không phải chạy nhanh.
-- **Bảo toàn Level Design 3 Biome:** Vẫn giữ **double-jump (`air_jumps_max = 1`) + bổ nhào (`plunge_attack`)** trên không; **không có air-dash / air-slide**. Tổ hợp `gravity_up` + `jump_velocity` + `double_jump_velocity` giữ nguyên trần nhảy đơn **`~49.6 px` (`3.10 tiles`)** và tổng nhảy đôi **`~89.7 px` (`5.60 tiles`)**, khớp 100% bục `48 px` / `88 px` của cả 3 biome.
+- **Bảo toàn Level Design 3 Biome:** Vẫn giữ **double-jump (`air_jumps_max = 1`) + bổ nhào (`plunge_attack`)** trên không; **cấm air-slide** (trượt chỉ dưới đất), đồng thời hỗ trợ **Lướt Bay trên không (`AIR_DASH`, 1 lần/lần rời đất — xem §25.13)** giữ `vy` hiện tại (không bay lên) nên không phá vỡ trần nhảy. Tổ hợp `gravity_up` + `jump_velocity` + `double_jump_velocity` giữ nguyên trần nhảy đơn **`~49.6 px` (`3.10 tiles`)** và tổng nhảy đôi **`~89.7 px` (`5.60 tiles`)**, khớp 100% bục `48 px` / `88 px` của cả 3 biome.
 
 | Thông số (`PlayerStateMachine.Config`) | §25.9 (Cũ) | §25.12 (Chốt mới) | Tác động cảm giác & Kiểm chứng toán học |
 |---|---:|---:|---|
@@ -1317,7 +1317,7 @@ Tham chiếu trực tiếp từ sprite chuẩn nhân vật chính (`knight_red_c
 | `double_jump_velocity` | `-280 px/s` | **`-286 px/s`** | Đỉnh nhảy 2 $H_2 = 286^2 / (2 \times 1020) = \mathbf{40.10\text{ px}}$ → Tổng **`89.67 px` (`5.60 tiles`)** |
 | `max_fall_speed` | `460 px/s` | **`480 px/s`** | Hỗ trợ cảm giác đâm mạnh của `plunge_attack` |
 | `jump_cut_gravity_multiplier` | `2.6` | **`2.6`** | Nhả nút nhảy sớm cắt độ cao gọn |
-| `air_jumps_max` | `1` | **`1`** | Giữ double-jump; cấm air-dash / air-slide |
+| `air_jumps_max` | `1` | **`1`** | Giữ double-jump; cấm air-slide (`SLIDE` chỉ dưới đất), dùng `AIR_DASH` riêng trên không (§25.13) |
 
 #### 3. Coyote Time & Jump Buffer
 
@@ -1348,6 +1348,51 @@ Tham chiếu trực tiếp từ sprite chuẩn nhân vật chính (`knight_red_c
   - `wall_climb_cooldown` sau khi đạp tường nhảy: **`0.18 s`** (đủ để tách tường khi bật nhảy; khi bám tường hồi `air_jumps_left = air_jumps_max`).
 - **Bị đánh lúc đang leo KHÔNG cấm leo tiếp:**
   - Nếu nhận sát thương trong lúc đang `WALL_CLIMB`: nhân vật thoát `WALL_CLIMB`, vào `HURT` nhận sát thương + giật nhẹ bình thường (`hurt_knockback_duration = 0.12 s`, `hurt_iframes = 0.65 s`), **tuyệt đối KHÔNG đặt cờ khóa cấm leo** và **đặt `wall_climb_cooldown = 0.0`** ngay khi kết thúc `HURT` để người chơi có thể bám/leo lại tường `climbable_walls` ngay lập tức.
+
+---
+
+### 25.13. Luật Dash Mới: Tách Bạch Trượt Dưới Đất (`DODGE` / `SLIDE`) và Lướt Bay Trên Không (`AIR_DASH`)
+
+*(Ghi chú chuyển tiếp từ §25.12: Bản GĐ5 Moveset Fix trước đó đã khóa `DODGE` / `SLIDE` chỉ được phép dùng dưới đất nhằm loại bỏ lỗi trượt lơ lửng trên không. Bản cập nhật này **mở lại khả năng dash trên không bằng một state riêng `AIR_DASH`** có animation và quy tắc vật lý riêng, **hoàn toàn không làm thay đổi** bất kỳ cơ chế, thông số, collider hay animation nào của `DODGE` / `SLIDE` dưới đất.)*
+
+#### 1. Dưới đất bấm Dash (`DODGE` / `SLIDE`) — Giữ nguyên 100%
+
+- Vẫn là động tác **TRƯỢT thấp** sát đất (`slide`), giữ nguyên toàn bộ cơ chế và thông số đã chốt ở §25.12 mục 1:
+  - Chỉ kích hoạt khi `sensors.is_on_floor == true` và `dodge_cooldown <= 0.0`.
+  - Thu thấp collider & hurtbox (`14 × 16 px`), bật i-frames & trượt xuyên quái (`0.22 s`), tốc độ `dodge_speed = 265 px/s`, tổng thời lượng `dodge_duration = 0.30 s` (`0.24 s` pha lao + `0.06 s` hồi), `dodge_cooldown = 0.45 s`, `post_dodge_crit_window = 0.60 s`.
+  - Khi trượt vượt mép nền (`not sensors.is_on_floor`), kết thúc `DODGE`, trả collider về chuẩn đứng (`14 × 30 px`) và chuyển sang `FALL` (không ép `vy = 0.0`).
+  - **Không sửa đổi, không đụng vào `slide`.**
+
+#### 2. Trên không bấm Dash (`AIR_DASH`) — State & Animation riêng
+
+- **Bản chất:** Động tác **LƯỚT BAY ngang** trên không, sử dụng **state riêng (`AIR_DASH`)** và **animation riêng (`air_dash`)**.
+  - **Animation `air_dash`:** **`4 frame`**, tư thế ngả người bay về trước, áo choàng tung mạnh ra sau, kiếm hướng về trước.
+  - **KHÔNG** dùng animation trượt (`slide`).
+  - **KHÔNG** đứng yên hoặc treo bất động trên không.
+- **Quy tắc vật lý & Chuyển động:**
+  - **Tốc độ ngang (`air_dash_speed`):** `~dodge_speed` = **`265 px/s`** theo hướng lướt.
+  - **Thời lượng (`air_dash_duration`):** **`0.25 s`**.
+  - **Vận tốc dọc (`vy`):** **Giữ nguyên `vy` hiện tại** (không ép `vy = 0`, không tạo lực bay lên).
+- **Giới hạn sử dụng:**
+  - Mỗi lần rời đất chỉ được `air-dash` **tối đa `1` lần**.
+  - Biến trạng thái: **`air_dash_available = true`** khi nhân vật ở trên mặt đất (`is_on_floor == true`); bị tiêu thụ ngay (`air_dash_available = false`) khi kích hoạt `AIR_DASH`; chỉ hồi lại `true` khi chạm đất trở lại.
+- **Điều kiện thoát `AIR_DASH`:**
+  - Hết thời lượng (`state_elapsed >= 0.25 s`) khi đang ở trên không → thoát sang **`FALL`**.
+  - Chạm đất (`sensors.is_on_floor == true`) trong lúc đang `AIR_DASH` → thoát ngay sang **`RUN`** (nếu đang giữ hướng di chuyển ngang) hoặc **`IDLE`** (nếu dừng trên đất).
+
+#### 3. Bảng So sánh Nhanh `DODGE` (`SLIDE`) vs `AIR_DASH`
+
+| Thuộc tính | `DODGE` / `SLIDE` (Dưới đất) | `AIR_DASH` (Trên không) |
+|---|---|---|
+| **Điều kiện kích hoạt** | `is_on_floor == true` & `dodge_cooldown <= 0.0` | `is_on_floor == false` & `air_dash_available == true` |
+| **Animation** | `slide` (trượt thấp sát đất) | `air_dash` (`4 frame`: ngả người bay tới, áo choàng tung sau, kiếm hướng trước) |
+| **Tốc độ ngang** | `265 px/s` | `~265 px/s` (`~dodge_speed`) |
+| **Thời lượng** | `0.30 s` (`0.24 s` lao + `0.06 s` hồi) | `0.25 s` |
+| **Xử lý `vy`** | Dưới đất; vượt mép nền chuyển ngay sang `FALL` | **Giữ `vy` hiện tại** (không ép `vy = 0`, không bay lên, không treo bất động) |
+| **Collider / Xuyên quái** | Thu thấp `14 × 16 px`, xuyên quái trong `0.22 s` i-frames | Không thu kiểu trượt sát đất; không dùng logic `slide` |
+| **Giới hạn / Hồi phục** | `dodge_cooldown = 0.45 s` | **1 lần / mỗi lần rời đất** (`air_dash_available` hồi khi chạm đất) |
+| **Trạng thái thoát** | `IDLE` / `RUN` (dưới đất) hoặc `FALL` (rơi khỏi mép) | `FALL` (hết `0.25 s` trên không) hoặc `RUN` / `IDLE` (chạm đất) |
+
 
 
 

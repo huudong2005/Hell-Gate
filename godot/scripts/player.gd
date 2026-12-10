@@ -1505,6 +1505,11 @@ func _handle_events(res: _PlayerStateMachine.StepResult) -> void:
 				_visual_squash = _JuiceEffects.compute_squash_target("dodged")
 				_spawn_sparks("dust", float(res.next_facing), Vector2(0.0, -2.0))
 				_play_sfx("dodge")
+			"air_dashed":
+				_land_anim_timer = 0.0
+				_dodge_afterimage_timer = 0.0
+				_visual_squash = _JuiceEffects.compute_squash_target("dodged")
+				_play_sfx("dodge")
 			"attack_started":
 				_land_anim_timer = 0.0
 				_override_anim_name = ""
@@ -1812,6 +1817,8 @@ func _update_visuals(res: _PlayerStateMachine.StepResult) -> void:
 				_play_if_needed("dodge")
 			else:
 				_play_if_needed("dash")
+		_PlayerStateMachine.State.AIR_DASH:
+			_play_if_needed("air_dash")
 		_PlayerStateMachine.State.HURT:
 			if frames != null and frames.has_animation("hurt"):
 				_play_if_needed("hurt")
@@ -1879,7 +1886,7 @@ func _update_juice_timers(delta: float, _res: _PlayerStateMachine.StepResult, pr
 		_run_dust_timer = 0.12
 	_prev_facing = _state.facing
 
-	if _state.state == _PlayerStateMachine.State.DODGE:
+	if _state.state == _PlayerStateMachine.State.DODGE or _state.state == _PlayerStateMachine.State.AIR_DASH:
 		_dodge_afterimage_timer += delta
 		if _dodge_afterimage_timer >= 0.055:
 			_dodge_afterimage_timer = 0.0
@@ -1924,7 +1931,7 @@ func _update_hurt_and_invuln_visuals(delta: float) -> void:
 	elif _parry_window_timer > 0.0:
 		animated_sprite.modulate = Color(1.15, 1.25, 1.45, 1.0)
 	elif _state.invuln_timer > 0.0:
-		if _state.state == _PlayerStateMachine.State.DODGE:
+		if _state.state == _PlayerStateMachine.State.DODGE or _state.state == _PlayerStateMachine.State.AIR_DASH:
 			animated_sprite.modulate = Color(0.55, 0.95, 0.90, 0.72)
 		else:
 			var blink := 0.38 if int(_state.invuln_timer * 20.0) % 2 == 0 else 1.0

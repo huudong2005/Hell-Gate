@@ -15,6 +15,7 @@ enum State {
 	DODGE,
 	ATTACK,
 	HURT,
+	AIR_DASH,
 }
 
 
@@ -38,6 +39,9 @@ class Config extends RefCounted:
 	var dodge_recovery: float = 0.06
 	var dodge_cooldown: float = 0.45
 	var dodge_iframes: float = 0.22
+	var air_dash_speed: float = 265.0
+	var air_dash_duration: float = 0.25
+	var air_dash_iframes: float = 0.20
 	var hurt_iframes: float = 0.65
 	var hurt_knockback_speed: float = 110.0
 	var hurt_knockback_duration: float = 0.12
@@ -105,6 +109,7 @@ class StateSnapshot extends RefCounted:
 	var state: int = State.IDLE
 	var facing: int = 1
 	var air_jumps_left: int = 1
+	var air_dash_available: bool = true
 	var state_elapsed: float = 0.0
 	var dodge_cooldown: float = 0.0
 	var coyote_timer: float = 0.0
@@ -126,6 +131,7 @@ class StateSnapshot extends RefCounted:
 		c.state = state
 		c.facing = facing
 		c.air_jumps_left = air_jumps_left
+		c.air_dash_available = air_dash_available
 		c.state_elapsed = state_elapsed
 		c.dodge_cooldown = dodge_cooldown
 		c.coyote_timer = coyote_timer
@@ -174,6 +180,8 @@ static func state_name(s: int) -> String:
 			return "FALL"
 		State.DODGE:
 			return "DODGE"
+		State.AIR_DASH:
+			return "AIR_DASH"
 		State.ATTACK:
 			return "ATTACK"
 		State.HURT:
@@ -232,6 +240,7 @@ static func step(
 	# 2. Floor / coyote & jump buffer updates
 	if sensors.is_on_floor:
 		snap.air_jumps_left = cfg.air_jumps_max
+		snap.air_dash_available = true
 		snap.coyote_timer = cfg.coyote_time
 	else:
 		snap.coyote_timer = maxf(0.0, snap.coyote_timer - safe_dt)
@@ -285,6 +294,26 @@ static func step(
 			next_vel = Vector2(float(snap.facing) * cfg.max_run_speed * 0.35, 0.0)
 		else:
 			next_vel = Vector2(float(snap.facing) * cfg.dodge_speed, 0.0)
+		return _make_result(snap, next_vel, "", 0, false, events)
+
+	# 4b. Active AIR_DASH state (air-only horizontal dash, preserves current vy)
+	if snap.state == State.AIR_DASH:
+		snap.state_elapsed += safe_dt
+		if sensors.is_on_floor or snap.state_elapsed >= cfg.air_dash_duration:
+			events.append("air_dash_finished")
+			snap.state_elapsed = 0.0
+			if sensors.is_on_floor:
+				snap.air_dash_available = true
+				next_vel = Vector2(float(snap.facing) * cfg.max_run_speed * 0.35, 0.0)
+				if absf(input.move_x) > 0.01:
+					snap.state = State.RUN
+				else:
+					snap.state = State.IDLE
+			else:
+				snap.state = State.FALL
+				next_vel = Vector2(float(snap.facing) * cfg.max_run_speed * 0.85, sensors.velocity.y)
+		else:
+			next_vel = Vector2(float(snap.facing) * cfg.air_dash_speed, sensors.velocity.y)
 		return _make_result(snap, next_vel, "", 0, false, events)
 
 	# 5. Active ATTACK state (GĐ1 multi-step or GĐ0 fallback)
@@ -364,6 +393,16 @@ static func step(
 		snap.jump_buffer_timer = 0.0
 		next_vel = Vector2(float(snap.facing) * cfg.dodge_speed, 0.0)
 		events.append("dodged")
+		return _make_result(snap, next_vel, "", 0, false, events)
+
+	if not sensors.is_on_floor and input.dodge_just_pressed and snap.air_dash_available:
+		snap.state = State.AIR_DASH
+		snap.state_elapsed = 0.0
+		snap.air_dash_available = false
+		snap.invuln_timer = maxf(snap.invuln_timer, cfg.air_dash_iframes)
+		snap.jump_buffer_timer = 0.0
+		next_vel = Vector2(float(snap.facing) * cfg.air_dash_speed, sensors.velocity.y)
+		events.append("air_dashed")
 		return _make_result(snap, next_vel, "", 0, false, events)
 
 	if input.attack_just_pressed and (cfg.weapon_steps.is_empty() or snap.attack_cooldown_timer <= 0.0):
